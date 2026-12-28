@@ -129,7 +129,9 @@ inline double keyJudgeSecond(const TimelineNoteMarker& marker)
 inline double headDisplayEnd(const TimelineNoteMarker& marker)
 {
     if (marker.noiseJudgment) return keyJudgeSecond(marker);
-    return marker.second + (marker.fakeHead ? .15 : 0.);
+    // FakeNoteLifetime includes the exact 150 ms frame. Allow for
+    // round-off when an export subtracts its lead-in from the frame time.
+    return marker.second + (marker.fakeHead ? .15 + 1e-7 : 0.);
 }
 
 inline double holdJudgeSecond(const TimelineNoteMarker& marker)

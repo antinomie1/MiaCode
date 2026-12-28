@@ -62,6 +62,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
     }
 
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
+    PreviewSpriteDescriptors justFrames;
     AlphaVisual visual;
     bool mine = false;
     QPointF origin;
@@ -118,6 +119,18 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         }
         if (qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y())) {
             continue;
+        }
+        // The JUST frame belongs to the feedback plane, outside the
+        // petals' warning window. It follows ALPHA but not COLOR/SIZE/ANGLE.
+        const auto& just = state.skin.touchJustImage;
+        if (state.alphaScene && !just.isNull() && alphaTouchJustVisible(state, marker)) {
+            PreviewSpriteDescriptor sprite;
+            sprite.image = &just;
+            sprite.center = mapLogicalPointToRect(alpha::displayTouchPoint(marker), playfieldRect);
+            sprite.width = just.width() * kTouchAssetScale * canvasScale;
+            sprite.height = just.height() * kTouchAssetScale * canvasScale;
+            sprite.opacity = alphaVisual(state, marker).opacity;
+            if (sprite.opacity > 0.) justFrames.append(sprite);
         }
         const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
             : static_cast<qreal>(state.playheadSeconds - marker.second);
@@ -247,6 +260,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         appendSprite(&basePointImage, point, pointWidth, pointHeight, 0.0, alpha);
     }
 
+    if (!justFrames.isEmpty()) layerState.sprites += justFrames;
     return layerState;
 }
 

@@ -38,6 +38,7 @@ TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMa
 double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaTouchHoldElapsed(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaTouchDelta(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+bool alphaTouchJustVisible(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaTrackOpacity(const PreviewFrameState& state, const TimelineNoteMarker& marker,
                          const PreviewSlideTrackTiming& timing);

@@ -7,6 +7,8 @@
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewTouchLayerState.h"
+#include "core/scene/PreviewGuideLayerState.h"
+#include "core/scene/PreviewHeadLayerState.h"
 #include <QLineF>
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/chart/alpha/AlphaNotes.h"
@@ -614,6 +616,22 @@ int main(int argc, char** argv)
         expect(qAbs(alphaTouchHoldElapsed(touch, touchHold) + .5) < 1e-6,
                "TouchHold progress stops on SV zero without moving its judge time");
 
+        auto reverse = load(QStringLiteral(
+            "(120){4},,,,<SV*-1><COLOR*touch=FF0000><SIZE*touch=2><ALPHA*touch=0.4>,,B4,E"));
+        reverse.skin.touchJustImage = QImage(128, 128, QImage::Format_ARGB32_Premultiplied);
+        const auto just = [&](double time) {
+            reverse.playheadSeconds = time;
+            const auto parts = buildPreviewTouchLayerState(
+                reverse, PreviewActiveMarkerView(reverse.noteMarkers), QRectF(0, 0, 540, 540)).sprites;
+            return parts.size() == 1 && parts.first().image == &reverse.skin.touchJustImage
+                && parts.first().width == 64 && !parts.first().tint.isValid()
+                && qAbs(parts.first().opacity - .4) < 1e-6;
+        };
+        expect(just(1.5) && !just(.97) && just(.99) && just(2.9) && !just(3.1),
+               "Touch JUST survives an SV reversal and follows alpha only, including seeks");
+        reverse.alphaScene.reset();
+        expect(!just(.99), "no JUST frame in the unmodified renderer");
+
         auto hold = load(QStringLiteral("(120){4}<BOUNCE*hold=1>,,1h[16:1],E"));
         const auto h = hold.noteMarkers.value(0);
         const auto length = [&](double second) {
@@ -713,6 +731,29 @@ int main(int argc, char** argv)
         }
         expect(reversed.ok && fastIsSecond,
                "a slower Touch can enter the overlap queue before the first hit");
+    }
+    {
+        using namespace miacode::preview::scene;
+        const auto chart = SimaiParser::validateSyntax(QStringLiteral("(120){4},,<FAKE*True>1/3/5/C,E"));
+        PreviewFrameState frame;
+        frame.noteMarkers = chart.noteMarkers;
+        frame.alphaEvents = chart.alphaEvents;
+        frame.alphaScene = prepareAlphaScene(frame);
+        auto& skin = frame.skin;
+        skin.touchPointEachImage = skin.touchCornerEachImage = skin.touchJustImage = skin.tapEachImage
+            = skin.noteGuideEachImage = skin.noteGuideEachLine4Image
+            = QImage(32, 32, QImage::Format_ARGB32_Premultiplied);
+        const QRectF square(0, 0, 540, 540);
+        const PreviewActiveMarkerView markers(frame.noteMarkers);
+        const auto count = [&](double time, int taps, int guides, int touches) {
+            frame.playheadSeconds = time;
+            return buildPreviewHeadLayerState(frame, markers, square).sprites.size() == taps
+                && buildPreviewGuideLayerSprites(frame, markers, square).size() == guides
+                && buildPreviewTouchLayerState(frame, markers, square).sprites.size() == touches;
+        };
+        expect(chart.ok && count(.99, 3, 4, 6) && count(1.15 + 1e-12, 3, 3, 6)
+                   && count(1.151, 0, 0, 0) && count(1.1, 3, 3, 6),
+               "FAKE heads, arcs and JUST survive the exact miss boundary; Each connectors stop at the beat");
     }
     return failures ? 1 : 0;
 }

@@ -351,6 +351,7 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
     skin->touchCornerImage = loadImageIfExists(dir.filePath("touch.png"));
     skin->touchCornerEachImage = loadImageIfExists(dir.filePath("touch_each.png"));
     skin->touchCornerBreakImage = loadImageIfExists(dir.filePath("touch_break.png"));
+    skin->touchJustImage = loadImageIfExists(dir.filePath("touch_just.png"));
     skin->touchBorder2Image = loadImageIfExists(dir.filePath("touch_border_2.png"));
     skin->touchBorder2EachImage = loadImageIfExists(dir.filePath("touch_border_2_each.png"));
     skin->touchBorder2BreakImage = loadFirstImageIfExists(

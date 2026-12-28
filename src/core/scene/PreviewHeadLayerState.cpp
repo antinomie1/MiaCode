@@ -571,7 +571,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
 
         const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
         if (marker.noiseJudgment ? state.playheadSeconds >= alpha::headDisplayEnd(marker)
-            : marker.fakeHead ? deltaSeconds > 0.15
+            : marker.fakeHead ? state.playheadSeconds > alpha::headDisplayEnd(marker)
             : slideLike ? deltaSeconds >= 0.0 : deltaSeconds > 0.0) {
             continue;
         }

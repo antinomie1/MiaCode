@@ -117,7 +117,10 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
 
     QHash<int, QVector<ActiveEachCandidate>> eachGroupsById;
     QHash<qint64, QVector<ActiveEachCandidate>> fallbackEachGroupsBySecond;
-    const auto addEachCandidate = [&eachGroupsById, &fallbackEachGroupsBySecond](const TimelineNoteMarker& marker) {
+    const auto addEachCandidate = [&](const TimelineNoteMarker& marker) {
+        // EachLineDrop ends at the beat even when a FAKE head and
+        // its own short arc continue travelling beyond the ring.
+        if (marker.fakeHead && state.playheadSeconds > marker.second + 1e-7) return;
         if (marker.eachGroupId >= 0) {
             eachGroupsById[marker.eachGroupId].append(ActiveEachCandidate{&marker});
             return;

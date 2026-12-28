@@ -221,7 +221,9 @@ struct Scroll {
         const double threshold = integral(judge) - distance / speed;
         const auto reached = [&](double time) { return (integral(time) - threshold) * speed >= -epsilon; };
         if (reached(start)) return start;
-        for (int i = 0; i <= points.size(); ++i) {
+        const auto next = std::upper_bound(points.cbegin(), points.cend(), start,
+            [](double t, const Knot& p) { return t < p.time; });
+        for (auto i = next - points.cbegin(); i <= points.size(); ++i) {
             const double end = i < points.size() ? std::min(judge, points[i].time) : judge;
             if (end <= start) continue;
             if (reached(end)) {
@@ -375,6 +377,7 @@ struct Motion {
     double bounceHs = 1;
     double visible = 0, appearance = 0, crossed = 0, tailCrossed = 0;
     double touchDuration = 0;
+    double touchJustSecond = std::numeric_limits<double>::infinity();
     PreviewSlideTrackTiming track;
 };
 
@@ -540,6 +543,16 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
             motion.visible = motion.appearance;
             if (touch) motion.touchDuration = physicalDistance();
         }
+        if (note.type == Target::Touch && !marker.borrowedPath) {
+            // TouchDrop latches its JUST frame on the first approach within
+            // 20 ms of scroll, even if an SV reversal opens the petals again.
+            // Bake that crossing once so seeking needs no prior frames.
+            const double initial = motion.scroll->integral(motion.visible) - motion.scroll->integral(judge);
+            // Match the strict < .02 test despite firstCrossing's inclusive tolerance.
+            constexpr double justWindow = .02 - 2 * epsilon;
+            motion.touchJustSecond = std::abs(motion.hs) <= epsilon ? motion.visible
+                : motion.scroll->firstCrossing(judge, justWindow, initial > 0 ? -1 : 1, motion.visible);
+        }
         if (motion.once) {
             const double length = std::abs(motion.destroy - motion.spawn);
             motion.crossed = motion.scroll->firstCrossing(judge, length, ringSpeed * motion.hs);
@@ -699,10 +712,19 @@ double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineN
     return 1 - distance / m->touchDuration;
 }
 
+bool alphaTouchJustVisible(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    const auto* motion = motionOf(state, marker);
+    if (!motion || state.playheadSeconds < motion->touchJustSecond) return false;
+    const double end = alpha::headDisplayEnd(marker);
+    return marker.fakeHead ? state.playheadSeconds <= end : state.playheadSeconds < end;
+}
+
 double alphaTouchDelta(const PreviewFrameState& state, const TimelineNoteMarker& marker)
 {
     if (state.playheadSeconds >= marker.second) {
-        if (marker.fakeHead && marker.type == u"touch" && state.playheadSeconds <= marker.second + .15) return -epsilon;
+        if (marker.fakeHead && marker.type == u"touch" && state.playheadSeconds <= alpha::headDisplayEnd(marker))
+            return -epsilon;
         return state.playheadSeconds - marker.second;
     }
     const double t = alphaTouchWarningProgress(state, marker);

@@ -71,6 +71,7 @@ struct PreviewSkinAssets {
     QImage touchCornerImage;
     QImage touchCornerEachImage;
     QImage touchCornerBreakImage;
+    QImage touchJustImage;
     QImage touchBorder2Image;
     QImage touchBorder2EachImage;
     QImage touchBorder2BreakImage;
