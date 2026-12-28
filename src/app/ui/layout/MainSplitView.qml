@@ -353,6 +353,7 @@ Item {
 
     component WorkbenchPreviewPane: PreviewPane {
         anchors.fill: parent
+        editorSync: editorPane.visible ? root.editorSync : null
         documentAvailable: root.documentSession.hasDocument
         surfaceActive: detached === root.previewDetached
         transportMirrored: root.previewOnLeft
@@ -709,6 +710,7 @@ Item {
 
                 BottomPanel {
                     id: bottomPanel
+                    editorSync: editorPane.visible ? root.editorSync : null
                     enabled: root.bottomPanelEffectivelyVisible
                     visible: root.bottomPanelShown
                     expandedHeight: root.bottomPanelAnimating ? root.targetBottomPanelHeight : 0

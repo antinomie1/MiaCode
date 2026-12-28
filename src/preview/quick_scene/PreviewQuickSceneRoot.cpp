@@ -45,6 +45,29 @@ namespace {
 constexpr int kPreviewQuickSceneLayerSlotCount = 22;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
+// Both rendering and paused click authoring use the same chart-space transform.
+std::pair<QMatrix4x4, QMatrix4x4> chartTransforms(
+    const miacode::preview::scene::AlphaFilterFrame& frame, QSize size)
+{
+    // QSG coordinates grow down. Zoom is applied by the source viewport
+    // afterwards, so the MOVE offset must be divided by it here.
+    const float x = float(size.width()) * .5f;
+    const float y = float(size.height()) * .5f;
+    const float dx = float(size.width() * frame.movement.x() / frame.zoom);
+    const float dy = float(-size.height() * frame.movement.y() / frame.zoom);
+    QMatrix4x4 notes, display;
+    display.translate(dx, dy);
+    notes.translate(x, y);
+    if (frame.mirrored) {
+        notes.rotate(-2.f * frame.mirrorAngle, 0, 0, 1);
+        notes.scale(1, -1, 1);
+    }
+    notes.translate(dx, dy);
+    notes.rotate(-frame.rotation, 0, 0, 1);
+    notes.translate(-x, -y);
+    return {notes, display};
+}
+
 class PreviewQuickRootNode final : public QSGNode
 {
 public:
@@ -117,22 +140,7 @@ public:
         if (!active && !transformed_) return;
         transformed_ = active;
 
-        // QSG coordinates grow down. Zoom is applied by the source viewport
-        // afterwards, so the MOVE offset must be divided by it here.
-        const float x = float(size.width()) * .5f;
-        const float y = float(size.height()) * .5f;
-        const float dx = float(size.width() * frame.movement.x() / frame.zoom);
-        const float dy = float(-size.height() * frame.movement.y() / frame.zoom);
-        QMatrix4x4 notes, display;
-        display.translate(dx, dy);
-        notes.translate(x, y);
-        if (frame.mirrored) {
-            notes.rotate(-2.f * frame.mirrorAngle, 0, 0, 1);
-            notes.scale(1, -1, 1);
-        }
-        notes.translate(dx, dy);
-        notes.rotate(-frame.rotation, 0, 0, 1);
-        notes.translate(-x, -y);
+        const auto [notes, display] = chartTransforms(frame, size);
 
         int index = 0;
         for (auto* slot = firstChild(); slot; ++index) {
@@ -487,19 +495,29 @@ QObject* PreviewQuickSceneRoot::runtimeObject() const
     return runtime_;
 }
 
-QString PreviewQuickSceneRoot::touchPadAtItemPoint(const QPointF& itemPoint) const
+void PreviewQuickSceneRoot::authorNoteAt(const QPointF& itemPoint)
+{
+    const auto pad = touchPadAtItemPoint(itemPoint, true);
+    if (!pad.isEmpty()) emit runtime_->visualNoteClicked(pad);
+}
+
+QString PreviewQuickSceneRoot::touchPadAtItemPoint(QPointF itemPoint, bool visual) const
 {
     if (runtime_ == nullptr) {
         return QString();
     }
     const auto stateSnapshot = runtime_->frameStateSnapshot();
-    if (stateSnapshot == nullptr || !stateSnapshot->touchPadAuthoringEnabled) {
-        return QString();
+    if (!stateSnapshot) return {};
+    // Ctrl+Touch owns the pointer while its visual overlay is active.
+    if (visual ? stateSnapshot->touchPadAuthoringEnabled : !stateSnapshot->touchPadAuthoringEnabled) return {};
+    const auto size = miacode::pixel_geometry::coveringSize(boundingRect().size());
+    if (visual) {
+        const auto center = boundingRect().center();
+        const auto unzoomed = center + (itemPoint - center) / filterFrame_.zoom;
+        itemPoint = chartTransforms(filterFrame_, size).first.inverted().map(unzoomed);
     }
     const QRectF playfieldRect = miacode::preview::scene::playfieldRectForStage(
-        miacode::preview::scene::stageRectForSize(miacode::pixel_geometry::coveringSize(boundingRect().size())),
-        stateSnapshot->render.layoutSquareScale
-    );
+        miacode::preview::scene::stageRectForSize(size), stateSnapshot->render.layoutSquareScale);
     if (!playfieldRect.contains(itemPoint) || playfieldRect.width() <= 0.0) {
         return QString();
     }
@@ -509,7 +527,8 @@ QString PreviewQuickSceneRoot::touchPadAtItemPoint(const QPointF& itemPoint) con
         (itemPoint.x() - playfieldRect.left()) * logicalScale,
         (itemPoint.y() - playfieldRect.top()) * logicalScale
     );
-    return miacode::preview::scene::touchPadTokenAtLogicalPoint(logicalPoint);
+    return visual ? miacode::preview::scene::visualNoteTokenAtLogicalPoint(logicalPoint)
+                  : miacode::preview::scene::touchPadTokenAtLogicalPoint(logicalPoint);
 }
 
 void PreviewQuickSceneRoot::updateHoveredTouchPadAtItemPoint(const QPointF& itemPoint)

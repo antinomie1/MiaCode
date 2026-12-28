@@ -31,6 +31,7 @@ class TimelineItem : public QQuickItem
     Q_OBJECT
     QML_NAMED_ELEMENT(TimelineView)
     Q_PROPERTY(QObject* stateBridge READ stateBridgeObject WRITE setStateBridgeObject NOTIFY stateBridgeChanged)
+    Q_PROPERTY(bool clickAuthoringEnabled READ clickAuthoringEnabled WRITE setClickAuthoringEnabled NOTIFY clickAuthoringEnabledChanged)
     Q_PROPERTY(int headerLeftLimit READ headerLeftLimit WRITE setHeaderLeftLimit NOTIFY headerInsetsChanged)
     Q_PROPERTY(int headerRightLimit READ headerRightLimit WRITE setHeaderRightLimit NOTIFY headerInsetsChanged)
     Q_PROPERTY(int headerMarkerLeftLimit READ headerMarkerLeftLimit WRITE setHeaderMarkerLeftLimit NOTIFY headerInsetsChanged)
@@ -55,6 +56,8 @@ public:
     void setStateBridge(State* stateBridge);
     void setStateBridgeObject(QObject* stateBridgeObject);
 
+    bool clickAuthoringEnabled() const { return clickAuthoringEnabled_; }
+    void setClickAuthoringEnabled(bool enabled);
     int headerLeftLimit() const;
     void setHeaderLeftLimit(int value);
     int headerRightLimit() const;
@@ -85,6 +88,8 @@ public:
 
 signals:
     void stateBridgeChanged();
+    void clickAuthoringEnabledChanged();
+    void noteAuthoringRequested(int lane, double second);
     void headerInsetsChanged();
     void zoomScaleChanged();
     void followPreviewEnabledChanged();
@@ -116,6 +121,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseUngrabEvent() override;
     void wheelEvent(QWheelEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
@@ -130,6 +136,7 @@ private:
     double clampSceneSecond(double second) const;
     double scrollCenter(double horizontalScrollValue) const;
     bool playheadCentered() const;
+    void beginTimelineDrag(qreal pressX);
     void beginKeyScroll(int direction, int key);
     void stopKeyScroll(int key = 0);
     void tickKeyScroll();
@@ -179,6 +186,10 @@ private:
     mutable qint64 updatePaintNodeMaxNs_ = 0;
     mutable qint64 updatePaintNodeLastLogMs_ = 0;
     mutable qint64 renderMapLastLogMs_ = 0;
+    bool clickAuthoringEnabled_ = false;
+    int pendingNoteLane_ = 0;
+    QPointF notePressPoint_;
+    double notePressSecond_ = 0.0;
     bool dragActive_ = false;
     qreal dragStartX_ = 0.0;
     double dragStartScrollValue_ = 0.0;

@@ -283,6 +283,7 @@ signals:
     void introOverlayDataChanged();
     void introOverlayStateChanged();
     void touchPadAuthoringClicked(const QString& pad, QChar separator);
+    void visualNoteClicked(const QString& pad);
 
 private:
     void refreshWindowFrameRateRequest();

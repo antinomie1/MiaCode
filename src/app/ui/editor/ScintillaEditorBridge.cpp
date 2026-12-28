@@ -6,6 +6,7 @@
 #include "app/ui/editor/EditorContextMenu.h"
 #include "editor/AlphaCompletion.h"
 #include "editor/SimaiCompletionCatalog.h"
+#include "core/chart/model/TimelineMarkerOffset.h"
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
 #include <QClipboard>
@@ -104,6 +105,12 @@ ScintillaEditorBridge::ScintillaEditorBridge(QQuickItem* parent)
 }
 ScintillaEditorBridge::~ScintillaEditorBridge()
 {
+    // Authoring restores focus. QQuickItem can clear it after the document
+    // and Scintilla core have already been destroyed.
+    disconnect(this, &QQuickItem::activeFocusChanged, this, nullptr);
+    ready_ = false;
+    delete playbackFill_;
+    playbackFill_ = nullptr;
     if (syncController_) syncController_->setEditorReadiness(-1, 0, false);
 }
 void ScintillaEditorBridge::componentComplete()
@@ -320,7 +327,14 @@ void ScintillaEditorBridge::setSyncController(miacode::EditorSyncController* val
     if (value) {
         connect(value, &miacode::EditorSyncController::navigationRequested, this, &ScintillaEditorBridge::navigate);
         connect(value, &miacode::EditorSyncController::followChanged, this, [this] { applyFollow(true); });
-        connect(value, &miacode::EditorSyncController::touchPadAuthoringRequested, this, &ScintillaEditorBridge::touchAuthoring);
+        connect(value, &miacode::EditorSyncController::touchPadAuthoringRequested, this,
+                [this](const QString& pad, QChar separator, int id, qulonglong rev, int anchor, int position) {
+                    touchAuthoring(pad, separator, id, rev, anchor, position);
+                });
+        connect(value, &miacode::EditorSyncController::visualNoteAuthoringRequested, this,
+                [this](const QString& pad, double second, int id, qulonglong rev, int anchor, int position) {
+                    touchAuthoring(pad, u'/', id, rev, anchor, position, second);
+                });
     }
     publishContext(false);
     emit bindingsChanged();
@@ -806,12 +820,17 @@ void ScintillaEditorBridge::navigate(qulonglong sequence, int difficulty, qulong
         documentSession_->documentOpenGeneration(), start, end, focus, reveal};
     request_scene_graph_update(true, true, false);
 }
-void ScintillaEditorBridge::touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision, int anchor, int position)
+void ScintillaEditorBridge::touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision,
+                                            int anchor, int position, std::optional<double> second)
 {
     if (!documentSession_ || !controller_ || imeComposing_ || difficulty != documentSession_->currentDifficultyId()
         || revision != documentSession_->documentRevision()) return;
+    if (second) {
+        if (!ready_ || !navigationVisible_ || handlingIme_ || send(SCI_GETREADONLY)) return;
+        *second -= miacode::timeline::offset::parsedFirstSeconds(documentSession_->currentDifficultyOffset());
+    }
     QScopedValueRollback guard(programmatic_, true);
-    const auto tx = controller_->touchPadAuthoring(document_.text(), anchor, position, pad, separator);
+    const auto tx = controller_->touchPadAuthoring(document_.text(), anchor, position, pad, separator, second);
     if (applyEditorTransaction(tx)) {
         forceActiveFocus();
         publishTouchAnchor(tx.transaction.touchTokenStart);

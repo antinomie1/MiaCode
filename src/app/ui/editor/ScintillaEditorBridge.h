@@ -202,7 +202,8 @@ private:
     void refreshSelection(bool userCaret);
     void revealPosition(int utf16, bool center);
     void navigate(qulonglong sequence, int difficulty, qulonglong revision, int start, int end, bool focus, bool reveal);
-    void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision, int anchor, int position);
+    void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision,
+                        int anchor, int position, std::optional<double> second = std::nullopt);
     void beginUserInteraction();
     void publishTouchUndoAnchor();
     void resetCaretTracking();

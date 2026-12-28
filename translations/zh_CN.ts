@@ -3921,6 +3921,14 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Open playback-speed presets</source>
         <translation>打开播放速度预设</translation>
     </message>
+    <message id="qml.preview_click_authoring">
+        <source>Click input</source>
+        <translation>点按写谱</translation>
+    </message>
+    <message id="qml.preview_click_authoring_tip">
+        <source>While paused, click an outer key, a touch area or a waveform lane to write a note. Click again to change its type.</source>
+        <translation>暂停时点外圈按键、触摸区或波形上的键道写入音符，再点同一处切换音符类型。</translation>
+    </message>
     <message id="qml.preview_rendering_mode">
         <source>Preview rendering mode</source>
         <translation>预览渲染模式</translation>

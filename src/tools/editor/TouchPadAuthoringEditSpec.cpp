@@ -235,6 +235,80 @@ int main(int argc, char** argv)
                QStringLiteral("touch authoring insertion is one undo step"), out, &failed);
     }
 
+    const auto expectClick = [&](const QString& text, int cursorPosition, double second,
+                                 const QString& pad, const QString& wanted, const QString& label) {
+        QTextDocument document(text);
+        QTextCursor cursor(&document);
+        cursor.setPosition(cursorPosition);
+        const auto plan = miacode::editor::planVisualNoteAuthoringEdit(text, cursorPosition, pad, second);
+        const bool applied = miacode::editor::applyTouchPadAuthoringEdit(&document, &cursor, plan);
+        const bool changed = applied && document.toPlainText() == wanted && SimaiParser::validateSyntax(wanted).ok;
+        document.undo();
+        const bool restored = document.toPlainText() == text;
+        document.redo();
+        expect(changed && restored && document.toPlainText() == wanted, label, out, &failed);
+    };
+    expectClick("", 0, 0, "D1", "D1,", "a blank chart receives a complete beat");
+    expectClick("(120){4}@3/4,2,E", 0, 0, "1", "(120){4}@3/4 1,2,E",
+                "an inserted key never extends a meter denominator");
+    expectClick("(120){4}1,,3,E", 0, .37, "2", "(120){4}1,2,3,E",
+                "nearest empty beat wins over the caret");
+    expectClick("(120){4}1,,3,E", 0, .75, "C", "(120){4}1,C,3,E",
+                "a tie on the same clock chooses the earlier beat");
+    expectClick("(120){4}1,(240){8}2,,4,E", 0, .64, "8", "(120){4}1,(240){8}2,8,4,E",
+                "BPM and subdivision change the next interval");
+    expectClick("(120){4}1,2,E", 0, 5, "4", "(120){4}1,2/4,E",
+                "terminal E does not create a phantom slot");
+
+    for (const QString& pad : QStringList{"1", "A2", "B4", "C", "D8", "E1"}) {
+        const QStringList variants{pad, pad + "h[8:1]", pad + "b", pad + "hb[8:1]"};
+        for (int i = 0; i < variants.size(); ++i) {
+            const auto before = "7/" + variants.at(i) + ",E";
+            const auto after = "7/" + variants.at((i + 1) % variants.size()) + ",E";
+            expectClick(before, 0, 0, pad, after, "single undo/redo for " + before + " -> " + after);
+        }
+    }
+    expectClick("123,E", 0, 0, "2", "1/2h[8:1]/3,E", "expand only the packed each member being changed");
+    expectClick("1d/1-5[4:1],E", 0, 0, "1", "1d/1-5[4:1]/1,E",
+                "a D key and a slide do not impersonate a tap");
+    expectClick("1$,E", 0, 0, "1", "1$b,E", "a forced star skips the impossible hold");
+    expectClick("2mxf,E", 0, 0, "2", "2mxfh[8:1],E", "mine, EX and firework survive a change");
+    expectClick("A1~[3.2],E", 0, 0, "A1", "A1~[3.2]b,E",
+                "touch radius stays on the pad and skips the illegal hold");
+    expectClick("A1f~[画像/hb.png],E", 0, 0, "A1", "A1fh[8:1]~[画像/hb.png],E",
+                "do not treat letters or separators in an image path as modifiers");
+    expectClick("(120){4}<SV*1>1`2/3,E", 0, 0, "4", "(120){4}<SV*1>1/4`2/3,E",
+                "a simultaneous note is not moved into the staggered subgroup");
+    expectClick("1`2,E", 0, 0, "3", "1/3`2,E", "legacy pseudo-each boundaries survive");
+
+    const auto prefix = QStringLiteral("(120){4}1, || 中文 🌸 ,\n|* 1,2,3 *|\n"
+                                       "<TEXT*(\"日文\n, || ><\",2)><SV*2>");
+    expectClick(prefix + ",3,E", 0, .5, "B4", prefix + "B4,3,E",
+                "comments, newlines, literal commas and UTF-16 survive insertion");
+    const auto source = prefix + "3/4,E";
+    const auto at = miacode::editor::chartSlotAtCursor(source, source.indexOf("日文"));
+    expect(at.valid() && at.stream == 0 && at.second == .5 && at.notePosition == prefix.size()
+               && at.end == source.lastIndexOf(',') && at.terminated,
+           "command caret maps after all prefix controls and before the first note", out, &failed);
+
+    const auto stream = QStringLiteral("(120){4}1,\n@*{8}<COLOR*00ff00>3,4,*@\n2,5,E");
+    const auto child = miacode::editor::chartSlotAtCursor(stream, stream.indexOf("COLOR"));
+    expect(child.valid() && child.stream == 1 && child.second == .5
+               && child.notePosition == stream.indexOf("3,4") && child.end == child.notePosition + 1,
+           "an overlay slot preserves source columns and owns its own clock", out, &failed);
+    expectClick(stream, stream.indexOf("COLOR"), .5, "6",
+                QString(stream).replace("3,4,", "3/6,4,"), "prefer the caret's stream at equal times");
+    expectClick(stream, 0, .5, "6",
+                QString(stream).replace("2,5,", "2/6,5,"), "main-stream ties do not edit an overlay");
+    const auto line = QStringLiteral("(120){4}1,\n@{8}3,4,\n2,5,E");
+    expectClick(line, 0, .74, "7", QString(line).replace("3,4,", "3,4/7,"),
+                "a closer single-line overlay beat wins");
+    const auto incomplete = QStringLiteral("(120){4}<SV*");
+    expect(!miacode::editor::chartSlotAtCursor(incomplete, incomplete.size()).valid()
+               && !miacode::editor::planVisualNoteAuthoringEdit(incomplete, 0, "1", 0).valid
+               && !miacode::editor::planVisualNoteAuthoringEdit("1,E", 0, "A9", 0).valid,
+           "do not write into an unfinished command or accept impossible sensor tokens", out, &failed);
+
     if (failed != 0) {
         out << "TouchPadAuthoringEdit spec failed: " << failed << '\n';
         return 1;

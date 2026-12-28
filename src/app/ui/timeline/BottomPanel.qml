@@ -16,6 +16,7 @@ Item {
     required property var preferences
     required property var timelineSession
     required property var previewSession
+    property var editorSync: null
     property bool guideSettingsActive: false
     property real expandedHeight: 0
     property var tabPresentation: ({
@@ -366,6 +367,12 @@ Item {
             visible: root.tabPresentation.currentTabId === "timeline"
             enabled: visible
             stateBridge: root.timelineSession.stateBridge
+            clickAuthoringEnabled: !!root.editorSync && root.editorSync.clickAuthoringEnabled
+                && root.documentSession.hasDocument && !root.previewSession.playing
+            onNoteAuthoringRequested: (lane, second) => {
+                if (root.editorSync)
+                    root.editorSync.requestVisualNote(String(lane), second)
+            }
             headerLeftLimit: 0
             headerRightLimit: 0
             headerMarkerLeftLimit: 0

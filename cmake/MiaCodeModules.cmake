@@ -186,6 +186,7 @@ miacode_add_module(miacode_editor_core
         src/editor/SimaiTextEditPolicy.h
         src/editor/TouchPadAuthoringEdit.cpp
         src/editor/TouchPadAuthoringEdit.h
+        src/editor/VisualNoteAuthoringEdit.cpp
     PUBLIC miacode_chart
 )
 endif()

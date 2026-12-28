@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/chart/parser/SimaiParser.h"
+
 #include <QString>
 
 class QTextDocument;
@@ -14,6 +16,15 @@ struct TouchPadAuthoringEditPlan {
     QString insertionText;
     bool valid = false;
 };
+
+using ChartAuthoringSlot = SimaiAuthoringSlot;
+ChartAuthoringSlot chartSlotAtCursor(const QString& text, int cursorPosition);
+
+TouchPadAuthoringEditPlan planVisualNoteAuthoringEdit(
+    const QString& text,
+    int cursorPosition,
+    const QString& pad,
+    double chartSecond);
 
 TouchPadAuthoringEditPlan planTouchPadAuthoringEdit(
     const QString& text,
