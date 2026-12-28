@@ -1261,9 +1261,11 @@ Scene SceneBuilder::build(const BuildRequest& request)
             });
         }
         if (isTouchHold) {
-            const QColor touchHoldColor = miacode::timeline::model::flagSet(note, miacode::timeline::model::IsEach)
-                ? QColor(255, 214, 64, 120)
-                : QColor(44, 214, 255, 120);
+            const QColor touchHoldColor = miacode::timeline::model::flagSet(note, miacode::timeline::model::IsNoiseZone)
+                ? QColor(255, 47, 72, 200)
+                : miacode::timeline::model::flagSet(note, miacode::timeline::model::IsEach)
+                    ? QColor(255, 214, 64, 120)
+                    : QColor(44, 214, 255, 120);
             appendTrackLine(
                 &state.touchHoldLines,
                 QPointF(x, rowCenterY),

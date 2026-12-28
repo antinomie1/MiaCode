@@ -282,6 +282,8 @@ QString formatBeatValueClamped(int beats)
 const QHash<QString, QString>& zhExactMap()
 {
     static const QHash<QString, QString> map{
+        {QStringLiteral("Expected A1-A8, B1-B8, C, D1-D8 or E1-E8 after X"), QStringLiteral("噪域 X 后须跟 A1–A8、B1–B8、C、D1–D8 或 E1–E8")},
+        {QStringLiteral("Expected a non-negative Hold duration such as [8:1] or [#0.5]"), QStringLiteral("噪域时长须用非负的 Hold 时值，例如 [8:1] 或 [#0.5]")},
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D 区标记 d 只能写一次，紧跟键位数字")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
@@ -341,6 +343,8 @@ const QHash<QString, QString>& zhPrefixMap()
 const QHash<QString, QString>& jaExactMap()
 {
     static const QHash<QString, QString> map{
+        {QStringLiteral("Expected A1-A8, B1-B8, C, D1-D8 or E1-E8 after X"), QStringLiteral("ノイズ領域 X の後に A1–A8、B1–B8、C、D1–D8 または E1–E8 を指定してください")},
+        {QStringLiteral("Expected a non-negative Hold duration such as [8:1] or [#0.5]"), QStringLiteral("ノイズ領域に 0 以上の Hold 長を指定してください（例 [8:1] または [#0.5]）")},
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D エリアの d はレーン番号の直後に 1 回だけ書いてください")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
@@ -599,6 +603,49 @@ void parseAlphaSlide(ParseState* state, const QString& token, int line, int colu
     }
 }
 
+void parseNoiseZone(ParseState* state, const QString& token, int line, int column)
+{
+    const int bracket = token.indexOf(u'[');
+    const int end = bracket < 0 ? int(token.size()) : bracket;
+    const QString pad = token.mid(1, end - 1).toUpper();
+    if (pad != u"C" && (pad.size() != 2 || !QStringView(u"ABDE").contains(pad.front())
+                         || !isDigitLane(pad.back()))) {
+        const int bad = column + (pad.isEmpty() ? 0 :
+            (pad.size() >= 2 && QStringView(u"ABCDE").contains(pad.front()) ? 2 : 1));
+        appendTokenError(state, line, bad, QStringLiteral("Expected A1-A8, B1-B8, C, D1-D8 or E1-E8 after X"),
+                         qMax(bad, column + end - 1));
+        return;
+    }
+
+    // An omitted length lasts one judgment frame. An explicit zero still
+    // produces the warning, but has no active interval.
+    double duration = 1.0 / 60.0;
+    if (bracket >= 0) {
+        const auto length = token.mid(bracket + 1, token.size() - bracket - 2);
+        bool ok = false;
+        if (token.endsWith(u']') && !length.contains(u'-'))
+            duration = parseHoldDurationSignature(length, state->bpm, &ok);
+        if (!ok || !std::isfinite(duration) || duration < 0) {
+            appendTokenError(state, line, column + bracket,
+                QStringLiteral("Expected a non-negative Hold duration such as [8:1] or [#0.5]"),
+                column + token.size() - 1);
+            return;
+        }
+    }
+
+    TimelineNoteMarker marker;
+    marker.type = QStringLiteral("noise");
+    marker.lane = marker.endLane = 9;
+    marker.second = state->second;
+    marker.endSecond = state->second + duration;
+    marker.touchPad = pad;
+    marker.touchPoint = touchPointForToken(pad);
+    marker.sourceLine = line;
+    marker.sourceCol = column;
+    marker.fakeHead = marker.fakeTrack = true;
+    appendNote(state, marker, nullptr);
+}
+
 void parseToken(ParseState* state, const QString& token, int lineNumber, int column, QVector<int>* groupIndices)
 {
     if (state == nullptr) {
@@ -633,6 +680,10 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
         }
     }
 
+    if (token.startsWith(u'X')) {
+        parseNoiseZone(state, token, lineNumber, column);
+        return;
+    }
     if (token.contains(u"~[")) {
         const auto inheritance = miacode::alpha::parseInheritance(token, state->second, state->bpm,
                                                                   parseSlideWaitAndDuration);
@@ -1326,7 +1377,7 @@ SimaiParseResult parseInternal(
         }
     );
 
-    if (!state.result.alphaEvents.isEmpty() || streamCount > 0 || text.contains(u"~["))
+    if (!state.result.alphaEvents.isEmpty() || streamCount > 0 || text.contains(u"~[") || text.contains(u'X'))
         state.result.alphaSource = sourceText;
 
     QHash<int, QHash<qint64, QVector<int>>> slideTraceGroups;

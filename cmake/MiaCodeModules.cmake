@@ -183,6 +183,8 @@ endif()
 # ---- scene: frame/layer math and preview configuration --------------------
 miacode_add_module(miacode_scene
     SOURCES
+        src/core/scene/AlphaNoiseLayerState.cpp
+        src/core/scene/AlphaNoiseLayerState.h
         src/core/scene/PreviewActiveMarkerView.h
         src/core/scene/PreviewAnimatedSpriteHelpers.cpp
         src/core/scene/PreviewAnimatedSpriteHelpers.h
@@ -441,6 +443,10 @@ endif()
 # ---- preview_quick: QSG scene, PreviewRuntime, QML module MiaCode.Preview -
 miacode_add_module(miacode_preview_quick
     SOURCES
+        src/preview/quick_scene/AlphaNoiseInternal.h
+        src/preview/quick_scene/AlphaNoiseLayer.cpp
+        src/preview/quick_scene/AlphaNoiseLayer.h
+        src/preview/quick_scene/AlphaNoiseMask.cpp
         src/preview/quick_scene/PreviewQuickArcNodes.cpp
         src/preview/quick_scene/PreviewQuickArcNodes.h
         src/preview/quick_scene/PreviewQuickBackdropLayer.cpp
@@ -550,6 +556,10 @@ qt_add_shaders(miacode_preview_quick "preview_sprite_shaders"
         src/preview/quick_scene/shaders/AlphaScreen.frag
         src/preview/quick_scene/shaders/AlphaOutline.vert
         src/preview/quick_scene/shaders/AlphaOutline.frag
+        src/preview/quick_scene/shaders/AlphaNoiseReady.vert
+        src/preview/quick_scene/shaders/AlphaNoiseReady.frag
+        src/preview/quick_scene/shaders/AlphaNoiseComposite.vert
+        src/preview/quick_scene/shaders/AlphaNoiseComposite.frag
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.vert
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.frag
         src/preview/quick_scene/shaders/PreviewSpriteRepeatMaterial.vert

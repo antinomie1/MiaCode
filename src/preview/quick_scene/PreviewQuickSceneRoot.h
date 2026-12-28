@@ -35,6 +35,7 @@
 #include "preview/quick_scene/PreviewQuickTouchHoverLayer.h"
 #include "preview/quick_scene/PreviewQuickTouchLayer.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
+#include "core/scene/AlphaNoiseLayerState.h"
 #include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "core/scene/PreviewNoteLayerAnomaly.h"
@@ -143,6 +144,7 @@ private:
     std::shared_ptr<PresentationBinding> presentationBinding_;
     std::atomic<bool> textureResetRequested_{false};
     QPointer<QQuickItem> filterSource_;
+    miacode::preview::scene::AlphaNoiseLayerState noiseState_;
     miacode::preview::scene::AlphaFilterTimeline filterTimeline_;
     miacode::preview::scene::AlphaFilterFrame filterFrame_;
     std::unique_ptr<PreviewAlphaFilters> filters_;

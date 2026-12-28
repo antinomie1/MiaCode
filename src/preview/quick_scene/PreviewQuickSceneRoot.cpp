@@ -8,6 +8,7 @@
 #include "common/PixelGeometry.h"
 #include "preview/runtime/PreviewRuntime.h"
 #include "preview/quick_scene/PreviewAlphaDisplayLayer.h"
+#include "preview/quick_scene/AlphaNoiseLayer.h"
 #include "preview/quick_scene/PreviewAlphaFilters.h"
 #include "core/scene/AlphaDisplayState.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
@@ -41,7 +42,7 @@
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 21;
+constexpr int kPreviewQuickSceneLayerSlotCount = 22;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -646,8 +647,10 @@ QPointF PreviewQuickSceneRoot::refreshFilters()
 {
     if (!filterSource_) return {};
     const auto* state = runtime_ ? &runtime_->frameState() : frameState_;
-    if (!state || state->alphaEvents.isEmpty()) {
-        if (filters_ || !filterTimeline_.empty()) {
+    const bool noiseChanged = noiseState_.sync(state);
+    const auto noise = state ? noiseState_.evaluate(*state) : nullptr;
+    if (!state || (state->alphaEvents.isEmpty() && !noise)) {
+        if (filters_ || !filterTimeline_.empty() || filterFrame_.noise) {
             filters_.reset();
             filterTimeline_ = {};
             filterFrame_ = {};
@@ -655,8 +658,11 @@ QPointF PreviewQuickSceneRoot::refreshFilters()
         }
         return {};
     }
-    const bool changed = filterTimeline_.sync(state->alphaEvents);
+    const bool changed = filterTimeline_.sync(state->alphaEvents) || noiseChanged;
     filterFrame_ = filterTimeline_.frameAt(state->playheadSeconds);
+    filterFrame_.second = state->playheadSeconds;
+    filterFrame_.noise = noise;
+    if (miacode::preview::scene::AlphaNoiseLayer::hasActive(filterFrame_)) filterFrame_.composite = true;
     if (filterFrame_.composite) {
         if (!filters_) filters_ = std::make_unique<PreviewAlphaFilters>(filterSource_);
         filters_->setFrame(filterFrame_, changed);
@@ -1183,6 +1189,12 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         });
     const bool alphaHud = state->alphaDisplay && miacode::preview::scene::previewRenderLayerEnabled(
         layerFlags_, miacode::preview::scene::HudLayer);
+    updateLayerSlot(layerSlotAt(root, slotIndex++),
+        filterFrame_.noise && miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::BackdropLayer),
+        [&](QSGNode* oldChild) {
+            return miacode::preview::scene::AlphaNoiseLayer::updateNode(oldChild, filterFrame_, renderSize);
+        });
     const int centerSlot = slotIndex;
     updateCenterDisplaySlot(
         layerSlotAt(root, slotIndex++),

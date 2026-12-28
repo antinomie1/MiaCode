@@ -1,5 +1,6 @@
 #include "preview/quick_scene/PreviewAlphaFilters.h"
 
+#include "preview/quick_scene/AlphaNoiseLayer.h"
 #include "preview/quick_scene/PreviewAlphaGlass.h"
 
 #include <QQuickWindow>
@@ -180,6 +181,10 @@ public:
         rect.moveCenter(bounds_.center());
         render(*source_, rect, pixels);
         material_.textures[0] = source_.get();
+        if (miacode::preview::scene::AlphaNoiseLayer::hasActive(frame)) {
+            if (!noisePass_) noisePass_ = std::make_unique<miacode::preview::scene::AlphaNoisePass>(window_);
+            material_.textures[0] = noisePass_->compose(source_.get(), frame, bounds_, pixels);
+        }
         if (frame.shatter > .0001f) {
             if (!glass_) glass_ = std::make_unique<GlassPass>(window_);
             glass_->mesh->setFrame(bounds_.size(), frame.shatter, frame.shatterPhase);
@@ -202,6 +207,7 @@ private:
     {
         auto& frame = history_[index];
         if (!frame) frame = std::make_unique<HistoryFrame>(window_, source_.get());
+        frame->copy->setTexture(material_.textures[0]);
         frame->copy->setRect(bounds_);
         render(*frame->layer, bounds_, material_.pixels);
     }
@@ -229,6 +235,7 @@ private:
 
     QQuickWindow* window_;
     Layer source_;
+    std::unique_ptr<miacode::preview::scene::AlphaNoisePass> noisePass_;
     std::unique_ptr<GlassPass> glass_;
     std::array<std::unique_ptr<HistoryFrame>, 4> history_;
     QSGGeometry geometry_{QSGGeometry::defaultAttributes_TexturedPoint2D(), 4};

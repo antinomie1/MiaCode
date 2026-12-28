@@ -27,7 +27,7 @@ bool needsNoteProjection(const QString& text)
     // endpoints through the full path parser.
     static const QRegularExpression extensions(QStringLiteral(
         R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
-    return text.contains(u"~[") || text.contains(extensions);
+    return text.contains(u"~[") || text.contains(u'X') || text.contains(extensions);
 }
 
 void applyInitialTimingMetadata(
@@ -152,6 +152,10 @@ void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSec
             | (m.tapStarDouble ? TapStarDouble : 0) | (m.slideHeadUsesTapMaterial ? SlideHeadUsesTapMaterial : 0)
             | (m.headlessImmediate ? HeadlessImmediate : 0) | (m.isMine || m.headMine ? IsMine : 0)
             | (m.trackMine ? TrackMine : 0);
+        if (m.type == u"noise") {
+            note.kind = NoteKind::TouchHold;
+            note.flags |= IsNoiseZone;
+        }
         if (m.dZone) note.flags |= IsDZone;
         if (note.kind == NoteKind::Slide || note.kind == NoteKind::Wifi) {
             // The canonical path retains C and distinguishes D1 (Touch)

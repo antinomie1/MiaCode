@@ -41,6 +41,7 @@ enum NoteFlag : quint32 {
     TrackMine = 1u << 16,
     IsDZone = 1u << 17,
     EndsInDZone = 1u << 18,
+    IsNoiseZone = 1u << 19,
 };
 
 struct Beat {

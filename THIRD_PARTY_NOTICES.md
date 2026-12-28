@@ -40,6 +40,16 @@ MiaCode project-owned source code and build/maintenance scripts use [GNU GPLv3](
 | Background outlines and noteguide images | [assets/background](assets/background), [assets/noteguide](assets/noteguide) | Distributed with MiaCode's non-commercial repository and release package. |
 | Intro templates and generated visual assets | [src/intro](src/intro) | Distributed with MiaCode's non-commercial repository and release package. Intro transition behavior references gfdfdxc/maimai-transition. |
 
+## MajdataAlpha Support
+
+The Alpha implementation adapts GPLv3 code from the following projects for MiaCode's C++ parser, Qt scene graph and shaders. The [GPLv3 license](LICENSE) is included with the source and distributions.
+
+| Project | Adaptations |
+| --- | --- |
+| [Jian04/MajdataViewAlpha](https://github.com/Jian04/MajdataViewAlpha) and [MajdataView](https://github.com/LingFeng-bbben/MajdataView) | Command grammar, timing, note paths, display layers and post-processing in `src/core/chart/alpha`, `src/core/scene` and `src/preview/quick_scene`. |
+| [Jian04/MajdataPlayAlpha](https://github.com/Jian04/MajdataPlayAlpha) and [TeamMajdata/MajdataPlay](https://github.com/TeamMajdata/MajdataPlay) | SlideCode geometry, sensor transitions, input and judgment behavior. |
+| [Phira-Pro](https://github.com/Phira-Pro/Phira-Pro) via MajdataViewAlpha | Noise zone masks, edge glow and screen sampling. MiaCode generates the noise textures at runtime. |
+
 ## Reference Implementations
 
 These projects are acknowledged as behavioral or engineering references. They are not vendored code. This repository does not contain their source or assets.

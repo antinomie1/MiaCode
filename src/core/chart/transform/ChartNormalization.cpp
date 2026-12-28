@@ -713,7 +713,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
 
 QString canonicalizeToken(const QString& token)
 {
-    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
+    if (token.startsWith(u'X') || token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
@@ -739,7 +739,7 @@ QString canonicalizeToken(const QString& token)
 
 QString renderTokenForGrid(const QString& token, int gridBeats, bool reduceTo384Grid)
 {
-    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
+    if (token.startsWith(u'X') || token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();

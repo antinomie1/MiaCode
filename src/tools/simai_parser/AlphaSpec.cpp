@@ -1,6 +1,7 @@
 #include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/PreviewFireworkTiming.h"
+#include "core/scene/AlphaNoiseLayerState.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/analysis/MuriAnalyzer.h"
@@ -193,6 +194,33 @@ int main(int argc, char** argv)
         const auto bad = SimaiParser::validateSyntax(QStringLiteral(
             "(120){4}C~[3.5],1~[1w5[8:1]],A3~[11],2~[../tap.png],E"));
         expect(bad.errors.size() == 4, "reject unsafe images, bad distances and Wifi carriers");
+    }
+    {
+        using namespace miacode::preview::scene;
+        const auto source = QStringLiteral("(120){4},XD1[8:1]/XC[1:0]/XA1,XE8[#0.3],E");
+        const auto zones = SimaiParser::validateSyntax(source);
+        expect(zones.ok && zones.noteMarkers.size() == 4, "noise events parse independently");
+        expect(miacode::alpha::judgeableNotes(zones.noteMarkers).isEmpty(), "no noise in Muri");
+        stats.rebuild(zones.noteMarkers);
+        buildTimeline(zones.noteMarkers, 1, {}, &sfx, &holds);
+        expect(stats.snapshotAt(2).totalCount == 0 && sfx.isEmpty() && holds.isEmpty(),
+               "noise cannot generate sound or add to the score");
+        PreviewFrameState frame;
+        frame.noteMarkers = zones.noteMarkers;
+        AlphaNoiseLayerState noise;
+        noise.sync(&frame);
+        frame.playheadSeconds = .75;
+        expect(!noise.evaluate(frame) || noise.evaluate(frame)->active.isEmpty(),
+               "half-open intervals exclude the end");
+        frame.playheadSeconds = .5;
+        const auto on = noise.evaluate(frame);
+        expect(on && !on->active.isEmpty(), "seek into a noise span");
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}XD9[8:1],XC4,XB3[#-1],XA2[0:2],1,E"));
+        expect(bad.errors.size() == 4 && bad.noteMarkers.size() == 1
+                   && bad.noteMarkers[0].second == 2., "reject bad sensors and preserve later slots");
+        const auto rotated = transformChartText(source, ChartTransformOp::Rotate180);
+        expect(rotated.contains(u"XD5[8:1]/XC[1:0]/XA5,XE4[#0.3]"), "noise rotation: " + rotated);
     }
     return failures ? 1 : 0;
 }

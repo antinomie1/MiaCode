@@ -110,6 +110,8 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
             return out;
         };
 
+        if (token.startsWith(u'X')) return u'X' + transformTouchToken(token.mid(1));
+
         const auto transformSlideToken = [&](const QString& in) -> QString {
             if (in.isEmpty() || !isDigitLane(in.at(0))) {
                 return in;

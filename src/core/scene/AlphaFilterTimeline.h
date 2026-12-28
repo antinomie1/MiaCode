@@ -7,6 +7,8 @@
 
 namespace miacode::preview::scene {
 
+struct AlphaNoiseFrame;
+
 struct AlphaFilterFrame {
     double second = 0;
     float zoom = 1;
@@ -45,6 +47,7 @@ struct AlphaFilterFrame {
     quint32 tintColor = 0;
     float tintAmount = 0;
     bool composite = false;
+    std::shared_ptr<const AlphaNoiseFrame> noise;
 };
 
 // All tracks are immutable after compilation. A seek and sequential playback
