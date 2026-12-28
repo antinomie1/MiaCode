@@ -341,5 +341,12 @@ int main(int argc, char** argv)
         expect(!SimaiParser::validateSyntax(QStringLiteral("(120){4}<FLIP*(True,45,1)>1,E")).ok,
                "FLIP cannot tween");
     }
+    {
+        const auto path = QStringLiteral("(120){4}A1<Cb[4:1],A1<C-B5[4:1],E");
+        expect(SimaiParser::validateSyntax(path).ok, "centre endpoint followed by a modifier or shape");
+        const auto mixed = QStringLiteral("(120){4}1dw5[4:1],1ds5[4:1],E");
+        expect(transformChartText(mixed, ChartTransformOp::MirrorLeftRight) == mixed,
+               "an unrepresentable mirror must not corrupt a D/key fan or thunder slide");
+    }
     return failures ? 1 : 0;
 }

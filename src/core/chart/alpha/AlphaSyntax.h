@@ -17,6 +17,15 @@ bool startsCommand(const Text& text, int i)
         if (i + 2 >= text.size()) return false;
         const auto next = text.at(i + 2);
         if ((next >= '1' && next <= '8') || next == '[' || next == '<' || next == '>') return false;
+        // A centre endpoint can also have modifiers or another segment,
+        // e.g. A1<Cb[4:1] or A1<C-B5[4:1]. A command reaches '*' first.
+        if (c == 'C') {
+            for (int j = i + 2; j < text.size(); ++j) {
+                const auto ch = text.at(j);
+                if (ch == '[') return false;
+                if (ch == '*' || ch == '>' || ch == '<' || ch == ',' || ch == '\n' || ch == '\r') break;
+            }
+        }
     }
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '*';
 }

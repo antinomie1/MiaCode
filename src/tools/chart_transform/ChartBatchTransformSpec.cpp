@@ -1196,6 +1196,19 @@ void runInlineSpecs(QTextStream& err, int* failed)
     }
 
     {
+        using namespace miacode::chart_transform;
+        const auto chain = QStringLiteral("(120){4}<SV*slide=1>,,1-4[4:1]-7[4:1],1-5[8:1],1h[8:1],E");
+        const auto rotated = transformChartText(chain, ChartTransformOp::Rotate180);
+        expectEqual(rotated, QStringLiteral("(120){4}<SV*slide=1>,,5-8[4:1]-3[4:1],5-1[8:1],5h[8:1],E"),
+                    QStringLiteral("rotate each segment without touching durations or Alpha commands"), failed, err);
+        expectTrue(SimaiParser::validateSyntax(rotated).ok,
+                   QStringLiteral("a rotated connected slide remains playable"), failed, err);
+        expectEqual(transformChartText(QStringLiteral("1>4[8:1]<7[4:1]"), ChartTransformOp::MirrorLeftRight),
+                    QStringLiteral("8<5[8:1]>2[4:1]"),
+                    QStringLiteral("chained arcs use the preceding segment endpoint"), failed, err);
+    }
+
+    {
         int changed = 0;
         const QString input = QStringLiteral("1 A1 D1 E1 1p3[8:1] 1<5[8:1]");
         const QString output = miacode::chart_transform::transformChartText(

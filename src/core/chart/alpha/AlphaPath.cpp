@@ -506,6 +506,24 @@ QString transformExtendedSlide(QStringView token, chart_transform::ChartTransfor
     using namespace path;
     QString output = token.toString();
     const bool mirror = op == Op::MirrorLeftRight || op == Op::MirrorUpDown;
+    // A fan or thunder path must end exactly four lane numbers away.
+    // Reflecting just one D endpoint would invalidate that invariant.
+    // Keep the entire shared-head note intact when it has no legal mirror.
+    if (mirror && token.contains(u'd') && (token.contains(u'w') || token.contains(u's') || token.contains(u'z'))) {
+        QString head;
+        for (const auto part : token.split(u'*')) {
+            const QString branch = head + part;
+            Reader check(branch);
+            PathResult result;
+            if (!check.read(result)) return output;
+            head = check.head.text();
+            for (const auto& segment : std::as_const(check.segments)) {
+                if ((segment.shape == u"w" || segment.shape == u"s" || segment.shape == u"z")
+                    && segment.start.dZone != segment.end.dZone) return output;
+            }
+        }
+    }
+
     const int star = token.indexOf(u'*');
     if (star >= 0) {
         const auto first = token.left(star);

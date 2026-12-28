@@ -154,6 +154,16 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
                     QString opToken;
                     int opLength = 0;
                     const QChar c = core.at(i);
+                    if (c == u'[') {
+                        const int close = core.indexOf(u']', i + 1);
+                        if (close < 0) {
+                            out.append(core.mid(i));
+                            break;
+                        }
+                        out.append(QStringView(core).mid(i, close - i + 1));
+                        i = close + 1;
+                        continue;
+                    }
                     if (i + 1 < core.size()
                         && ((c == QChar('p') && core.at(i + 1) == QChar('p'))
                             || (c == QChar('q') && core.at(i + 1) == QChar('q')))) {
@@ -265,7 +275,9 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
                 }
 
                 const QString& segment = segments.at(segmentIndex);
-                const int bracketPos = segment.indexOf('[');
+                // Only the final duration is a suffix. Keep the following
+                // segments of a per-segment chain in the lane transform.
+                const int bracketPos = segment.lastIndexOf('[');
                 const QString core = bracketPos >= 0 ? segment.left(bracketPos) : segment;
                 const QString suffix = bracketPos >= 0 ? segment.mid(bracketPos) : QString();
                 if (core.isEmpty()) {
