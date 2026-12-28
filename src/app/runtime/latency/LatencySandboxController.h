@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/chart/alpha/AlphaSyntax.h"
 #include <QByteArray>
 #include <QObject>
 #include <QPointer>
@@ -95,6 +96,7 @@ private:
 
     // Captured-on-enter state, restored when leaving the page.
     bool hasCachedTimeline_ = false;
+    QVector<alpha::Event> cachedAlphaEvents_;
     QVector<TimelineNoteMarker> cachedNoteMarkers_;
     QByteArray cachedNoteMarkerSignature_;
     miacode::timeline::model::Snapshot cachedSnapshot_;

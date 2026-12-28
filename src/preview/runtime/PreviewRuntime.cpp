@@ -713,8 +713,11 @@ void PreviewRuntime::setRetainedVideoFallbackFrame(const QImage& frame)
     update();
 }
 
-void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
+void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes,
+                                    const QVector<miacode::alpha::Event>& events, const QString& chartPath)
 {
+    frameState_.alphaEvents = events;
+    frameState_.chartDirectory = chartPath.isEmpty() ? QString() : QFileInfo(chartPath).absolutePath();
     frameState_.noteMarkers = notes;
     // Keep the firework warm-up marker alive across marker refreshes until
     // it has actually been presented — otherwise a marker push that lands
@@ -1172,6 +1175,8 @@ void PreviewRuntime::reset(bool releaseStorage)
             .arg(frameState_.chartTitle.size())
             .arg(frameState_.render.showChartInfoHud ? 1 : 0));
     const auto presentationMode = frameState_.media.presentationMode;
+    frameState_.alphaEvents.clear();
+    frameState_.chartDirectory.clear();
     if (releaseStorage) {
         frameState_.noteMarkers = QVector<TimelineNoteMarker>();
         ++frameState_.sceneStorageGeneration;

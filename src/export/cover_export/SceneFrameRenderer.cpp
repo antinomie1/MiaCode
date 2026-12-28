@@ -1,3 +1,4 @@
+#include <QFileInfo>
 #include "export/cover_export/SceneFrameRenderer.h"
 
 #include "export/video_export/VideoExportController.h"
@@ -49,6 +50,8 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     // (VideoExportQuickRenderBackend::bootstrap), minus the HUD/center-display
     // chrome a cover doesn't want.
     frameState_ = miacode::preview::scene::PreviewFrameState();
+    frameState_.alphaEvents = task.alphaEvents;
+    frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = task.noteMarkers;
     auto cache = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
     cache->rebuild(task.noteMarkers);

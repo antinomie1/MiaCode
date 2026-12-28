@@ -1239,6 +1239,9 @@ SimaiParseResult parseInternal(
         }
     );
 
+    if (!state.result.alphaEvents.isEmpty() || streamCount > 0)
+        state.result.alphaSource = sourceText;
+
     QHash<int, QHash<qint64, QVector<int>>> slideTraceGroups;
     for (int i = 0; i < state.result.noteMarkers.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
@@ -1267,6 +1270,8 @@ SimaiParseResult parseInternal(
         }
     }
 
+    miacode::alpha::applyFakeFlags(state.result.noteMarkers, state.result.alphaEvents);
+
     QHash<int, QVector<TimedMarkerRef>> traceByLane;
     QHash<int, QVector<TimedMarkerRef>> endByLane;
     QHash<QString, TouchWindowBuckets> touchWindowsByPad;
@@ -1279,6 +1284,12 @@ SimaiParseResult parseInternal(
     for (int i = 0; i < state.result.noteMarkers.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
         const TimelineNoteMarker& marker = state.result.noteMarkers.at(i);
+        if (marker.fakeHead && !markerIsSlideLike(marker)) continue;
+        if (marker.fakeTrack) {
+            if (!marker.fakeHead && marker.hasHeadStar)
+                tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
+            continue;
+        }
         if (marker.type == "tap") {
             tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
             continue;
@@ -1300,7 +1311,7 @@ SimaiParseResult parseInternal(
         if (marker.slideTraceSecond >= 0.0) {
             traceByLane[marker.lane].append(TimedMarkerRef{i, marker.slideTraceSecond});
             traceQueriesByLane[marker.lane].append(TimedMarkerRef{i, marker.slideTraceSecond});
-            if (marker.hasHeadStar) {
+            if (marker.hasHeadStar && !marker.fakeHead) {
                 tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
             }
 

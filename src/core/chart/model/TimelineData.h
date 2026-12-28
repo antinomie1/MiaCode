@@ -58,6 +58,11 @@ struct TimelineNoteMarker {
     double slideRuntimeTrackLength = 0.0;
     QPointF touchPoint;
     QString touchPad;
+    // A slide's head and track can be made display-only independently.
+    bool dZone = false;
+    QVector<QVector<QStringList>> slideJudgeSequences;
+    bool fakeHead = false;
+    bool fakeTrack = false;
     bool tapUsesStarMaterial = false;
     bool tapStarDouble = false;
     bool isEach = false;

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaNotes.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/analysis/MuriStaticChecker.h"
 
@@ -1225,11 +1226,12 @@ MuriAnalysisReport MuriAnalyzer::analyze(
 }
 
 MuriAnalysisReport MuriAnalyzer::analyze(
-    const QVector<TimelineNoteMarker>& sourceMarkers,
+    const QVector<TimelineNoteMarker>& visualMarkers,
     const MuriRenderOptions& renderOptions,
     double staticTapOnSlideThresholdSeconds,
     QVector<MuriStaticReference>* staticReferences)
 {
+    const auto sourceMarkers = miacode::alpha::judgeableNotes(visualMarkers);
     QVector<MuriStaticReference> references = miacode::muri::buildStaticMuriReferences(
         sourceMarkers, staticTapOnSlideThresholdSeconds);
     MuriAnalysisReport report;

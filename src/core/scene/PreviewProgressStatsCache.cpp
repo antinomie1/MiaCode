@@ -208,6 +208,7 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
     };
 
     for (const TimelineNoteMarker& marker : markers) {
+        if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         const QString type = marker.type.toLower();
         if (type == QLatin1String("tap")) {
             if (marker.isBreak) {
@@ -252,7 +253,7 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
             continue;
         }
 
-        if (marker.hasHeadStar) {
+        if (marker.hasHeadStar && !marker.fakeHead) {
             const QString key = slideHeadEventKey(marker);
             if (!objectHelperHeadSeen.contains(key)) {
                 objectHelperHeadSeen.insert(key, true);
@@ -268,6 +269,7 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
             }
         }
 
+        if (marker.fakeTrack) continue;
         const double judgeSecond = slideJudgeSecondFor(marker);
         if (marker.trackBreak) {
             addObjectEvent(judgeSecond, StatsCategory::Break);

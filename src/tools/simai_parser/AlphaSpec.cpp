@@ -1,0 +1,59 @@
+#include "core/analysis/MuriAnalyzer.h"
+#include "core/chart/alpha/AlphaNotes.h"
+#include "core/chart/parser/SimaiParser.h"
+#include "core/chart/transform/ChartBatchTransform.h"
+#include "core/chart/transform/ChartNormalization.h"
+#include "core/scene/PreviewProgressStatsCache.h"
+#include "core/scene/PreviewSfxTimeline.h"
+
+#include <QCoreApplication>
+#include <QTextStream>
+
+int main(int argc, char** argv)
+{
+    QCoreApplication app(argc, argv);
+    int failures = 0;
+    const auto expect = [&](bool ok, const QString& description) {
+        if (ok) return;
+        QTextStream(stderr) << description << Qt::endl;
+        ++failures;
+    };
+
+    using namespace miacode::preview_sfx_timeline;
+    using namespace miacode::chart_transform;
+    miacode::preview::scene::PreviewProgressStatsCache stats;
+    QVector<Event> sfx;
+    QVector<TouchholdSpan> holds;
+    const auto fake = SimaiParser::validateSyntax(QStringLiteral(
+        "(120){4}<FAKE*True>1/1/1/2h[4:1]/Chf[4:1]/3-7[4:1]/4w8[4:1],E"));
+    expect(fake.ok && fake.noteMarkers.size() == 7, "FAKE must leave visual notes intact");
+    stats.rebuild(fake.noteMarkers);
+    buildTimeline(fake.noteMarkers, 1, {}, &sfx, &holds);
+    expect(stats.snapshotAt(5).totalCount == 0 && sfx.isEmpty() && holds.isEmpty(),
+           "display-only notes must never reach the counter or audio mixer");
+    expect(MuriAnalyzer::analyze(fake.noteMarkers).isEmpty(), "display-only notes cannot create Muri");
+
+    const auto split = SimaiParser::validateSyntax(QStringLiteral(
+        "(120){4},<FAKE*slide=True>1-5[4:1],<FAKE*slide=False,star=True>2-6[4:1],E"));
+    const auto real = miacode::alpha::judgeableNotes(split.noteMarkers);
+    stats.rebuild(split.noteMarkers);
+    buildTimeline(split.noteMarkers, 1, {}, &sfx, &holds);
+    expect(real.size() == 2 && real.front().type == u"tap" && !real.back().hasHeadStar,
+           "a slide head and body have independent FAKE state");
+    expect(stats.snapshotAt(5).totalCount == 2 && sfx.size() == 3,
+           "one head answer, one judge and one slide cue");
+
+    const auto source = QStringLiteral(
+        "(120){256},<TEXT*(\"1, [ } > ||\",2)>,<SV*2>1,\n"
+        "@{8}<COLOR*00ff00>3,4,\n{4}2,3,E");
+    const auto parsed = SimaiParser::validateSyntax(source);
+    for (const auto& variant : {normalizeChartText(source).text, raiseSubdivisionForSelection(source),
+                                transformChartText(source, ChartTransformOp::MirrorLeftRight)}) {
+        const auto check = SimaiParser::validateSyntax(variant);
+        expect(check.ok && check.noteMarkers.size() == parsed.noteMarkers.size()
+               && check.alphaEvents.size() == 3 && check.alphaEvents[0].subtitle.text == u"1, [ } > ||"
+               && qAbs(check.alphaEvents[1].second - 4. / 256) < 1e-7
+               && qAbs(check.alphaEvents[2].second - 6. / 256) < 1e-7, "transform shifted a command: " + variant);
+    }
+    return failures ? 1 : 0;
+}

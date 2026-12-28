@@ -623,6 +623,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if (marker.fakeHead) continue;
         if (marker.type == QLatin1String("tap")) {
             queueLaneTrigger(
                 marker.lane,

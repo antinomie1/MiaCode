@@ -120,6 +120,7 @@ public:
         QString lastTimelineParseChartText_;
         miacode::simai::SimaiTimingMetadata lastTimelineParseTimingMetadata_;
         SimaiParseResult lastTimelineParseResult_;
+        QVector<miacode::alpha::Event> latestAlphaEvents_;
         QVector<TimelineNoteMarker> latestTimelineNoteMarkers_;
         QByteArray latestTimelineNoteMarkerSignature_;
         quint64 latestTimelinePreviewRevision_ = 0;

@@ -475,6 +475,7 @@ void miacode::runtime::DocumentSessionHost::clearTimelineAndPreview(bool preserv
     if (!preservePresentation) {
         state_.lastPreviewNoteMarkerSignature_.clear();
     }
+    state_.timeline_.latestAlphaEvents_.clear();
     if (releaseStorage) {
         state_.timeline_.latestTimelineNoteMarkers_ = QVector<TimelineNoteMarker>();
     } else {

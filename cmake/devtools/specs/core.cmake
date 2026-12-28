@@ -1,4 +1,10 @@
 # ---- Spec executables (registered with CTest) ----
+miacode_add_dev_tool(alpha_spec TEST
+    SOURCES src/tools/simai_parser/AlphaSpec.cpp
+    LIBS miacode_scene miacode_analysis miacode_chart Qt6::Core
+    INCLUDES src
+)
+
 miacode_add_dev_tool(simai_parser_spec TEST
     SOURCES
         src/tools/simai_parser/SimaiParserSpec.cpp

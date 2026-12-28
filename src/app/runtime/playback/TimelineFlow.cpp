@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaNotes.h"
 #include "app/runtime/playback/PlaybackCoordinator.h"
 #include "app/runtime/Shared.h"
 #include "app/runtime/media/MediaJobsHost.h"
@@ -841,7 +842,8 @@ void miacode::runtime::PlaybackCoordinator::applyLatestTimelinePreviewStateToPau
 
     refreshPreviewObjectStatsTotals(state_.timeline_.latestTimelineNoteMarkers_);
     if (state_.scene_ != nullptr && noteMarkersChanged) {
-        state_.scene_->setNoteMarkers(state_.timeline_.latestTimelineNoteMarkers_);
+        state_.scene_->setNoteMarkers(state_.timeline_.latestTimelineNoteMarkers_,
+                                    state_.timeline_.latestAlphaEvents_, state_.currentFilePath_);
     }
     validation_.applyAlignedMuriAnalysisReportToViews();
     if (audioPausedStateAccepted) {
@@ -894,6 +896,7 @@ void miacode::runtime::PlaybackCoordinator::dispatchTimelineSlowRefresh()
     state_.timeline_.lastTimelineParseChartText_ = request.chartText;
     state_.timeline_.lastTimelineParseTimingMetadata_ = request.timingMetadata;
     state_.timeline_.lastTimelineParseResult_ = parseResult;
+    state_.timeline_.latestAlphaEvents_ = alpha::shiftedEvents(parseResult.alphaEvents, request.firstSeconds);
     state_.timeline_.latestTimelineNoteMarkers_ = previewState.shiftedNoteMarkers;
     state_.timeline_.latestTimelineNoteMarkerSignature_ = previewState.noteMarkerSignature;
     state_.timeline_.latestTimelinePreviewRevision_ = request.revision;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/chart/alpha/AlphaSyntax.h"
 #include <QImage>
 #include <QRectF>
 #include <QVector>
@@ -255,6 +256,8 @@ struct PreviewRenderState {
 
 struct PreviewFrameState {
     PreviewHudFontSettings hudFontSettings;
+    QVector<miacode::alpha::Event> alphaEvents;
+    QString chartDirectory;
     QVector<TimelineNoteMarker> noteMarkers;
     std::shared_ptr<const PreviewProgressStatsCache> progressStatsCache;
     MuriAnalysisReport muriAnalysisReport;

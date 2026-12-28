@@ -354,7 +354,7 @@ inline void buildTimeline(
     for (const TimelineNoteMarker& marker : noteMarkers) {
         const QString type = marker.type.toLower();
         const bool slideLike = type == QLatin1String("slide") || type == QLatin1String("wifi");
-        if (!mineSfxEnabled && !slideLike && marker.isMine) {
+        if (!slideLike && (marker.fakeHead || (!mineSfxEnabled && marker.isMine))) {
             continue;
         }
         // Enabled mines keep their avoid-note semantics while emitting the
@@ -478,7 +478,7 @@ inline void buildTimeline(
             continue;
         }
         if (slideLike) {
-            if (marker.hasHeadStar && (mineSfxEnabled || !marker.headMine)) {
+            if (marker.hasHeadStar && !marker.fakeHead && (mineSfxEnabled || !marker.headMine)) {
                 const double judgeSecond =
                     qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
                 addEvent(
@@ -496,7 +496,7 @@ inline void buildTimeline(
                     addEvent(judgeSecond, QStringLiteral("ex"));
                 }
             }
-            if (!mineSfxEnabled && marker.trackMine) {
+            if (marker.fakeTrack || (!mineSfxEnabled && marker.trackMine)) {
                 continue;
             }
             const double traceSecond = marker.slideTraceSecond >= 0.0 ? marker.slideTraceSecond : marker.second;

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaNotes.h"
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/Shared.h"
 #include "app/runtime/media/MediaJobsHost.h"
@@ -356,6 +357,7 @@ VideoExportTask assembleSeedTask(
     task.outlineImagePath = outlineImagePath;
     task.contentDurationSeconds = unifiedExportEndSecond;
     const double first = miacode::timeline::offset::parsedFirstSeconds(document.first);
+    task.alphaEvents = miacode::alpha::shiftedEvents(parsed.alphaEvents, first);
     if (parsed.exportStart >= 0 && parsed.exportEnd > parsed.exportStart) {
         task.chartRangeStart = qMax(0.0, parsed.exportStart + first);
         task.chartRangeEnd = parsed.exportEnd + first;
@@ -504,6 +506,7 @@ void miacode::runtime::VideoExportHost::publishPreparedSeed(const PreparedSeed& 
     timeline.lastTimelineParseChartText_ = prepared.chartText;
     timeline.lastTimelineParseTimingMetadata_ = prepared.timingMetadata;
     timeline.lastTimelineParseResult_ = prepared.parseResult;
+    timeline.latestAlphaEvents_ = prepared.task.alphaEvents;
     timeline.latestTimelineNoteMarkers_ = prepared.previewState.shiftedNoteMarkers;
     timeline.latestTimelineNoteMarkerSignature_ = prepared.previewState.noteMarkerSignature;
     timeline.latestTimelinePreviewSnapshotReady_ = true;

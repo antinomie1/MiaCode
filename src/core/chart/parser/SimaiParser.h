@@ -21,6 +21,7 @@ struct SimaiParseResult {
     QVector<double> measureLineSeconds;
     QVector<TimelineBeatMarker> beatMarkers;
     QVector<TimelineNoteMarker> noteMarkers;
+    QString alphaSource;
     QVector<miacode::alpha::Event> alphaEvents;
     double durationSeconds = 0.0;
     double exportStart = -1;

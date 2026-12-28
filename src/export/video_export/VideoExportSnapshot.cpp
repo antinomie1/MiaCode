@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaNotes.h"
 #include "export/video_export/VideoExportSnapshot.h"
 
 #include "core/chart/document/SimaiDocument.h"
@@ -467,6 +468,7 @@ bool buildVideoExportTaskFromSnapshot(
     );
     built.trackPath = snapshot.trackPath;
     built.skinDirectory = snapshot.skinDirectory;
+    built.alphaEvents = miacode::alpha::shiftedEvents(nativeResult.alphaEvents, firstSeconds);
     built.noteMarkers =
         shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
     built.audioSettings = snapshot.audioSettings;

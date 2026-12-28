@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/IntroConfig.h"
 #include "core/scene/PreviewHudState.h"
 
@@ -209,6 +210,7 @@ struct VideoExportTask {
     QString backgroundMediaPath;
     QString trackPath;
     QString skinDirectory;
+    QVector<miacode::alpha::Event> alphaEvents;
     QVector<TimelineNoteMarker> noteMarkers;
     MuriAnalysisReport muriAnalysisReport;
     MuriRenderOptions muriRenderOptions;

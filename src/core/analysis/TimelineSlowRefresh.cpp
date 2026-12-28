@@ -140,6 +140,11 @@ TimelinePreviewRefreshState buildTimelinePreviewRefreshState(
     state.shiftedNoteMarkers =
         shiftedNoteMarkers(parseResult.noteMarkers, firstSeconds, NonFiniteHandling::PassThrough);
     state.noteMarkerSignature = noteMarkerSignature(state.shiftedNoteMarkers);
+    // Editing a colour, text or path can leave every marker byte unchanged.
+    if (!parseResult.alphaSource.isEmpty()) {
+        state.noteMarkerSignature += QByteArray::number(firstSeconds, 'g', 17);
+        state.noteMarkerSignature += parseResult.alphaSource.toUtf8();
+    }
     return state;
 }
 

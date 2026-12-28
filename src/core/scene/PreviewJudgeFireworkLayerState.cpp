@@ -170,6 +170,7 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
     qreal latestTriggerSecond = -1.0;
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if (marker.fakeHead) continue;
         if (!marker.isFirework) {
             continue;
         }

@@ -1,3 +1,4 @@
+#include <QFileInfo>
 #include "export/video_export/VideoExportQuickRenderBackend.h"
 
 #include "core/chart/ChartAssetPaths.h"
@@ -72,6 +73,8 @@ bool VideoExportQuickRenderBackend::bootstrap(
 
     frameState_ = miacode::preview::scene::PreviewFrameState();
     frameState_.hudFontSettings = task.hudFontSettings;
+    frameState_.alphaEvents = task.alphaEvents;
+    frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = noteMarkers;
     frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers);
     frameState_.muriAnalysisReport = muriAnalysisReport;

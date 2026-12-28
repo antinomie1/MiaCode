@@ -1,5 +1,6 @@
 #include "core/chart/parser/SimaiParser.h"
 
+#include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "common/TaskCancellation.h"
 

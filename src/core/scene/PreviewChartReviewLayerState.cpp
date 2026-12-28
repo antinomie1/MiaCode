@@ -43,6 +43,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     emittedHeadEvents.reserve(noteMarkers.size());
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
+        if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         if (marker.type == QLatin1String("tap")) {
             if ((marker.isBreak && !showBreakJudgeOverlay)
                 || (!marker.isBreak && !showTapJudgeOverlay)) {
@@ -114,7 +115,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             continue;
         }
 
-        if (marker.hasHeadStar) {
+        if (marker.hasHeadStar && !marker.fakeHead) {
             const bool showHeadJudgeOverlay = marker.headBreak ? showBreakJudgeOverlay : showTapJudgeOverlay;
             const QString helperKey = slideHeadEventKey(marker);
             if (showHeadJudgeOverlay && !emittedHeadEvents.contains(helperKey)) {
@@ -129,7 +130,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 }
             }
         }
-        if (!showSlideJudgeOverlay) {
+        if (marker.fakeTrack || !showSlideJudgeOverlay) {
             continue;
         }
 

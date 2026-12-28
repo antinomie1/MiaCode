@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaNotes.h"
 #include "core/analysis/MuriStaticChecker.h"
 
 #include "common/TaskCancellation.h"
@@ -343,9 +344,10 @@ QVector<StaticHeadStarTarget> buildStaticHeadStarTargets(const QVector<TimelineN
 namespace miacode::muri {
 
 QVector<MuriStaticReference> buildStaticMuriReferences(
-    const QVector<TimelineNoteMarker>& noteMarkers,
+    const QVector<TimelineNoteMarker>& visualMarkers,
     double collideThresholdSeconds)
 {
+    const auto noteMarkers = alpha::judgeableNotes(visualMarkers);
     // Mines are autoplay dodge notes. Filter them once at the public static
     // analysis boundary so they cannot be either side of any static rule.
     const auto isMineMarker = [](const TimelineNoteMarker& marker) {

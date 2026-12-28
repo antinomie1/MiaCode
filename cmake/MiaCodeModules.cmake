@@ -78,6 +78,8 @@ miacode_add_module(miacode_chart
         src/core/chart/model/TimelineMarkerOffset.h
         src/core/chart/parser/SimaiCommentScan.cpp
         src/core/chart/parser/SimaiCommentScan.h
+        src/core/chart/alpha/AlphaNotes.cpp
+        src/core/chart/alpha/AlphaNotes.h
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
         src/core/chart/alpha/AlphaSyntax.cpp

@@ -126,6 +126,7 @@ void LatencySandboxController::installSandboxScene()
     // from the current mode by Session::applyPreviewAudioSettingsToRuntime, so
     // entering the page dispatches the audition mix and leaving it re-dispatches
     // the user's normal mix (see the dispatch calls in install/teardown below).
+    cachedAlphaEvents_ = owner_->state_.timeline_.latestAlphaEvents_;
     cachedNoteMarkers_ = owner_->state_.timeline_.latestTimelineNoteMarkers_;
     cachedNoteMarkerSignature_ = owner_->state_.timeline_.latestTimelineNoteMarkerSignature_;
     if (owner_->state_.timeline_.stateBridge_ != nullptr) {
@@ -242,6 +243,7 @@ void LatencySandboxController::setupSandboxPreviewState()
     // Preview note markers + "snapshot ready" flags — the same state a
     // slow-refresh publishes for a real difficulty, so preparePreviewStartState
     // accepts it and the real transport can play the test chart.
+    owner_->state_.timeline_.latestAlphaEvents_.clear();
     owner_->state_.timeline_.latestTimelineNoteMarkers_ = previewState.shiftedNoteMarkers;
     owner_->state_.timeline_.latestTimelineNoteMarkerSignature_ = previewState.noteMarkerSignature;
     owner_->state_.timeline_.latestTimelinePreviewRevision_ = owner_->state_.timeline_.timelineRevision_;
@@ -290,10 +292,11 @@ void LatencySandboxController::restoreOriginalTimeline()
     if (owner_.isNull() || !hasCachedTimeline_) {
         return;
     }
+    owner_->state_.timeline_.latestAlphaEvents_ = cachedAlphaEvents_;
     owner_->state_.timeline_.latestTimelineNoteMarkers_ = cachedNoteMarkers_;
     owner_->state_.timeline_.latestTimelineNoteMarkerSignature_ = cachedNoteMarkerSignature_;
     if (owner_->state_.scene_ != nullptr) {
-        owner_->state_.scene_->setNoteMarkers(cachedNoteMarkers_);
+        owner_->state_.scene_->setNoteMarkers(cachedNoteMarkers_, cachedAlphaEvents_, owner_->state_.currentFilePath_);
     }
     if (owner_->state_.timeline_.stateBridge_ != nullptr) {
         owner_->state_.timeline_.stateBridge_->setTimelineData(cachedSnapshot_);
@@ -304,6 +307,7 @@ void LatencySandboxController::restoreOriginalTimeline()
             owner_->state_.previewPlaybackRate_ > 0.0 ? owner_->state_.previewPlaybackRate_ : 1.0,
             owner_->state_.previewTimingSettings_);
     }
+    cachedAlphaEvents_.clear();
     cachedNoteMarkers_.clear();
     cachedNoteMarkerSignature_.clear();
     cachedSnapshot_ = miacode::timeline::model::Snapshot();
