@@ -757,7 +757,7 @@ bool parseSlideWaitAndDuration(const QString& signature, double bpm, double* wai
     return parsePositiveFraction(signature, bpm);
 }
 
-void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices)
+void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices, bool mergingStreams = false)
 {
     if (state == nullptr || groupIndices.isEmpty()) {
         return;
@@ -815,6 +815,12 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices)
         + touchHoldIndices.size()
         + headStarLanes.size();
     const int noteEachGroupCount = touchIndices.size() + logicalUnitCount;
+    if (!mergingStreams && noteEachGroupCount >= 2) {
+        for (int index : groupIndices) {
+            if (index >= 0 && index < noteMarkers->size() && noteMarkers->at(index).type != u"noise")
+                (*noteMarkers)[index].eachInStream = true;
+        }
+    }
 
     if (noteEachGroupCount >= 2) {
         for (int index : tapIndices) {

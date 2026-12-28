@@ -3,6 +3,10 @@
 
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/parser/SimaiParser.h"
+#include "core/chart/model/TimelineMarkerOffset.h"
+#include "core/scene/AlphaVisual.h"
+#include "core/scene/PreviewFrameState.h"
+#include <QHash>
 #include <QRegularExpression>
 #include <QTextDocument>
 
@@ -27,7 +31,44 @@ bool needsNoteProjection(const QString& text)
     // endpoints through the full path parser.
     static const QRegularExpression extensions(QStringLiteral(
         R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
-    return text.contains(u"~[") || text.contains(u'X') || text.contains(extensions);
+    return text.contains(u"<BOUNCE*", Qt::CaseInsensitive)
+        || text.contains(u"~[") || text.contains(u'X') || text.contains(extensions);
+}
+
+// Keep the timeline and exporter on the same absolute clock as the scene.
+// No image assets are needed for these timing-only frames.
+preview::scene::PreviewFrameState motionFrame(const SimaiParseResult& parsed, double first,
+                                              double tapSpeed, double touchSpeed)
+{
+    preview::scene::PreviewFrameState frame;
+    frame.noteMarkers = offset::shiftedNoteMarkers(parsed.noteMarkers, first, offset::NonFiniteHandling::PassThrough);
+    frame.alphaEvents = alpha::shiftedEvents(parsed.alphaEvents, first);
+    frame.render.tapFlowSpeed = tapSpeed;
+    frame.render.touchFlowSpeed = touchSpeed;
+    frame.alphaScene = preview::scene::prepareAlphaScene(frame);
+    return frame;
+}
+
+QHash<quint64, double> selectionOnsets(const QString& text, const simai::SimaiTimingMetadata& metadata,
+                                      double first, double tapSpeed, double touchSpeed)
+{
+    // Selection export is infrequent. Avoid retaining a second set of note
+    // geometry, and only prepare it for charts with authored motion.
+    static const QRegularExpression motion(QStringLiteral(R"(<(?:SV|HS|SPAWN|SPAWNMODE|DESTROY|BOUNCE)\*|~\[)"),
+                                           QRegularExpression::CaseInsensitiveOption);
+    if (!text.contains(motion)) return {};
+    const auto frame = motionFrame(SimaiParser::parseForTimeline(text, metadata), first, tapSpeed, touchSpeed);
+    QHash<quint64, double> onsets;
+    for (const auto& marker : frame.noteMarkers) {
+        double start = preview::scene::alphaVisibleStart(frame, marker);
+        if (marker.type == u"slide" || marker.type == u"wifi") {
+            const auto track = marker.second - preview::scene::alphaTrackTiming(frame, marker).appearLeadInSeconds;
+            start = marker.hasHeadStar ? std::min(start, track) : track;
+        }
+        const auto key = locationId(marker.sourceLine, marker.sourceCol);
+        onsets.insert(key, std::min(start, onsets.value(key, start)));
+    }
+    return onsets;
 }
 
 void applyInitialTimingMetadata(
@@ -59,6 +100,7 @@ void Model::clear(bool releaseStorage)
     lines_.clear();
     sourceText_.clear();
     snapshot_.lines.clear();
+    snapshot_.bounceStarts.clear();
     snapshot_.measureLineSeconds.clear();
     snapshot_.measureLineMeterNumerators.clear();
     snapshot_.measureLineMeterDenominators.clear();
@@ -118,6 +160,18 @@ void Model::appendMediaMarker(Line& row, const alpha::Event& event, double first
 // Project the authoritative markers instead of advancing the main cursor.
 void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSeconds)
 {
+    if (std::any_of(parsed.alphaEvents.cbegin(), parsed.alphaEvents.cend(),
+            [](const auto& event) { return event.kind == alpha::Kind::Bounce; })) {
+        // Takeoff depends on chart SV and HS, independent of the user's
+        // preview flow speed. Keep the first crossing even in Rewind mode.
+        constexpr auto speed = preview_gameplay::kPreviewTimingDefaultFlowSpeed;
+        const auto frame = motionFrame(parsed, firstSeconds, speed, speed);
+        for (const auto& marker : frame.noteMarkers) {
+            const double lead = preview::scene::alphaBounceLead(frame, marker);
+            if (lead > kTimelineEpsilon)
+                snapshot_.bounceStarts.append({marker.second - lead, marker.lane, marker.dZone});
+        }
+    }
     for (auto& line : lines_) {
         line.render.notes.clear();
         line.render.media.clear();
@@ -371,16 +425,18 @@ ExportRange Model::resolveExportRangeForSelection(
     // A range is an object range, not an arbitrary character range. Expand both
     // edges to the surrounding comma-delimited object. Bracketed durations and
     // chained slides contain no commas, so `1-5-3-8[8:1]` remains one object.
-    while (start > 0 && text.at(start - 1) != QLatin1Char(',')
-        && text.at(start - 1) != QLatin1Char('\n')) {
+    // Commas in an Alpha command are arguments, never slot boundaries.
+    const QString slotsText = alpha::maskCommands(text);
+    while (start > 0 && slotsText.at(start - 1) != QLatin1Char(',')
+        && slotsText.at(start - 1) != QLatin1Char('\n')) {
         --start;
     }
     while (start < end && start < textLength && text.at(start).isSpace()
         && text.at(start) != QLatin1Char('\n')) {
         ++start;
     }
-    while (end < textLength && text.at(end) != QLatin1Char(',')
-        && text.at(end) != QLatin1Char('\n')) {
+    while (end < textLength && slotsText.at(end) != QLatin1Char(',')
+        && slotsText.at(end) != QLatin1Char('\n')) {
         ++end;
     }
     if (end < textLength && text.at(end) == QLatin1Char(',')) {
@@ -391,6 +447,7 @@ ExportRange Model::resolveExportRangeForSelection(
     double lastSecond = 0.0;
     bool hasNote = false;
     bool hasSelectedBeat = false;
+    const auto onsets = selectionOnsets(text, timingMetadata_, firstSeconds_, tapFlowSpeed, touchFlowSpeed);
     double firstVisibleSecond = std::numeric_limits<double>::infinity();
     double previousVisualEndSecond = -std::numeric_limits<double>::infinity();
     double nextVisibleNoteSecond = std::numeric_limits<double>::infinity();
@@ -452,8 +509,9 @@ ExportRange Model::resolveExportRangeForSelection(
                 || note.kind == NoteKind::Wifi;
             const double baseFlowSpeed = touchLike ? touchFlowSpeed : tapFlowSpeed;
             const double flowSpeed = baseFlowSpeed * note.hsMultiplier;
-            const double noteVisibleStart = noteStart
-                - approachLeadInSeconds(qAbs(flowSpeed), slideLike);
+            const auto fallback = noteStart - approachLeadInSeconds(qAbs(flowSpeed), slideLike);
+            const double noteVisibleStart = onsets.isEmpty() ? fallback
+                : onsets.value(locationId(line.render, note), fallback);
             if (notePosition < start || notePosition >= end) {
                 if (notePosition < start) {
                     previousVisualEndSecond = qMax(

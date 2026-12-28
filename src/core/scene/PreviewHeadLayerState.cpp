@@ -489,7 +489,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             }
 
             const qreal distance = headApproach.distance;
-            const qreal distanceEnd = state.alphaScene ? alphaRing(state, marker, true).distance
+            const qreal distanceEnd = state.alphaScene
+                ? (headApproach.scale < 1 ? distance : alphaRing(state, marker, true).distance)
                 : tapApproachWith(tapTiming, deltaEndSeconds).distance;
             const QPointF logicalHead(
                 kLogicalCanvasCenter + unit.x() * distance,
@@ -513,6 +514,10 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 transform.rotate(-visual.angle);
                 for (int i = first; i < layerState.sprites.size(); ++i) {
                     auto& sprite = layerState.sprites[i];
+                    if (distanceEnd > distance) {
+                        sprite.center = centerPoint * 2. - sprite.center;
+                        sprite.rotationDegrees += 180.;
+                    }
                     sprite.center = pivot + transform.map((sprite.center - pivot) * visual.sizeY);
                     applyAlphaVisual(sprite, visual);
                 }

@@ -244,6 +244,14 @@ QSGNode* NotesLayer::updateNode(
     // Preserve source-over order for overlapping tracks and dense note heads.
     // Consecutive sprites sharing a texture still form one geometry batch.
     if (textures != nullptr) {
+        if (!state.bounceMarkers.isEmpty()) {
+            const auto& glyph = state.bounceMarkers.constFirst();
+            const auto key = QStringLiteral("bounce|%1").arg(qCeil(glyph.rect.width()));
+            auto* texture = textures->textureForKey(key, glyphImage(glyph));
+            SpriteBatch markers(bodyRoot);
+            for (const auto& marker : state.bounceMarkers) markers.appendQuad(texture, marker.rect);
+            markers.flush();
+        }
         // Tracks retain their chart paint order.
         {
             SpriteBatch trackBatch(bodyRoot);

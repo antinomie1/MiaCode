@@ -14,6 +14,7 @@
 
 #include <QCoreApplication>
 #include <QTextStream>
+#include <QtMath>
 
 int main(int argc, char** argv)
 {
@@ -230,6 +231,93 @@ int main(int argc, char** argv)
                    && bad.noteMarkers[0].second == 2., "reject bad sensors and preserve later slots");
         const auto rotated = transformChartText(source, ChartTransformOp::Rotate180);
         expect(rotated.contains(u"XD5[8:1]/XC[1:0]/XA5,XE4[#0.3]"), "noise rotation: " + rotated);
+    }
+    {
+        using namespace miacode::preview::scene;
+        const auto streams = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}\n@{4}<FAKE*each=True>1,3/4,\n<FAKE*each=True>2,5,E"));
+        expect(streams.ok && streams.noteMarkers.size() == 5, "independent Each state");
+        for (const auto& note : streams.noteMarkers) {
+            expect(note.isEach && note.fakeHead == (note.lane == 3 || note.lane == 4),
+                   "Each commands use the local stream before visual grouping");
+        }
+        const auto source = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<COLOR*each=FF0000>1-5[2:1]*-3[2:1],2/3-7[4:1],E"));
+        for (const auto& marker : source.noteMarkers) {
+            if (marker.type != u"slide") continue;
+            expect(marker.slideEach != miacode::alpha::noteKey(marker, miacode::alpha::Target::Slide).each,
+                   "the trail's yellow skin and typed Each controls are independent");
+        }
+        const auto load = [&](const QString& chart) {
+            const auto result = SimaiParser::validateSyntax(chart);
+            expect(result.ok && result.noteMarkers.size() == 1, "single-note visual fixture " + chart);
+            PreviewFrameState state;
+            state.render.tapFlowSpeed = state.render.touchFlowSpeed = 7.5;
+            state.alphaEvents = result.alphaEvents;
+            state.noteMarkers = result.noteMarkers;
+            state.alphaScene = prepareAlphaScene(state);
+            return state;
+        };
+        auto chain = load(QStringLiteral("(120){4}<SV*slide=1>,,1-4[4:1]-7[4:1],,<SV*slide=3>,,E"));
+        for (double t : {2.25, 1.75, 2.0}) {
+            chain.playheadSeconds = t;
+            expect(qAbs(alphaSlideSecond(chain, chain.noteMarkers.value(0)) - t) < 1e-6,
+                   "each connected segment completes on its own authored beat");
+        }
+        auto unequal = load(QStringLiteral("(120){4}<SV*slide=1>,,1-5[4:1]-7[4:1],,<SV*slide=2>,,E"));
+        const auto& marker = unequal.noteMarkers.front();
+        const auto joint = marker.slideSegmentShootSeconds.value(1, -1);
+        unequal.playheadSeconds = 2.05;
+        const double beforeJoint = alphaSlideSecond(unequal, marker);
+        unequal.playheadSeconds = 2.15;
+        const double afterJoint = alphaSlideSecond(unequal, marker);
+        // This path has 19 and 13 arrows. The native geometry already
+        // apportions the authored second by the two full chord lengths.
+        unequal.playheadSeconds = 1.5 + 19.0 / 32;
+        expect(beforeJoint < joint && joint < afterJoint
+                   && qAbs(alphaSlideSecond(unequal, marker) - joint) < 1e-4,
+               "map the arrow-length joint onto the native segment boundary");
+
+        auto trail = load(QStringLiteral("(120){4},,<HS*slide=(0.5,2,1,linear)>1-5[2:1],,,E"));
+        const auto slide = trail.noteMarkers.value(0);
+        const auto timing = alphaTrackTiming(trail, slide);
+        const double lead = timing.appearLeadInSeconds;
+        const double speed = 107.25 / (71.4184491 * qPow(7.5 + .9975, -.985558604));
+        const auto integral = [](double t) { return .5 * t + .75 * t * t; };
+        trail.playheadSeconds = slide.second - .5 * lead;
+        expect(lead > 0 && lead < 1 && qAbs(integral(lead) * speed - 3.926913) < 1e-5
+                   && qAbs(alphaTrackOpacity(trail, slide, timing) - integral(lead / 2) / integral(lead)) < 1e-5,
+               "a slide HS ramp integrates its fade independently from the movement clock");
+
+        auto style = load(QStringLiteral(
+            "(120){4}<COLOR*tap=FF0000><SIZE*tap=2><ALPHA*tap=0.9>,"
+            "<COLORV*00BBFF><SIZEV*0.5><ALPHAV*0.3>,1,<COLORV*NULL><SIZEV*NULL><ALPHAV*NULL>,E"));
+        style.playheadSeconds = .75;
+        const auto live = alphaVisual(style, style.noteMarkers.value(0));
+        style.playheadSeconds = 1.5;
+        const auto fixed = alphaVisual(style, style.noteMarkers.value(0));
+        expect(live.color == QColor("#00BBFF") && live.sizeX == .5 && live.opacity == .3
+                   && fixed.color == QColor(Qt::red) && fixed.sizeX == 2 && fixed.opacity == .9,
+               "live overrides release back to the note's original typed values");
+
+        auto touch = load(QStringLiteral("(120){4}<SV*touchhold=-1>,,A1h[2:1],<SV*touchhold=0>,E"));
+        const auto touchHold = touch.noteMarkers.value(0);
+        const double approach = 3.209385682 * qPow(7.5, -.9549621752);
+        expect(qAbs(alphaAppearance(touch, touchHold) - (touchHold.second - approach)) < 1e-5,
+               "a reversed Touch can approach from either side of its scroll threshold");
+        touch.playheadSeconds = 1.75;
+        expect(qAbs(alphaTouchHoldElapsed(touch, touchHold) + .5) < 1e-6,
+               "TouchHold progress stops on SV zero without moving its judge time");
+
+        auto hold = load(QStringLiteral("(120){4}<BOUNCE*hold=1>,,1h[16:1],E"));
+        const auto h = hold.noteMarkers.value(0);
+        const auto length = [&](double second) {
+            hold.playheadSeconds = second;
+            return alphaRing(hold, h).distance - alphaRing(hold, h, true).distance;
+        };
+        const double full = length(.25);
+        expect(full > 0 && qAbs(length(.5) - full) < 1e-5 && qAbs(length(1.0625) - full / 2) < 1e-5,
+               "a bouncing Hold retains its authored length until the head lands");
     }
     return failures ? 1 : 0;
 }

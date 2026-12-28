@@ -204,7 +204,8 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
         appendToBucket(pointBucket, &pointBase, point, pointWidth, pointHeight, 0.0, alpha);
 
         if (deltaSeconds >= 0.0 && !borderBase.isNull()) {
-            const qreal progress = qBound<qreal>(0.0, deltaSeconds / holdDuration, 1.0);
+            const auto elapsed = state.alphaScene ? alphaTouchHoldElapsed(state, marker) : deltaSeconds;
+            const qreal progress = qBound<qreal>(0.0, elapsed / holdDuration, 1.0);
             if (progress > 0.0) {
                 PreviewArcDescriptor arc;
                 arc.image = &borderBase;

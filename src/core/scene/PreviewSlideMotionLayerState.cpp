@@ -177,7 +177,14 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
                 }
                 logicalPoint = points.constFirst();
                 angle = angles.isEmpty() ? 0.0 : angles.constFirst();
-                if (!marker.headlessImmediate) {
+                if (marker.touchSlide) {
+                    // Unlike a key Slide, the Touch Slide's waiting guide uses
+                    // its own 200 ms reveal interval before the trace starts.
+                    const auto lead = alphaTrackTiming(state, marker).appearLeadInSeconds;
+                    const auto elapsed = slideSecond - marker.slideTraceSecond + lead;
+                    imageOpacity = std::clamp(elapsed / std::clamp(lead, .0001, .2), 0., 1.);
+                    imageScale = kStarAssetScale * (imageOpacity + .5) / 1.5;
+                } else if (!marker.headlessImmediate) {
                     const qreal waitDuration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.slideTraceSecond - marker.second));
                     const qreal waitT = qBound<qreal>(
                         0.0,

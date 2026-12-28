@@ -71,6 +71,10 @@ struct TimelineNoteMarker {
     bool tapUsesStarMaterial = false;
     bool tapStarDouble = false;
     bool isEach = false;
+    // Alpha commands use the struck heads in this stream before simultaneous
+    // streams are merged into a visual Each. A yellow slide trail is separate.
+    bool eachInStream = false;
+    bool touchSlide = false;
     bool isBreak = false;
     bool isEx = false;
     bool isFirework = false;

@@ -950,6 +950,18 @@ Scene SceneBuilder::build(const BuildRequest& request)
         captionRight = right;
     }
 
+    // A long BOUNCE can start pages before its note. Cull it by its
+    // own onset, independent of the page holding the judgement marker.
+    for (const auto& start : request.snapshot.bounceStarts) {
+        if (start.lane < 1 || start.lane > kPlayableLaneCount) continue;
+        const auto x = secondToXExact(state, start.second);
+        const auto side = qMax(5., scaledMetric(10., state.contentScale));
+        if (x + side < gridCullMinX || x - side > gridCullMaxX) continue;
+        const auto y = laneTop(state, start.lane, start.dZone) + state.laneHeight * .5;
+        appendGlyph(&state.bounceMarkers, QRectF(x - side * .5, y - side * .5, side, side),
+                    GlyphShape::Circle, QColor(146, 146, 146, 75), QColor(185, 185, 185, 210), 1.25);
+    }
+
     // Include note tails that cross into the padded viewport.
     miacode::timeline::model::VisibleLineRange visibleNoteRange{0, static_cast<int>(request.snapshot.lines.size())};
     if (request.horizontalCullPaddingPx > 0 && state.pixelsPerSecond > 1e-6) {

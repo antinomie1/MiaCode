@@ -10,16 +10,16 @@ namespace miacode::alpha {
 NoteKey noteKey(const TimelineNoteMarker& note, Target component)
 {
     if (component == Target::Slide || component == Target::SlideStar)
-        return {note.stream, component, note.slideEach, note.trackBreak, note.trackMine};
+        return {note.stream, component, note.eachInStream, note.trackBreak, note.trackMine};
     if (note.type == u"slide" || note.type == u"wifi")
         return {note.stream, note.slideHeadUsesTapMaterial ? Target::Tap : Target::Star,
-                note.headEach, note.headBreak, note.headMine};
+                note.eachInStream, note.headBreak, note.headMine};
     const auto type = note.type == u"touch" ? Target::Touch
         : note.type == u"touch_hold" ? Target::TouchHold
         : note.type == u"hold" ? Target::Hold
         : note.type == u"noise" ? Target::BlockArea
         : note.tapUsesStarMaterial ? Target::Star : Target::Tap;
-    return {note.stream, type, note.isEach, note.isBreak, note.isMine};
+    return {note.stream, type, note.eachInStream, note.isBreak, note.isMine};
 }
 
 void applyFakeFlags(QVector<TimelineNoteMarker>& notes, const QVector<Event>& events)

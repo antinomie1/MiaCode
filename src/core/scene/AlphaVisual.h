@@ -24,12 +24,16 @@ const QVector<int>& alphaCarrierIndices(const PreviewFrameState& state);
 double alphaHoldLength(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 bool alphaSlideBackward(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaBounceLead(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaVisibleStart(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaDestroyDistance(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMarker& marker, bool tail = false);
 double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaTouchHoldElapsed(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaTouchDelta(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaTrackOpacity(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                         const PreviewSlideTrackTiming& timing);
 double alphaSlideSecond(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 AlphaVisual alphaVisual(const PreviewFrameState& state, const TimelineNoteMarker& marker,
                         alpha::Target component = alpha::Target::Global);

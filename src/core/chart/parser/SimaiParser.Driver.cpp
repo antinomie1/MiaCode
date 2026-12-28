@@ -1359,7 +1359,7 @@ SimaiParseResult parseInternal(
             const int firstStream = state.result.noteMarkers.at(group.first()).stream;
             if (std::any_of(group.begin(), group.end(), [&](int i) {
                     return state.result.noteMarkers.at(i).stream != firstStream;
-                })) finalizeEachGroup(&state, group);
+                })) finalizeEachGroup(&state, group, true);
         }
     }
     std::sort(

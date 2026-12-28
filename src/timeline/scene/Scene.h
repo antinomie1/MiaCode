@@ -149,6 +149,7 @@ struct Scene {
     QVector<TextLabel> headerLabels;
     QVector<Triangle> headerMarkers;
     QVector<Rect> fireworkBands;
+    QVector<Glyph> bounceMarkers;
     QVector<Sprite> trackSprites;
     QVector<HoldSpan> holdSpans;
     QVector<Line> touchHoldLines;

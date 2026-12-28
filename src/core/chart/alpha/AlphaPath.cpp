@@ -424,6 +424,7 @@ PathResult parseExtendedSlide(QStringView token, double second, double bpm,
         [](const Segment& s) { return s.usesTouchGeometry(); });
     if (!timings(reader, bpm, parseTiming, touchGeometry, result)) return result;
     setHead(reader, result);
+    marker.touchSlide = touchGeometry;
     const auto& first = segments.front();
     const auto& last = segments.back();
 

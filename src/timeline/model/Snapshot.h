@@ -107,8 +107,15 @@ struct Line {
     QVector<MediaMarker> media;
 };
 
+struct BounceStart {
+    double second;
+    int lane;
+    bool dZone;
+};
+
 struct Snapshot {
     QVector<Line> lines;
+    QVector<BounceStart> bounceStarts;
     QVector<double> measureLineSeconds;
     QVector<int> measureLineMeterNumerators;
     QVector<int> measureLineMeterDenominators;

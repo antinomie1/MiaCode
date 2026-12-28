@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <limits>
 
 namespace miacode::preview::scene {
 namespace {
@@ -170,36 +171,70 @@ struct Scroll {
         }
     }
 
-    // Find a crossing once during scene preparation. Once uses the first
-    // one, while per-note gradients start at the last visible approach.
-    double crossing(double judge, double distance, double speed, bool first) const
+    // Nodes split at zero speed, so the integral is monotone on each
+    // interval. Find either edge of a Touch warning even when SV reverses.
+    double lastTime(double judge, double threshold) const
     {
-        if (std::abs(speed) < epsilon) return first ? std::min(judge, -2.) : judge;
+        double end = judge;
+        auto it = std::upper_bound(points.cbegin(), points.cend(), judge,
+            [](double t, const Knot& p) { return t < p.time; });
+        while (it != points.cbegin()) {
+            const auto& point = *--it;
+            const auto value = integral(end);
+            if (std::abs(value - threshold) <= epsilon) return end;
+            if (threshold >= std::min(point.area, value) && threshold <= std::max(point.area, value)) {
+                double lo = point.time, hi = end;
+                for (int step = 0; step < 36; ++step) {
+                    const double mid = (lo + hi) * .5;
+                    if ((integral(mid) < threshold) == (value > point.area)) lo = mid;
+                    else hi = mid;
+                }
+                return (lo + hi) * .5;
+            }
+            end = point.time;
+        }
+        const auto& first = points.constFirst();
+        if (std::abs(first.speed) > epsilon) {
+            const auto time = first.time + (threshold - first.area) / first.speed;
+            if (time <= end + epsilon) return std::min(time, end);
+        }
+        return -std::numeric_limits<double>::infinity();
+    }
+
+    double appearance(double judge, double distance, double speed, bool touch) const
+    {
+        if (std::abs(speed) < epsilon) return judge;
+        const auto atJudge = integral(judge);
+        const auto before = lastTime(judge, atJudge - distance / speed);
+        const auto latest = touch ? std::max(before, lastTime(judge, atJudge + distance / speed)) : before;
+        return std::isfinite(latest) ? latest : judge;
+    }
+
+    // First crossing drives activation and SPAWNMODE Once. Birth gradients
+    // use the last approach instead, as in SvController.GetRingAppearanceTime.
+    double firstCrossing(double judge, double distance, double speed, double start = -2.) const
+    {
+        start = std::min(start, judge);
+        if (std::abs(speed) < epsilon) return start;
         const double threshold = integral(judge) - distance / speed;
         const auto reached = [&](double time) { return (integral(time) - threshold) * speed >= -epsilon; };
-        double answer = judge;
-        double start = std::min(-2., judge);
-        bool before = reached(start);
-        if (before && first) return start;
+        if (reached(start)) return start;
         for (int i = 0; i <= points.size(); ++i) {
             const double end = i < points.size() ? std::min(judge, points[i].time) : judge;
             if (end <= start) continue;
-            const bool after = reached(end);
-            if (!before && after) {
+            if (reached(end)) {
                 double lo = start, hi = end;
                 for (int n = 0; n < 36; ++n) {
                     const double mid = (lo + hi) * .5;
                     if (reached(mid)) hi = mid;
                     else lo = mid;
                 }
-                answer = hi;
-                if (first) return answer;
+                return hi;
             }
             if (end >= judge) break;
             start = end;
-            before = after;
         }
-        return answer;
+        return judge;
     }
 };
 
@@ -226,11 +261,51 @@ Scroll makeScroll(const Tracks& tracks, int stream, Target type)
     return scroll;
 }
 
+// Connected SlideDrop objects divide their total travel time by the
+// distance from each head through its last arrow, excluding the final
+// judgement point. This affects the animation, never the authored timing.
+QVector<double> connectedStarts(const TimelineNoteMarker& marker)
+{
+    const auto count = marker.slideSegmentShootSeconds.size();
+    if (count < 2 || marker.borrowedPath || marker.touchSlide
+        || count != marker.slideSegmentDurations.size() || count != marker.slideSegmentPoints.size()
+        || count != marker.slideTrackAreaPoints.size()) return {};
+
+    QVector<double> starts;
+    starts.reserve(count);
+    double length = 0;
+    for (qsizetype i = 0; i < count; ++i) {
+        const auto& path = marker.slideSegmentPoints.at(i);
+        if (path.isEmpty()) return {};
+        starts.append(length);
+        QPointF previous = path.constFirst();
+        const auto distance = [&](QPointF p) { return std::hypot(p.x() - previous.x(), p.y() - previous.y()); };
+        for (const auto& area : marker.slideTrackAreaPoints.at(i)) {
+            if (area.isEmpty()) continue;
+            // The built-in reference and generated paths store arrows in
+            // opposite draw orders. Walk each area from the nearer end.
+            const bool reverse = distance(area.constLast()) < distance(area.constFirst());
+            for (qsizetype j = 0; j < area.size(); ++j) {
+                const auto point = area.at(reverse ? area.size() - j - 1 : j);
+                length += distance(point);
+                previous = point;
+            }
+        }
+        if (length - starts.constLast() < epsilon) return {};
+    }
+    const double duration = marker.endSecond - marker.slideTraceSecond;
+    for (double& offset : starts) offset = marker.slideTraceSecond + duration * offset / length;
+    return starts;
+}
+
 struct Motion {
     std::shared_ptr<const Scroll> scroll;
     std::shared_ptr<const Scroll> slide;
+    std::shared_ptr<const Scroll> slideFade;
+    QVector<double> segmentStarts;
     double hs = 1, spawn = 1.225, destroy = 4.8, bounce = 0, direction = 1;
     bool once = false;
+    double bounceHs = 1;
     double visible = 0, appearance = 0, crossed = 0, tailCrossed = 0;
     double touchDuration = 0;
     PreviewSlideTrackTiming track;
@@ -254,15 +329,16 @@ public:
     QVector<int> carriers;
     QVector<Motion> motions;
     double ringSpeed = 0;
+    bool animatedSize = false, animatedColor = false, animatedAlpha = false;
 };
 
 namespace {
 
-void birthCurve(Motion& motion, const TimelineNoteMarker& note, const Curve& hs, double distance)
+std::shared_ptr<const Scroll> birthCurve(const Scroll& source, const TimelineNoteMarker& note,
+                                         const Curve& hs, double distance, double& appearance)
 {
     // Solve for the birth time before baking the product of the global
     // scroll curve and the per-note HS transition (SvController).
-    const auto& source = *motion.scroll;
     const double judge = note.second;
     const auto value = [&](double elapsed) {
         return std::lerp(hs.from.x, hs.to.x, progress(hs, elapsed));
@@ -278,7 +354,7 @@ void birthCurve(Motion& motion, const TimelineNoteMarker& note, const Curve& hs,
     };
     const double sign = std::copysign(1., hs.from.x == 0 ? hs.to.x : hs.from.x) * source.direction(judge);
     const auto reached = [&](double t) { return integral(t) * sign >= distance; };
-    double lo = judge - std::max(.01, judge - motion.appearance);
+    double lo = judge - std::max(.01, judge - appearance);
     for (int i = 0; i < 24 && !reached(lo); ++i) lo = judge - 2 * (judge - lo);
     if (reached(lo)) {
         double hi = judge;
@@ -287,9 +363,9 @@ void birthCurve(Motion& motion, const TimelineNoteMarker& note, const Curve& hs,
             if (reached(mid)) lo = mid;
             else hi = mid;
         }
-        motion.appearance = (hi + lo) / 2;
+        appearance = (hi + lo) / 2;
     }
-    const double start = motion.appearance;
+    const double start = appearance;
     const double end = std::max(judge, note.endSecond) + .15;
     QVector<double> times{start, judge, end};
     for (const auto& p : source.points)
@@ -302,9 +378,7 @@ void birthCurve(Motion& motion, const TimelineNoteMarker& note, const Curve& hs,
     product->bake(times, [&](double at, double t) {
         return source.velocity(at == t ? t : std::nextafter(t, at)) * value(t - start);
     });
-    motion.scroll = product;
-    motion.hs = 1;
-    motion.visible = start;
+    return product;
 }
 
 const Motion* motionOf(const PreviewFrameState& state, const TimelineNoteMarker& marker)
@@ -321,6 +395,11 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
     for (const auto& event : std::as_const(events)) {
         if (event.kind <= Kind::AngleV)
             tracks[key(event.stream, event.kind, event.target)].append(&event);
+        if (!event.curve.easing.isEmpty()) {
+            animatedSize |= event.kind == Kind::Size || event.kind == Kind::SizeV;
+            animatedColor |= event.kind == Kind::Color || event.kind == Kind::ColorV;
+            animatedAlpha |= event.kind == Kind::Alpha || event.kind == Kind::AlphaV;
+        }
     }
     QHash<quint64, std::shared_ptr<const Scroll>> curves;
     for (int index = 0; index < state.noteMarkers.size(); ++index) {
@@ -367,37 +446,59 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
         if (touch) {
             const double speed = std::abs(motion.hs * state.render.touchFlowSpeed);
             motion.touchDuration = 3.209385682 * std::pow(std::max(.0001, speed), -.9549621752);
-            motion.visible = motion.scroll->crossing(judge, motion.touchDuration, 1, true);
-            motion.appearance = motion.scroll->crossing(judge, motion.touchDuration, 1, false);
+            // Enter the absolute-distance warning band from either side.
+            const auto initial = motion.scroll->integral(std::min(judge, -2.));
+            const auto farEdge = motion.scroll->integral(judge) + motion.touchDuration;
+            motion.visible = motion.scroll->firstCrossing(judge, motion.touchDuration, initial > farEdge ? -1 : 1);
+            motion.appearance = motion.scroll->appearance(judge, motion.touchDuration, speed <= epsilon ? 0 : 1, true);
         } else {
             motion.spawn = attr(Kind::Spawn, 1.225);
             motion.destroy = attr(Kind::Destroy, 4.8);
             motion.once = attr(Kind::SpawnMode, 0) != 0;
             motion.bounce = attr(Kind::Bounce, 0);
-            motion.visible = motion.scroll->crossing(judge, physicalDistance(), motion.hs, true);
-            motion.appearance = motion.scroll->crossing(judge, physicalDistance(), motion.hs, false);
+            motion.visible = motion.scroll->firstCrossing(judge, physicalDistance(), motion.hs);
+            motion.appearance = motion.scroll->appearance(judge, physicalDistance(), motion.hs, false);
+        }
+        // The bounce uses the authored HS and the last non-zero SV at
+        // judgement. The per-note HS animation is baked into its progress.
+        double takeoff = judge;
+        if (motion.bounce > 0 && std::abs(motion.hs) > epsilon) {
+            motion.bounceHs = motion.hs;
+            motion.direction = motion.scroll->direction(judge) * std::copysign(1., motion.hs);
+            takeoff = motion.scroll->firstCrossing(judge, motion.bounce, motion.hs * motion.direction, 0.);
         }
         if (const auto* hs = find(Kind::Hs, note); hs && !hs->curve.easing.isEmpty()) {
-            birthCurve(motion, marker, hs->curve, physicalDistance());
+            motion.scroll = birthCurve(*motion.scroll, marker, hs->curve, physicalDistance(), motion.appearance);
+            motion.hs = 1;
+            motion.visible = motion.appearance;
             if (touch) motion.touchDuration = physicalDistance();
         }
         if (motion.once) {
             const double length = std::abs(motion.destroy - motion.spawn);
-            motion.crossed = motion.scroll->crossing(judge, length, ringSpeed * motion.hs, true);
-            motion.tailCrossed = motion.scroll->crossing(marker.endSecond, length, ringSpeed * motion.hs, true);
+            motion.crossed = motion.scroll->firstCrossing(judge, length, ringSpeed * motion.hs);
+            motion.tailCrossed = motion.scroll->firstCrossing(marker.endSecond, length, ringSpeed * motion.hs);
         }
-        if (motion.bounce > 0) {
-            motion.direction = motion.scroll->direction(judge) * std::copysign(1., motion.hs);
-            motion.visible = motion.scroll->crossing(judge, motion.bounce, motion.hs * motion.direction, true);
-            motion.appearance = motion.visible;
-        }
+        if (motion.bounce > 0) motion.visible = takeoff;
         if (marker.borrowedPath) motion.visible = motion.appearance = marker.second;
         if (marker.borrowedPath || marker.type == u"slide" || marker.type == u"wifi") {
-            const auto* hs = find(Kind::Hs, noteKey(marker, Target::Slide));
+            // HS only changes the trail's reveal. Its birth curve ignores
+            // SV, which separately drives the moving star after the wait.
+            const auto* hs = lookup(tracks, note.stream, Kind::Hs, Target::Slide, judge);
             const double speed = ringSpeed * std::abs(hs ? hs->curve.from.x : 1.);
-            const double lead = speed < .0001 ? 0 : 3.926913 / speed;
-            motion.track = {lead, std::max(0., lead - .2)};
-            if (has(Target::Slide)) motion.slide = curveFor(Target::Slide);
+            const double distance = marker.headlessImmediate ? 0. : marker.type == u"wifi" ? 3. : 3.926913;
+            double lead = speed <= .0001 ? 0 : distance / speed;
+            const auto* animated = find(Kind::Hs, noteKey(marker, Target::Slide));
+            if (distance > 0 && animated && !animated->curve.easing.isEmpty()) {
+                static const Scroll steady{{{0., 1., 0., 0.}}};
+                double appearance = judge - lead;
+                motion.slideFade = birthCurve(steady, marker, animated->curve, distance / ringSpeed, appearance);
+                lead = judge - appearance;
+            }
+            motion.track = {lead, marker.touchSlide && !motion.slideFade ? std::max(0., lead - .2) : 0.};
+            if (has(Target::Slide)) {
+                motion.slide = curveFor(Target::Slide);
+                motion.segmentStarts = connectedStarts(marker);
+            }
         }
     }
 }
@@ -442,6 +543,14 @@ double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker&
     return marker.second;
 }
 
+double alphaBounceLead(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    const auto* m = motionOf(state, marker);
+    if (!m || m->bounce <= 0 || marker.borrowedPath) return 0;
+    if ((marker.type == u"slide" || marker.type == u"wifi") && !marker.hasHeadStar) return 0;
+    return std::max(0., marker.second - m->visible);
+}
+
 double alphaVisibleStart(const PreviewFrameState& state, const TimelineNoteMarker& marker)
 {
     if (const auto* m = motionOf(state, marker)) return m->visible;
@@ -463,8 +572,18 @@ TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMa
     if (now >= target && (!marker.fakeHead || marker.type == u"hold")) return {m->destroy * pixelsPerUnit, 1};
     const double delta = m->scroll->integral(now) - m->scroll->integral(target);
     const double sign = m->destroy < m->spawn ? -1. : 1.;
-    if (m->bounce > 0 && !tail && now < target) {
-        const double t = 1 + m->direction * m->hs * delta / m->bounce;
+    if (m->bounce > 0 && tail) {
+        // While airborne the whole Hold bounces as one body. Retraction
+        // starts at the head beat and uses the tail's remaining scroll.
+        const auto head = alphaRing(state, marker);
+        if (head.scale <= 0) return {};
+        const auto remaining = m->scroll->integral(target) - m->scroll->integral(std::max(now, marker.second));
+        const double limit = std::abs(m->destroy - m->spawn);
+        const auto body = std::clamp(sign * state.alphaScene->ringSpeed * m->hs * remaining, -limit, limit);
+        return {head.distance - body * pixelsPerUnit, std::abs(body) > .001 ? 1. : 0.};
+    }
+    if (m->bounce > 0 && now < target) {
+        const double t = 1 + m->direction * m->bounceHs * delta / m->bounce;
         if (now < m->visible || (t < -epsilon && !m->once)) return {};
         const double radius = m->destroy - m->direction * (m->destroy - m->spawn) * 4 * t * (1 - t);
         return {radius * pixelsPerUnit, 1};
@@ -473,7 +592,7 @@ TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMa
     const double distance = (radius - m->spawn) * sign;
     if (distance >= 0 || (m->once && now >= (tail ? m->tailCrossed : m->crossed)))
         return {radius * pixelsPerUnit, 1};
-    return {m->spawn * pixelsPerUnit, std::clamp(1. + distance / scaleDistance, 0., 1.)};
+    return {m->spawn * pixelsPerUnit, tail ? 0. : std::clamp(1. + distance / scaleDistance, 0., 1.)};
 }
 
 double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineNoteMarker& marker)
@@ -495,7 +614,9 @@ double alphaTouchDelta(const PreviewFrameState& state, const TimelineNoteMarker&
     const auto* m = motionOf(state, marker);
     const auto timing = previewTouchTimingForFlowSpeed(state.render.touchFlowSpeed);
     if (!m || t <= 0) return -timing.durationSeconds;
-    return std::min(-epsilon, (m->hs < 0 ? -t : t - 1) * timing.durationSeconds);
+    // View mirrors both signed approaches until judgment. Only the
+    // sustained TouchHold animation keeps the signed scroll afterwards.
+    return std::min(-epsilon, (t - 1) * timing.durationSeconds);
 }
 
 PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const TimelineNoteMarker& marker)
@@ -504,18 +625,62 @@ PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const T
     return previewSlideTrackTimingForEffectiveFlowSpeed(state.render.tapFlowSpeed * marker.hsMultiplier);
 }
 
+double alphaTrackOpacity(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                         const PreviewSlideTrackTiming& timing)
+{
+    const auto* m = motionOf(state, marker);
+    const double now = state.playheadSeconds;
+    if (!m || !m->slideFade) {
+        return sampleSlideTrackPreTraceOpacity(marker.second, now,
+            timing.appearLeadInSeconds, timing.fullBrightLeadInSeconds);
+    }
+    if (now >= marker.second) return 1;
+    const auto& curve = *m->slideFade;
+    const double appearance = marker.second - timing.appearLeadInSeconds;
+    if (now <= appearance) return 0;
+    const double origin = curve.integral(appearance);
+    const double distance = curve.integral(marker.second) - origin;
+    if (std::abs(distance) <= 1e-6) return 0;
+    return std::clamp((curve.integral(now) - origin) / distance, 0., 1.);
+}
+
 double alphaSlideSecond(const PreviewFrameState& state, const TimelineNoteMarker& marker)
 {
     const auto* m = motionOf(state, marker);
     const double now = state.playheadSeconds;
-    const double start = marker.slideTraceSecond;
-    if (!m || !m->slide || now <= start || now >= marker.endSecond) return now;
+    double start = marker.slideTraceSecond;
+    double end = marker.endSecond;
+    if (!m || !m->slide || now <= start || now >= end) return now;
+    // Each connected SlideDrop normalizes its own SV integral. Touch Slide
+    // and inherited paths have one continuous motion over the whole route.
+    double mappedStart = start, mappedDuration = end - start;
+    const auto& times = m->segmentStarts;
+    if (!times.isEmpty()) {
+        const auto next = std::upper_bound(times.cbegin(), times.cend(), now);
+        const auto i = std::max<qsizetype>(0, next - times.cbegin() - 1);
+        start = times.at(i);
+        end = times.value(i + 1, end);
+        // Reuse the game's existing segment and arrow lookup by returning
+        // the same fraction on the marker's original time axis.
+        mappedStart = marker.slideSegmentShootSeconds.at(i);
+        mappedDuration = marker.slideSegmentDurations.at(i);
+    }
     const auto& curve = *m->slide;
-    const double duration = marker.endSecond - start;
+    const double duration = end - start;
+    if (duration <= 1e-6) return end;
     const double first = curve.integral(start);
-    const double total = curve.integral(marker.endSecond) - first;
+    const double total = curve.integral(end) - first;
     const double elapsed = curve.integral(now) - first;
-    return start + duration * std::clamp(elapsed / (total > epsilon ? total : duration), 0., 1.);
+    return mappedStart + mappedDuration * std::clamp(elapsed / (total > 1e-6 ? total : duration), 0., 1.);
+}
+
+double alphaTouchHoldElapsed(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    const auto* m = motionOf(state, marker);
+    if (!m) return state.playheadSeconds - marker.second;
+    if (std::abs(m->hs) < epsilon) return 0;
+    const auto delta = m->scroll->integral(state.playheadSeconds) - m->scroll->integral(marker.second);
+    return m->hs < 0 ? -delta : delta;
 }
 
 AlphaVisual alphaVisual(const PreviewFrameState& state, const TimelineNoteMarker& marker, Target component)
@@ -530,8 +695,16 @@ AlphaVisual alphaVisual(const PreviewFrameState& state, const TimelineNoteMarker
     const double now = state.playheadSeconds;
     const auto sample = [&](Kind base, Kind live, Value fallback) {
         const Event* e = resolve(tracks, note, live, now, false);
+        // View's LiveNoteVisualController overlays fixed-value V commands.
+        // Animated channels instead resolve both typed tracks before globals
+        // (NotePropertyAnimation), including the always-animated ANGLE channel.
+        const bool animated = base == Kind::Angle ||
+            (base == Kind::Color && state.alphaScene->animatedColor) ||
+            (base == Kind::Size && state.alphaScene->animatedSize) ||
+            (base == Kind::Alpha && state.alphaScene->animatedAlpha);
+        if (!e && !animated) e = resolve(tracks, note, live, now, true);
         if (!e) e = resolve(tracks, note, base, marker.second, false);
-        if (!e) e = resolve(tracks, note, live, now, true);
+        if (!e && animated) e = resolve(tracks, note, live, now, true);
         if (!e) e = resolve(tracks, note, base, marker.second, true);
         if (!e) return fallback;
         const auto& c = e->curve;

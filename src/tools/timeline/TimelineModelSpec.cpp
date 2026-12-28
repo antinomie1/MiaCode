@@ -2243,6 +2243,32 @@ int main(int argc, char** argv)
     }
 
     {
+        const auto chart = QStringLiteral("(120){4}<BOUNCE*8:1><SV*1>,,<SV*-1>,<SV*1>,3,E");
+        miacode::timeline::model::Model model;
+        model.rebuildFromText(chart, .25);
+        const auto& starts = model.snapshot().bounceStarts;
+        expect(starts.size() == 1 && starts.front().lane == 3 && nearlyEqual(starts.front().second, 1.),
+               QStringLiteral("BOUNCE places the gray mark at first crossing, including first offset"));
+        const int position = chart.indexOf(QStringLiteral("3,E"));
+        const auto range = model.resolveExportRangeForSelection(chart, position, position + 1);
+        expect(range.resolved && nearlyEqual(range.startSecond, 1.),
+               QStringLiteral("selection export sees the same BOUNCE takeoff as the waveform"));
+        model.updateFromText(QStringLiteral("(120){4},,,,3,E"), .25, {});
+        expect(model.snapshot().bounceStarts.isEmpty(), QStringLiteral("takeoff markers clear on chart edit"));
+    }
+
+    {
+        const auto chart = QStringLiteral("(120){4},,,,<HS*tap=0.5,hold=2>3,E");
+        miacode::timeline::model::Model model;
+        model.rebuildFromText(chart, 0.);
+        const int position = chart.indexOf(QStringLiteral("tap"));
+        const auto range = model.resolveExportRangeForSelection(chart, position, position + 1, 7.5, 7.5);
+        const auto speed = 107.25 / (71.4184491 * qPow(7.5 + .9975, -.985558604));
+        expect(range.resolved && nearlyEqual(range.startSecond, 2. - 6.075 / (.5 * speed)),
+               QStringLiteral("typed HS and parameter commas preserve the full selected note approach"));
+    }
+
+    {
         const QString original = QStringLiteral("<HS*1>1\n1\nE");
         const int hsPosition = original.indexOf(QStringLiteral("<HS*1>")) + 4;
         expect(incrementalMatchesRebuild(
