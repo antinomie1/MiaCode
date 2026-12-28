@@ -13,7 +13,6 @@ constexpr int errorIndicator = 8;
 constexpr int warningIndicator = 9;
 constexpr int muriIndicator = 10;
 constexpr int followIndicator = 11;
-constexpr int backgroundIndicator = 12;
 constexpr int bookmarkMarker = 1;
 int color(const QVariantMap& palette, const char* key) { return scintillaquick::rgb_from_color(palette.value(QLatin1String(key)).value<QColor>()); }
 }
@@ -31,11 +30,6 @@ ScintillaDslStyler::ScintillaDslStyler(ScintillaQuick_item& editor, ScintillaDoc
     editor_.send(SCI_MARKERDEFINE, bookmarkMarker, SC_MARK_LEFTRECT);
     for (int indicator : {errorIndicator, warningIndicator, muriIndicator})
         editor_.send(SCI_INDICSETSTYLE, indicator, INDIC_SQUIGGLE);
-    editor_.send(SCI_INDICSETSTYLE, backgroundIndicator, INDIC_FULLBOX);
-    editor_.send(SCI_INDICSETUNDER, backgroundIndicator, 1);
-    editor_.send(SCI_INDICSETFLAGS, backgroundIndicator, SC_INDICFLAG_VALUEFORE);
-    editor_.send(SCI_INDICSETALPHA, backgroundIndicator, 255);
-    editor_.send(SCI_INDICSETOUTLINEALPHA, backgroundIndicator, 0);
     editor_.send(SCI_INDICSETSTYLE, followIndicator, INDIC_FULLBOX);
     editor_.send(SCI_INDICSETUNDER, followIndicator, 1);
     editor_.send(SCI_INDICSETOUTLINEALPHA, followIndicator, 0);
@@ -94,6 +88,7 @@ void ScintillaDslStyler::reset()
 {
     lines_ = QVector<LineState>();
     bookmarks_.clear();
+    hasSectionColors_ = false;
     dirtyLine_ = 0;
     dirtyThrough_ = document_.lineCount() - 1;
     validation_.clear();
@@ -101,7 +96,7 @@ void ScintillaDslStyler::reset()
     followActive_ = false;
     validationDirty_ = muriDirty_ = true;
     editor_.send(SCI_MARKERDELETEALL, bookmarkMarker);
-    for (int indicator : {errorIndicator, warningIndicator, muriIndicator, followIndicator, backgroundIndicator}) {
+    for (int indicator : {errorIndicator, warningIndicator, muriIndicator, followIndicator}) {
         editor_.send(SCI_SETINDICATORCURRENT, indicator);
         editor_.send(SCI_INDICATORCLEARRANGE, 0, editor_.send(SCI_GETLENGTH));
     }
@@ -141,16 +136,7 @@ void ScintillaDslStyler::style()
             && cached.inputBackground == background) break;
         const int inputBackground = background;
         const int nextBackground = stack.isEmpty() ? alpha::backgroundColor(source) : -2;
-        if (background >= 0 || cached.inputBackground >= 0) {
-            const int startByte = document_.bytePosition(begin);
-            editor_.send(SCI_SETINDICATORCURRENT, backgroundIndicator);
-            editor_.send(SCI_INDICATORCLEARRANGE, startByte, text.size());
-            if (background >= 0) {
-                const auto rgb = scintillaquick::rgb_from_color(QColor::fromRgb(background));
-                editor_.send(SCI_SETINDICATORVALUE, SC_INDICVALUEBIT | rgb);
-                editor_.send(SCI_INDICATORFILLRANGE, startByte, text.size());
-            }
-        }
+        if (nextBackground >= 0) hasSectionColors_ = true;
         if (nextBackground != -2) background = nextBackground;
         const QByteArray inputStack = stack;
         QByteArray styles(text.size(), 0);
@@ -230,6 +216,40 @@ void ScintillaDslStyler::style()
     dirtyLine_ = document_.lineCount();
     dirtyThrough_ = -1;
 }
+QVariantList ScintillaDslStyler::sectionBands(int firstDisplayLine, int rows, int lineHeight) const
+{
+    QVariantList bands;
+    if (!hasSectionColors_ || lines_.isEmpty() || rows <= 0 || lineHeight <= 0) return bands;
+    const int last = lines_.size() - 1;
+    const int total = editor_.send(SCI_VISIBLEFROMDOCLINE, last) + editor_.send(SCI_WRAPCOUNT, last);
+    const int visible = qBound(0, total - firstDisplayLine, rows);
+    int color = -1;
+    int begin = 0;
+    // Tint complete display rows including soft wraps and empty lines.
+    // Adjacent rows of one section share a single rectangle.
+    for (int row = 0; row <= visible; ++row) {
+        int next = -1;
+        if (row < visible) {
+            const int index = editor_.send(SCI_DOCLINEFROMVISIBLE, firstDisplayLine + row);
+            if (index >= 0 && index <= last) {
+                const auto& line = lines_[index];
+                next = line.inputBackground >= 0 ? line.inputBackground : line.background;
+            }
+        }
+        if (color == next) continue;
+        if (color >= 0) {
+            QColor tint = QColor::fromRgb(color);
+            tint.setAlpha(34);
+            bands.append(QVariantMap{{QStringLiteral("y"), begin * lineHeight},
+                                     {QStringLiteral("height"), (row - begin) * lineHeight},
+                                     {QStringLiteral("color"), tint}});
+        }
+        begin = row;
+        color = next;
+    }
+    return bands;
+}
+
 QVariantList ScintillaDslStyler::bookmarks() const
 {
     QVariantList result;

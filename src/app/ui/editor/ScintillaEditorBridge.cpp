@@ -59,6 +59,7 @@ ScintillaEditorBridge::ScintillaEditorBridge(QQuickItem* parent)
             scheduleOverviewProjectionRefresh(OverviewCurrentLineDirty);
     });
     connect(this, &ScintillaQuick_item::displayLayoutChanged, this, [this] {
+        sectionBandsDirty_ = true;
         // Wrapping can shift markers even when the total display-row count stays equal.
         scheduleOverviewProjectionRefresh(OverviewAllDirty);
     });
@@ -235,6 +236,15 @@ void ScintillaEditorBridge::publishLayout()
     const bool anchorChanged = anchorRectangle_ != anchor;
     const bool followChanged = followCursorRectangle_ != follow;
     const int firstVisibleLine = int(send(SCI_GETFIRSTVISIBLELINE));
+    if (sectionBandsDirty_ || metricsChanged || firstVisibleLine != lastFirstVisibleLine_) {
+        sectionBandsDirty_ = false;
+        const int rows = qCeil(this->height() / qMax(1, height));
+        const auto bands = styler_.sectionBands(firstVisibleLine, rows, height);
+        if (bands != sectionBands_) {
+            sectionBands_ = bands;
+            emit sectionBandsChanged();
+        }
+    }
     const int xOffset = int(send(SCI_GETXOFFSET));
     const int currentPos = int(send(SCI_GETCURRENTPOS));
     const int followPos = styler_.following() ? followCaretPosition_ : -1;
@@ -498,6 +508,7 @@ void ScintillaEditorBridge::textMutated()
 }
 void ScintillaEditorBridge::refreshDecorations()
 {
+    sectionBandsDirty_ = true;
     styler_.style();
     const auto bookmarks = styler_.bookmarks();
     if (documentSession_) documentSession_->setEditorBookmarks(documentSession_->currentDifficultyId(), bookmarks);
@@ -897,6 +908,7 @@ void ScintillaEditorBridge::dropDocument(const QString& key)
     touchUndoAnchors_.removeIf([&key](auto it) { return it.value().scope == key; });
     if (current) {
         resetCaretTracking();
+        sectionBandsDirty_ = true;
         styler_.reset();
         bookmarks_.clear();
         overviewSyntaxRows_.clear();

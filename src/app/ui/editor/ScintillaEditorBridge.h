@@ -51,6 +51,7 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY availabilityChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY availabilityChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY availabilityChanged)
+    Q_PROPERTY(QVariantList sectionBands READ sectionBands NOTIFY sectionBandsChanged)
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
     Q_PROPERTY(QVariantList overviewMarkers READ overviewMarkers NOTIFY overviewChanged)
     Q_PROPERTY(int overviewDisplayLineCount READ overviewDisplayLineCount NOTIFY overviewChanged)
@@ -100,6 +101,7 @@ public:
     bool canUndo() const { return send(SCI_CANUNDO); }
     bool canRedo() const { return send(SCI_CANREDO); }
     bool canPaste() const { return send(SCI_CANPASTE); }
+    QVariantList sectionBands() const { return sectionBands_; }
     QVariantList bookmarks() const { return bookmarks_; }
     QVariantList overviewMarkers() const { return overviewMarkers_; }
     int overviewDisplayLineCount() const;
@@ -150,6 +152,7 @@ signals:
     void followVisualChanged();
     void followCaretMoved(qreal scrollDeltaX, qreal scrollDeltaY, bool animate);
     void availabilityChanged();
+    void sectionBandsChanged();
     void bookmarksChanged();
     void overviewChanged();
     void imeComposingChanged();
@@ -204,6 +207,8 @@ private:
     QPointer<miacode::EditorSyncController> syncController_;
     QPointer<AnalysisModel> analysisSession_;
     QVariantMap palette_;
+    QVariantList sectionBands_;
+    bool sectionBandsDirty_ = true;
     QVariantList bookmarks_;
     QVariantList overviewMarkers_;
     QVector<AnalysisDecoration> overviewSyntaxRows_;

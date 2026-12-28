@@ -557,6 +557,17 @@ Rectangle {
                 followCaret.sync(0, 0, false)
             }
 
+            Repeater {
+                model: sourceArea.sectionBands
+                delegate: Rectangle {
+                    required property var modelData
+                    width: caretClipOverlay.width
+                    y: modelData.y
+                    height: modelData.height
+                    color: modelData.color
+                }
+            }
+
             AnimatedCaret {
                 id: followCaret
                 viewport: caretClipOverlay

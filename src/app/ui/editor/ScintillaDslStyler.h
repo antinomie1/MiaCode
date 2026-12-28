@@ -14,6 +14,7 @@ public:
     void reset();
     void invalidate(int line, int linesAdded);
     void diagnostics(const QVector<AnalysisDecoration>& rows, bool isMuri);
+    QVariantList sectionBands(int firstDisplayLine, int rows, int lineHeight) const;
     QVariantList bookmarks() const;
     void follow(bool active, int start, int end);
     bool following() const { return followActive_; }
@@ -21,6 +22,7 @@ private:
     struct LineState { QByteArray text; QByteArray stack; QString bookmark; bool valid = false; QByteArray inputStack; int background = -1; int inputBackground = -1; };
     QVector<LineState> lines_;
     QMap<int, QString> bookmarks_;
+    bool hasSectionColors_ = false;
     int dirtyLine_ = 0;
     int dirtyThrough_ = 0;
     QVector<AnalysisDecoration> validation_, muri_;
