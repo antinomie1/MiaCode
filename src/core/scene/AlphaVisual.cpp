@@ -4,11 +4,13 @@
 
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSpriteDescriptor.h"
+#include "core/scene/PreviewTrackShared.h"
 
 #include <QImageReader>
 #include <QHash>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <limits>
@@ -298,6 +300,71 @@ QVector<double> connectedStarts(const TimelineNoteMarker& marker)
     return starts;
 }
 
+bool standardSlide(const TimelineNoteMarker& marker)
+{
+    return !marker.borrowedPath && !marker.touchSlide && !marker.dZone
+        && marker.slideJudgeSequences.isEmpty() && !marker.slideDisplayKey.contains(u'd');
+}
+
+bool usesSlideScroll(const Tracks& tracks, const TimelineNoteMarker& marker)
+{
+    const auto events = tracks.constFind(key(marker.stream, Kind::Sv, Target::Slide));
+    if (events == tracks.cend()) return false;
+    if (!standardSlide(marker)) return true;
+    const auto& changes = events.value();
+    auto it = std::upper_bound(changes.cbegin(), changes.cend(), marker.slideTraceSecond + epsilon,
+        [](double t, const Event* e) { return t < e->second; });
+    if (it != changes.cbegin() && !(*std::prev(it))->reset) return true;
+    for (; it != changes.cend() && (*it)->second < marker.endSecond - epsilon; ++it)
+        if (!(*it)->reset) return true;
+    return false;
+}
+
+// JsonDataLoader.SLIDE_AREA_STEP_MAP, indexed by SlideShapeResolver's
+// relative endpoint. Each nonzero entry is the cumulative number of
+// arrows erased when the moving star crosses the next area boundary.
+using Cuts = std::array<quint8, 12>;
+Cuts slideCuts(QStringView key)
+{
+    if (key.size() < 3 || key.size() > 4) return {};
+    const int start = key.front().digitValue();
+    const int end = key.back().digitValue();
+    if (start < 1 || start > 8 || end < 1 || end > 8) return {};
+    const int span = (end - start + 8) % 8;
+    const int mirror = (8 - span) % 8;
+    const auto shape = key.at(1);
+    if (shape == u'-') {
+        if (span == 2 || span == 6) return {2,8,13};
+        if (span == 3 || span == 5) return {3,8,12,18};
+    }
+    if (shape == u'-' || shape == u'v') return {3,6,11,15,19};
+    if (shape == u's' || shape == u'z') return {3,8,11,17,21,24,30};
+    if (shape == u'V' && key.size() == 4) {
+        static constexpr Cuts turns[] = {{}, {2,7,15,21,26,32}, {2,8,17,20,26,29,34},
+                                         {2,8,17,22,26,32}, {2,8,16,22,28}};
+        const auto leg = (key.at(2).digitValue() - start + 8) % 8;
+        return turns[std::min(4, leg == 6 ? span : mirror)];
+    }
+    if (shape == u'<' || shape == u'>' || shape == u'^') {
+        static constexpr Cuts arcs[] = {{3,11,19,27,35,43,50,58,63}, {3,7}, {3,11,15}, {3,11,19,23},
+            {3,11,19,27,31}, {3,11,19,27,35,39}, {3,11,19,27,35,43,47}, {3,11,19,27,35,43,50,55}};
+        const bool upper = start <= 2 || start >= 7;
+        if (shape == u'^') return arcs[std::min(span, mirror)];
+        return arcs[(shape == u'>') == upper ? span : mirror];
+    }
+    if (shape != u'p' && shape != u'q') return {};
+    static constexpr Cuts singles[] = {
+        {3,8,11,14,17,21,24,27,33}, {3,8,11,14,18,21,24,30}, {3,9,12,16,19,23,27},
+        {3,9,13,16,20,24}, {3,9,13,17,21}, {3,8,11,15,18,21,25,28,31,35,38,42},
+        {3,8,12,15,18,22,25,28,32,35,39}, {3,8,11,14,17,21,24,27,30,36}};
+    static constexpr Cuts doubles[] = {
+        {3,7,13,17,26,32,35}, {3,7,12,16,25,28}, {3,6,12,15,22}, {3,7,12,16,25,29,35,40,44,49},
+        {3,7,12,16,25,29,35,40,44,49}, {3,7,12,16,25,28,34,38,41,48},
+        {3,7,13,17,27,31,37,41,46}, {3,7,12,16,25,29,35,41}};
+    const int i = shape == u'p' ? span : mirror;
+    return key.size() == 3 ? singles[i] : doubles[i];
+}
+
 struct Motion {
     std::shared_ptr<const Scroll> scroll;
     std::shared_ptr<const Scroll> slide;
@@ -495,7 +562,7 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
                 lead = judge - appearance;
             }
             motion.track = {lead, marker.touchSlide && !motion.slideFade ? std::max(0., lead - .2) : 0.};
-            if (has(Target::Slide)) {
+            if (usesSlideScroll(tracks, marker)) {
                 motion.slide = curveFor(Target::Slide);
                 motion.segmentStarts = connectedStarts(marker);
             }
@@ -529,6 +596,33 @@ double alphaHoldLength(const PreviewFrameState& state, const TimelineNoteMarker&
     const auto delta = m->scroll->integral(marker.second + marker.carrierHoldSeconds)
                      - m->scroll->integral(marker.second);
     return std::abs(delta * m->hs * state.alphaScene->ringSpeed * pixelsPerUnit);
+}
+
+std::optional<int> alphaHiddenArrows(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                                     double slideSecond)
+{
+    const auto* motion = motionOf(state, marker);
+    if (!motion || !motion->slide || state.muriRenderOptions.renderMode != RenderMode::Native
+        || marker.fakeTrack || !standardSlide(marker)) return {};
+    if (slideSecond <= marker.slideTraceSecond) return 0;
+    if (marker.type == u"wifi") {
+        // WifiDrop.HideBar uses inclusive indices, unlike SlideDrop.
+        static constexpr int rows[] = {1, 2, 5, 7, 11};
+        const double duration = std::max(epsilon, marker.endSecond - marker.slideTraceSecond);
+        const double fraction = std::clamp((slideSecond - marker.slideTraceSecond) / duration, 0., 1.);
+        return rows[int(fraction * 4)];
+    }
+    int segment = 0;
+    qreal progress = 0;
+    previewSlideStarSegment(marker, slideSecond, int(marker.slideTrackAreaPoints.size()), &segment, &progress);
+    const auto steps = slideCuts(marker.slideSegmentKeys.value(segment));
+    const auto count = std::find(steps.begin(), steps.end(), 0) - steps.begin();
+    if (!count) return {};
+    const auto crossed = int(progress * count);
+    int hidden = crossed > 0 ? steps[crossed - 1] : 0;
+    for (int i = 0; i < segment; ++i)
+        for (const auto& area : marker.slideTrackAreaPoints.at(i)) hidden += int(area.size());
+    return hidden;
 }
 
 bool alphaSlideBackward(const PreviewFrameState& state, const TimelineNoteMarker& marker)

@@ -416,6 +416,9 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                     for (const auto& group : marker.slideTrackAreaPoints.at(i)) count += group.size();
                     removedArrowCount += i < segment ? count : qMin(count, qFloor(progress * (count + 1) + .5));
                 }
+            } else if (const auto hidden = state.alphaScene
+                           ? alphaHiddenArrows(state, marker, slideSecond) : std::nullopt) {
+                removedArrowCount = *hidden;
             } else {
                 const qreal totalDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
                 const qreal totalProportion = qBound<qreal>(
@@ -564,6 +567,9 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                     marker.wifiCriticalProportion,
                     startProportion
                 );
+            } else if (const auto hidden = state.alphaScene
+                           ? alphaHiddenArrows(state, marker, slideSecond) : std::nullopt) {
+                removedArrowCount = *hidden;
             } else {
                 const int totalArrowCount = totalWifiTrackArrowCount(marker.wifiTrackAreaPoints);
                 removedArrowCount = qBound(0, qFloor(startProportion * totalArrowCount), totalArrowCount);

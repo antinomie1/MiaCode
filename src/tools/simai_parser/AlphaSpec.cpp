@@ -421,6 +421,23 @@ int main(int argc, char** argv)
                    && qAbs(alphaSlideSecond(unequal, marker) - joint) < 1e-4,
                "map the arrow-length joint onto the native segment boundary");
 
+        const auto hidden = [&](const PreviewFrameState& frame, double t) {
+            return alphaHiddenArrows(frame, frame.noteMarkers.value(0), t);
+        };
+        const auto splitAt = unequal.noteMarkers.front().slideSegmentShootSeconds.value(1);
+        expect(hidden(unequal, 1.5 + (splitAt - 1.5) * .55) == 6
+               && hidden(unequal, splitAt + (2.5 - splitAt) * .52) == 21
+               && hidden(unequal, 1.51) == 0,
+               "SV slide arrows erase in local steps on both sides of a joint and rewind");
+        auto wifi = load(QStringLiteral("(120){4}<SV*slide=1>,,1w5[2:1],,,E"));
+        expect(hidden(wifi, 2.) == 5, "WiFi removes the indexed bar too");
+        wifi.muriRenderOptions.renderMode = RenderMode::EraseByArea;
+        auto ordinary = load(QStringLiteral("(120){4},,1-5[2:1],,,,<SV*slide=1>,E"));
+        auto reset = load(QStringLiteral("(120){4}<SV*slide=2>,<SV*slide=NULL>,1-5[2:1],,,,E"));
+        auto custom = load(QStringLiteral("(120){4}<SV*slide=1>,,1P35[4:1],,,,E"));
+        expect(!hidden(wifi, 2.) && !hidden(ordinary, 2.) && !hidden(reset, 2.) && !hidden(custom, 1.75),
+               "preserve native trim modes, unaffected slides and generated paths");
+
         auto trail = load(QStringLiteral("(120){4},,<HS*slide=(0.5,2,1,linear)>1-5[2:1],,,E"));
         const auto slide = trail.noteMarkers.value(0);
         const auto timing = alphaTrackTiming(trail, slide);

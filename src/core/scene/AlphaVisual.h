@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QImage>
 #include <memory>
+#include <optional>
 
 namespace miacode::preview::scene {
 
@@ -22,6 +23,8 @@ std::shared_ptr<const AlphaScene> prepareAlphaScene(const PreviewFrameState& sta
 const QImage* alphaImage(const PreviewFrameState& state, const QString& path);
 const QVector<int>& alphaCarrierIndices(const PreviewFrameState& state);
 double alphaHoldLength(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+std::optional<int> alphaHiddenArrows(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                                     double slideSecond);
 bool alphaSlideBackward(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaBounceLead(const PreviewFrameState& state, const TimelineNoteMarker& marker);
