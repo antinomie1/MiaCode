@@ -451,6 +451,16 @@ void PreferencesModel::setEditorPlaybackFillEnabled(bool enabled)
     if (settings_) settings_->setEditorPlaybackFillEnabled(enabled);
 }
 
+bool PreferencesModel::editorSeekOnNavigateEnabled() const
+{
+    return settings_ && settings_->editorSeekOnNavigateEnabled();
+}
+
+void PreferencesModel::setEditorSeekOnNavigateEnabled(bool enabled)
+{
+    if (settings_) settings_->setEditorSeekOnNavigateEnabled(enabled);
+}
+
 bool PreferencesModel::editorSelectionBeatDisplay() const
 {
     return settings_ != nullptr && settings_->editorSelectionBeatDisplay();

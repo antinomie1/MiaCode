@@ -33,6 +33,7 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(QColor sceneBackgroundColor READ sceneBackgroundColor CONSTANT)
     Q_PROPERTY(QVariantMap editorColors READ editorColors WRITE setEditorColors NOTIFY editorColorsChanged)
     Q_PROPERTY(int blockSpacing READ blockSpacing WRITE setBlockSpacing NOTIFY appearanceChanged)
+    Q_PROPERTY(bool seekOnNavigate MEMBER seekOnNavigate_ NOTIFY seekOnNavigateChanged)
     Q_PROPERTY(bool autoWrap READ autoWrap WRITE setAutoWrap NOTIFY appearanceChanged)
     Q_PROPERTY(bool scrollPastEnd READ scrollPastEnd WRITE setScrollPastEnd NOTIFY appearanceChanged)
     Q_PROPERTY(QFont effectiveFont READ effectiveFont NOTIFY layoutChanged)
@@ -147,6 +148,7 @@ public:
 signals:
     void bindingsChanged();
     void editorColorsChanged();
+    void seekOnNavigateChanged();
     void appearanceChanged();
     void layoutChanged();
     void scenePositionChanged();
@@ -188,7 +190,7 @@ private:
     void publishLayout();
     void preserveViewport();
     void trackScenePosition();
-    void seekPreviewToCaret();
+    void seekPreviewToCaret(bool preservePlayback = false);
     QRectF positionToRectangle(int position) const;
     void synchronizeDocument();
     void textMutated();
@@ -204,7 +206,7 @@ private:
     void navigate(qulonglong sequence, int difficulty, qulonglong revision, int start, int end, bool focus, bool reveal);
     void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision,
                         int anchor, int position, std::optional<double> second = std::nullopt);
-    void beginUserInteraction();
+    void beginUserInteraction(bool parkPlayback = true);
     void publishTouchUndoAnchor();
     void resetCaretTracking();
     friend class ScintillaPlaybackFill;
@@ -236,6 +238,8 @@ private:
     qreal overwriteCaretWidth_ = 8;
     bool overwriteMode_ = false;
     bool snapCaretPending_ = true;
+    bool seekOnNavigate_ = false;
+    std::optional<QPointF> seekPress_;
     bool mouseDragging_ = false;
     int caretResetRevision_ = 0;
     int lastFirstVisibleLine_ = -1;

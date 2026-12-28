@@ -56,6 +56,7 @@ public:
     Q_PROPERTY(bool editorAutoWrap READ editorAutoWrap WRITE setEditorAutoWrap NOTIFY editorChanged)
     Q_PROPERTY(bool editorScrollPastEnd READ editorScrollPastEnd WRITE setEditorScrollPastEnd NOTIFY editorChanged)
     Q_PROPERTY(bool editorPlaybackFillEnabled READ editorPlaybackFillEnabled WRITE setEditorPlaybackFillEnabled NOTIFY editorChanged)
+    Q_PROPERTY(bool editorSeekOnNavigateEnabled READ editorSeekOnNavigateEnabled WRITE setEditorSeekOnNavigateEnabled NOTIFY editorChanged)
     Q_PROPERTY(bool editorSelectionBeatDisplay READ editorSelectionBeatDisplay WRITE setEditorSelectionBeatDisplay NOTIFY editorChanged)
     Q_PROPERTY(bool editorOverviewRulerEnabled READ editorOverviewRulerEnabled WRITE setEditorOverviewRulerEnabled NOTIFY editorChanged)
 
@@ -134,9 +135,11 @@ public:
     bool editorScrollPastEnd() const;
     void setEditorScrollPastEnd(bool enabled);
     bool editorPlaybackFillEnabled() const;
+    bool editorSeekOnNavigateEnabled() const;
     bool editorSelectionBeatDisplay() const;
     bool editorOverviewRulerEnabled() const;
     void setEditorPlaybackFillEnabled(bool enabled);
+    void setEditorSeekOnNavigateEnabled(bool enabled);
     void setEditorSelectionBeatDisplay(bool enabled);
     void setEditorOverviewRulerEnabled(bool enabled);
 

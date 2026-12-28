@@ -242,12 +242,13 @@ bool EditorSyncController::setTouchPadPreviewAnchor(
 }
 
 bool EditorSyncController::seekPreviewToEditorLocation(
-    int difficultyId, qulonglong revision, int line, int column)
+    int difficultyId, qulonglong revision, int line, int column, bool preservePlayback)
 {
     if (!readinessAccepts(difficultyId, revision)) {
         return false;
     }
     pendingPreviewSeek_ = {difficultyId, revision, qMax(1, line), qMax(1, column)};
+    pendingSeekPreservesPlayback_ = preservePlayback;
     previewSeekPending_ = true;
     schedulePreviewSeekDelivery();
     return true;
@@ -403,7 +404,8 @@ void EditorSyncController::schedulePreviewSeekDelivery()
         if (!readinessAccepts(request.difficultyId, request.revision)) {
             return;
         }
-        emit previewSeekPublished(request.difficultyId, request.line, request.column);
+        if (pendingSeekPreservesPlayback_ && (imeComposing_ || contextAnchor_ != contextPosition_)) return;
+        emit previewSeekPublished(request.difficultyId, request.line, request.column, pendingSeekPreservesPlayback_);
     }, Qt::QueuedConnection);
 }
 

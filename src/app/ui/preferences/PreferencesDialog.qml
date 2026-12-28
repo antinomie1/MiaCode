@@ -846,6 +846,13 @@ AppDialog {
                             }
 
                             PreferenceSwitch {
+                                objectName: "preferencesSeekOnNavigateSwitch"
+                                text: qsTrId("preferences.editor_seek_on_navigate")
+                                checked: root.preferencesModel.editorSeekOnNavigateEnabled
+                                onToggled: root.preferencesModel.editorSeekOnNavigateEnabled = checked
+                            }
+
+                            PreferenceSwitch {
                                 objectName: "preferencesSelectionBeatDisplaySwitch"
                                 text: qsTrId("preferences.editor_selection_beat_display")
                                 checked: root.preferencesModel.editorSelectionBeatDisplay

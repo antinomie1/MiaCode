@@ -462,6 +462,7 @@ Rectangle {
             cursorShape: Qt.IBeamCursor
         }
         blockSpacing: root.preferences ? root.preferences.editorBlockSpacing : 0
+        seekOnNavigate: root.navigationVisible && !!root.preferences && root.preferences.editorSeekOnNavigateEnabled
         autoWrap: root.preferences ? root.preferences.editorAutoWrap : true
         scrollPastEnd: root.preferences ? root.preferences.editorScrollPastEnd : true
         editorColors: ({ text: Theme.colors.text.editor,

@@ -42,6 +42,7 @@ constexpr auto kUiScalePercent = "ui_scale_percent";
 constexpr auto kEditorAutoWrap = "editor_auto_wrap";
 constexpr auto kEditorScrollPastEnd = "editor_scroll_past_end";
 constexpr auto kEditorPlaybackFillEnabled = "editor_playback_fill_enabled";
+constexpr auto kEditorSeekOnNavigateEnabled = "editor_seek_on_navigate_enabled";
 constexpr auto kEditorSelectionBeatDisplay = "editor_selection_beat_display";
 constexpr auto kEditorOverviewRulerEnabled = "editor_overview_ruler_enabled";
 
@@ -378,6 +379,7 @@ bool WorkbenchSettings::editorImeInputDisabled() const { return editorImeInputDi
 bool WorkbenchSettings::editorAutoWrap() const { return editorAutoWrap_; }
 bool WorkbenchSettings::editorScrollPastEnd() const { return editorScrollPastEnd_; }
 bool WorkbenchSettings::editorPlaybackFillEnabled() const { return editorPlaybackFillEnabled_; }
+bool WorkbenchSettings::editorSeekOnNavigateEnabled() const { return editorSeekOnNavigateEnabled_; }
 bool WorkbenchSettings::editorSelectionBeatDisplay() const { return editorSelectionBeatDisplay_; }
 bool WorkbenchSettings::editorOverviewRulerEnabled() const { return editorOverviewRulerEnabled_; }
 
@@ -403,6 +405,7 @@ void WorkbenchSettings::reloadEditorSettings()
     const bool autoWrap = editorUi.value(QLatin1String(kEditorAutoWrap)).toBool(true);
     const bool scrollPastEnd = editorUi.value(QLatin1String(kEditorScrollPastEnd)).toBool(true);
     const bool playbackFill = editorUi.value(QLatin1String(kEditorPlaybackFillEnabled)).toBool(true);
+    const bool seekOnNavigate = editorUi.value(QLatin1String(kEditorSeekOnNavigateEnabled)).toBool(false);
     const bool selectionBeatDisplay =
         editorUi.value(QLatin1String(kEditorSelectionBeatDisplay)).toBool(true);
     const bool overviewRulerEnabled =
@@ -417,6 +420,7 @@ void WorkbenchSettings::reloadEditorSettings()
         && editorAutoWrap_ == autoWrap
         && editorScrollPastEnd_ == scrollPastEnd
         && editorPlaybackFillEnabled_ == playbackFill
+        && editorSeekOnNavigateEnabled_ == seekOnNavigate
         && editorSelectionBeatDisplay_ == selectionBeatDisplay
         && editorOverviewRulerEnabled_ == overviewRulerEnabled) {
         return;
@@ -431,6 +435,7 @@ void WorkbenchSettings::reloadEditorSettings()
     editorAutoWrap_ = autoWrap;
     editorScrollPastEnd_ = scrollPastEnd;
     editorPlaybackFillEnabled_ = playbackFill;
+    editorSeekOnNavigateEnabled_ = seekOnNavigate;
     editorSelectionBeatDisplay_ = selectionBeatDisplay;
     editorOverviewRulerEnabled_ = overviewRulerEnabled;
     emit editorSettingsChanged();
@@ -651,6 +656,14 @@ void WorkbenchSettings::setEditorPlaybackFillEnabled(bool enabled)
     if (editorPlaybackFillEnabled_ == enabled) return;
     editorPlaybackFillEnabled_ = enabled;
     storeUiValue(kEditorPlaybackFillEnabled, enabled);
+    emit editorSettingsChanged();
+}
+
+void WorkbenchSettings::setEditorSeekOnNavigateEnabled(bool enabled)
+{
+    if (editorSeekOnNavigateEnabled_ == enabled) return;
+    editorSeekOnNavigateEnabled_ = enabled;
+    storeUiValue(kEditorSeekOnNavigateEnabled, enabled);
     emit editorSettingsChanged();
 }
 

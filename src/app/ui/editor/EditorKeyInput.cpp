@@ -96,6 +96,24 @@ void ScintillaEditorBridge::keyPressEvent(QKeyEvent* event)
             if (applyEditorTransaction(tx) || tx.suppressFallbackInsert) { event->accept(); return; }
         }
     }
+    // Completion accepts its own arrow keys above. React only to a real
+    // navigation action, never to edits, IME or playback-follow updates.
+    const bool arrow = event->key() == Qt::Key_Left || event->key() == Qt::Key_Right
+        || event->key() == Qt::Key_Up || event->key() == Qt::Key_Down;
+    if (seekOnNavigate_ && arrow && !(event->modifiers() & ~Qt::KeypadModifier)
+        && !imeComposing_ && !handlingIme_) {
+        const int before = cursorPosition();
+        beginUserInteraction(false);
+        if (const auto command = navigationCommand(event)) {
+            send(command);
+            event->accept();
+        } else {
+            ScintillaQuick_item::keyPressEvent(event);
+        }
+        refreshSelection(true);
+        if (cursorPosition() != before) seekPreviewToCaret(true);
+        return;
+    }
     if (const auto command = navigationCommand(event)) {
         beginUserInteraction();
         send(command);

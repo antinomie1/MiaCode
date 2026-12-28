@@ -3449,6 +3449,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Highlight notes as they play</source>
         <translation>Highlight notes as they play</translation>
     </message>
+    <message id="preferences.editor_seek_on_navigate">
+        <source>Seek on text clicks and arrow keys</source>
+        <translation>Seek on text clicks and arrow keys</translation>
+    </message>
     <message id="preferences.editor_selection_beat_display">
         <source>Show selection beat count</source>
         <translation>Show selection beat count</translation>

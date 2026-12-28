@@ -958,10 +958,14 @@ void ScintillaEditorBridge::configureSearch(const QString& query, const QString&
     setFindText(query); setReplacementText(replacement);
     setFindOptions((matchCase ? SCFIND_MATCHCASE : 0) | (wholeWord ? SCFIND_WHOLEWORD : 0));
 }
-void ScintillaEditorBridge::seekPreviewToCaret()
+void ScintillaEditorBridge::seekPreviewToCaret(bool preservePlayback)
 {
-    if (syncController_ && documentSession_ && selectionStart() == selectionEnd())
-        syncController_->seekPreviewToEditorLocation(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), cursorLine(), cursorColumn());
+    if (syncController_ && documentSession_ && selectionStart() == selectionEnd()
+        && !imeComposing_ && !handlingIme_) {
+        syncController_->seekPreviewToEditorLocation(
+            documentSession_->currentDifficultyId(), documentSession_->documentRevision(),
+            cursorLine(), cursorColumn(), preservePlayback);
+    }
 }
 bool ScintillaEditorBridge::hasMarkedExportRange() const
 {
@@ -1018,7 +1022,7 @@ bool ScintillaEditorBridge::deleteBookmarkAtLine(int line)
     const int end = document_.utf16Position(send(SCI_GETLINEENDPOSITION, line - 1));
     return applyEditorTransaction(controller_->deleteBookmark(document_.text().mid(start, end - start), start));
 }
-void ScintillaEditorBridge::beginUserInteraction()
+void ScintillaEditorBridge::beginUserInteraction(bool parkPlayback)
 {
     viewportToRestore_.reset();
     if (pendingNavigation_) {
@@ -1026,13 +1030,20 @@ void ScintillaEditorBridge::beginUserInteraction()
         pendingNavigation_.reset();
         syncController_->acknowledgeNavigation(sequence, false);
     }
-    if (syncController_ && documentSession_)
+    if (parkPlayback && syncController_ && documentSession_)
         syncController_->beginPointerInteraction(documentSession_->currentDifficultyId(), documentSession_->documentRevision());
 }
 void ScintillaEditorBridge::mousePressEvent(QMouseEvent* event)
 {
     mouseDragging_ = false;
-    beginUserInteraction();
+    seekPress_.reset();
+    if (seekOnNavigate_ && !imeComposing_ && event->button() == Qt::LeftButton
+        && event->modifiers() == Qt::NoModifier && event->position().x() >= textAreaLeft_) {
+        seekPress_ = event->position();
+    }
+    // A plain click can use the running audio clock. A drag still takes
+    // ownership of the selection and parks playback as before.
+    beginUserInteraction(!seekPress_);
     if (event->button() == Qt::RightButton) {
         int gutterWidth = 0;
         for (int margin = 0; margin < send(SCI_GETMARGINS); ++margin)
@@ -1058,8 +1069,14 @@ void ScintillaEditorBridge::mousePressEvent(QMouseEvent* event)
 }
 void ScintillaEditorBridge::mouseMoveEvent(QMouseEvent* event)
 {
-    if (event->buttons().testFlag(Qt::LeftButton))
+    if (event->buttons().testFlag(Qt::LeftButton)) {
         mouseDragging_ = true;
+        if (seekPress_ && (event->position() - *seekPress_).manhattanLength()
+                >= QGuiApplication::styleHints()->startDragDistance()) {
+            seekPress_.reset();
+            beginUserInteraction();
+        }
+    }
     ScintillaQuick_item::mouseMoveEvent(event);
 }
 void ScintillaEditorBridge::mouseReleaseEvent(QMouseEvent* event)
@@ -1067,7 +1084,11 @@ void ScintillaEditorBridge::mouseReleaseEvent(QMouseEvent* event)
     mouseDragging_ = false;
     ScintillaQuick_item::mouseReleaseEvent(event);
     refreshSelection(!programmatic_);
-    if (event->button() == Qt::LeftButton && (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier))) seekPreviewToCaret();
+    const bool navigate = seekOnNavigate_ && seekPress_.has_value() && contains(event->position());
+    seekPress_.reset();
+    if (event->button() != Qt::LeftButton) return;
+    if (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) seekPreviewToCaret();
+    else if (navigate && event->modifiers() == Qt::NoModifier) seekPreviewToCaret(true);
 }
 void ScintillaEditorBridge::wheelEvent(QWheelEvent* event)
 {

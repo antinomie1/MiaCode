@@ -3449,6 +3449,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Highlight notes as they play</source>
         <translation>再生に合わせて譜面のノーツを色付け</translation>
     </message>
+    <message id="preferences.editor_seek_on_navigate">
+        <source>Seek on text clicks and arrow keys</source>
+        <translation>譜面のクリックや矢印キーで再生位置を移動</translation>
+    </message>
     <message id="preferences.editor_selection_beat_display">
         <source>Show selection beat count</source>
         <translation>選択範囲の拍数を表示</translation>

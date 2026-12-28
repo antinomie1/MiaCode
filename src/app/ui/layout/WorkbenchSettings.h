@@ -62,6 +62,7 @@ class WorkbenchSettings final : public QObject
     Q_PROPERTY(bool editorAutoWrap READ editorAutoWrap WRITE setEditorAutoWrap NOTIFY editorSettingsChanged)
     Q_PROPERTY(bool editorScrollPastEnd READ editorScrollPastEnd WRITE setEditorScrollPastEnd NOTIFY editorSettingsChanged)
     Q_PROPERTY(bool editorPlaybackFillEnabled READ editorPlaybackFillEnabled WRITE setEditorPlaybackFillEnabled NOTIFY editorSettingsChanged)
+    Q_PROPERTY(bool editorSeekOnNavigateEnabled READ editorSeekOnNavigateEnabled WRITE setEditorSeekOnNavigateEnabled NOTIFY editorSettingsChanged)
     Q_PROPERTY(bool editorSelectionBeatDisplay READ editorSelectionBeatDisplay WRITE setEditorSelectionBeatDisplay NOTIFY editorSettingsChanged)
     Q_PROPERTY(bool editorOverviewRulerEnabled READ editorOverviewRulerEnabled WRITE setEditorOverviewRulerEnabled NOTIFY editorSettingsChanged)
 
@@ -123,6 +124,7 @@ public:
     void setEditorAutoWrap(bool enabled);
     bool editorScrollPastEnd() const;
     bool editorPlaybackFillEnabled() const;
+    bool editorSeekOnNavigateEnabled() const;
     bool editorSelectionBeatDisplay() const;
     bool editorOverviewRulerEnabled() const;
 
@@ -148,6 +150,7 @@ public:
     void setEditorAppearance(int pointSize, double lineSpacingFactor);
     void setEditorScrollPastEnd(bool enabled);
     void setEditorPlaybackFillEnabled(bool enabled);
+    void setEditorSeekOnNavigateEnabled(bool enabled);
     void setEditorSelectionBeatDisplay(bool enabled);
     void setEditorOverviewRulerEnabled(bool enabled);
 
@@ -213,6 +216,7 @@ private:
     bool editorAutoWrap_ = true;
     bool editorScrollPastEnd_ = true;
     bool editorPlaybackFillEnabled_ = true;
+    bool editorSeekOnNavigateEnabled_ = false;
     bool editorSelectionBeatDisplay_ = true;
     bool editorOverviewRulerEnabled_ = false;
     bool darkTheme_ = true;
