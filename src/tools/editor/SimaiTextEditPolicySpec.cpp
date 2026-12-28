@@ -321,6 +321,45 @@ int main(int argc, char** argv)
         expect(length.hasEdit && length.replacementText == u"16:1", "cycle beat length", out, &failed);
     }
 
+    {
+        using namespace miacode::editor;
+        const auto editAt = [](const QString& text, QStringView marker, const QString& input, int key = 0) {
+            SimaiTextEditRequest request;
+            request.text = text;
+            request.anchor = request.position = text.indexOf(marker);
+            request.input = input;
+            request.key = key;
+            return applySimaiTextEditPolicy(request);
+        };
+        const auto caption = QStringLiteral("<TEXT*(\"title\nline, || <SV*1> 字\",2,font=Font.ttf,transition=8:1)>");
+        const auto literal = QStringLiteral("……，。Ａ１");
+        const auto text = editAt(caption, u"字", literal);
+        const auto font = editAt(caption, u"Font", literal);
+        const auto audio = editAt(QStringLiteral("<AUDIO*(True,音声.wav)>"), u"音声", literal);
+        expect(text.transaction.replacementText == literal && font.transaction.replacementText == literal
+            && audio.transaction.replacementText == literal,
+            "retain authored punctuation in multiline subtitles, font names and audio paths", out, &failed);
+        const auto less = editAt(caption, u"字", QStringLiteral("<"));
+        expect(!less.completion.active && less.transaction.replacementText == u"<",
+            "a less-than sign inside a multiline subtitle is literal", out, &failed);
+        const auto change = editAt(caption, u")>", QStringLiteral("\t"), Qt::Key_Tab);
+        expect(change.transaction.replacementText == u"16:1",
+            "Tab finds named parameters after multiline quoted text", out, &failed);
+        const auto size = QStringLiteral("<SIZE*tap=((1,2),3,8:1,sineinout)>");
+        const auto time = editAt(size, u",sine", QStringLiteral("\t"), Qt::Key_Tab);
+        const auto ease = editAt(size, u")>", QStringLiteral("\t"), Qt::Key_Tab);
+        expect(time.transaction.replacementText == u"16:1" && ease.transaction.replacementText == u"expoin",
+            "nested SIZE endpoints keep duration and all easing candidates in their own slots", out, &failed);
+        const auto shake = QStringLiteral("<SHAKE*(Instant,0.5,12,30,8:1)>");
+        const auto angle = editAt(shake, u",8:1", QStringLiteral("\t"), Qt::Key_Tab);
+        expect(!angle.transaction.hasEdit || angle.transaction.replacementStart == angle.transaction.replacementEnd,
+            "Tab must not replace a SHAKE angle with a duration", out, &failed);
+        const auto gradient = editAt(QStringLiteral("<VIGNETTE*(True,.5, False )>"),
+                                     u")>", QStringLiteral("\t"), Qt::Key_Tab);
+        expect(gradient.transaction.replacementText == u"True",
+            "cycle vignette gradient when transition omitted", out, &failed);
+    }
+
     if (failed != 0) {
         out << "SimaiTextEditPolicy spec failed: " << failed << '\n';
         return 1;

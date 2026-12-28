@@ -7,5 +7,6 @@
 namespace miacode::alpha {
 
 std::optional<Kind> commandKind(QStringView name);
+const QStringList& easingNames();
 
 }  // namespace miacode::alpha

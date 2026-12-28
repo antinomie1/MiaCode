@@ -45,6 +45,8 @@ QString normalizedInput(const SimaiTextEditRequest& request)
     result.replace(QStringLiteral("……"), QStringLiteral("^"));
     result.replace(QChar(0x2026), QLatin1Char('^'));
     for (QChar& ch : result) ch = normalizedHalfWidthChar(ch);
+    if (result != request.input && inAlphaLiteral(request.text, qMin(request.position, request.anchor)))
+        return request.input;
     return result;
 }
 
@@ -138,7 +140,8 @@ SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request
         const int pos = result.transaction.position;
         if (pos > 0 && pos < request.text.size()) {
             const QChar opening = request.text.at(pos - 1);
-            if (isBracketOpening(opening) && request.text.at(pos) == closingBracketFor(opening)) {
+            if (isBracketOpening(opening) && request.text.at(pos) == closingBracketFor(opening)
+                && !inAlphaLiteral(request.text, pos)) {
                 result.transaction.replacementStart = pos - 1;
                 result.transaction.replacementEnd = pos + 1;
                 result.transaction.replacementText.clear();
@@ -198,7 +201,7 @@ SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request
             return result;
         }
         if (!selected && isBracketClosing(glyph) && pos < request.text.size()
-            && request.text.at(pos) == glyph) {
+            && request.text.at(pos) == glyph && !inAlphaLiteral(request.text, pos)) {
             ++result.transaction.anchor;
             ++result.transaction.position;
             result.consumed = true;

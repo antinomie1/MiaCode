@@ -11,6 +11,8 @@ template<class Text>
 bool startsCommand(const Text& text, int i)
 {
     if (i < 0 || i + 1 >= text.size() || text.at(i) != '<') return false;
+    while (i + 1 < text.size() && (text.at(i + 1) == ' ' || text.at(i + 1) == '\t')) ++i;
+    if (i + 1 >= text.size()) return false;
     const auto c = text.at(i + 1);
     // Touch slide endpoints (A1<A3, 1<<<E5, B2<C) are not commands.
     if ((c >= 'A' && c <= 'E') || (c >= 'a' && c <= 'e')) {
@@ -58,6 +60,8 @@ inline int decorationEnd(QStringView text, int i)
     return -1;
 }
 
+// Exclusive recovery boundary when commandEnd finds no closing angle bracket.
+int unfinishedCommandEnd(QStringView line, int start);
 QString maskCommands(QString text);
 int commandAt(QStringView text, int position);
 QStringList chartLines(const QString& text);

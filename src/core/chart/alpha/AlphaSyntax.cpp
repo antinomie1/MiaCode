@@ -26,16 +26,56 @@ QString maskCommands(QString text)
     return text;
 }
 
+int unfinishedCommandEnd(QStringView line, int start)
+{
+    int depth = 0;
+    bool quoted = false;
+    for (int i = start + 1; i < line.size(); ++i) {
+        const auto ch = line.at(i);
+        if (ch == u'\n' || ch == u'\r') return i;
+        if (quoted && ch == u'\\') {
+            ++i;
+        } else if (ch == u'"') {
+            quoted = !quoted;
+        } else if (!quoted) {
+            if (ch == u'<' || line.mid(i, 2) == u"||" || line.mid(i, 2) == u"|*") return i;
+            if (ch == u'(') ++depth;
+            if (ch == u')' && depth > 0) --depth;
+            if (ch != u',' || depth) continue;
+            // A second typed assignment is still part of the command.
+            int next = i + 1;
+            while (next < line.size() && (line.at(next) == u' ' || line.at(next) == u'\t')) ++next;
+            const int key = next;
+            while (next < line.size() && line.at(next).isLetter()) ++next;
+            if (next == key) return i;
+            while (next < line.size() && (line.at(next) == u' ' || line.at(next) == u'\t')) ++next;
+            if (next == line.size() || line.at(next) != u'=') return i;
+        }
+    }
+    return int(line.size());
+}
+
 int commandAt(QStringView text, int position)
 {
     if (position <= 0 || position > text.size()) return -1;
-    const int start = text.lastIndexOf(u'\n', position - 1) + 1;
+    const int line = text.lastIndexOf(u'\n', position - 1) + 1;
+    // A quoted subtitle or a block comment can span physical lines.
+    const auto before = text.first(line);
+    const int start = before.contains(u'"') || before.contains(u"|*") ? 0 : line;
     for (int i = start; i < position; ++i) {
-        if (text.mid(i, 2) == u"||") break;
-        if (!startsCommand(text, i)) continue;
-        const int close = commandEnd(text, i);
-        if (close < 0 || close >= position) return i;
-        i = close;
+        if (text.mid(i, 2) == u"||") {
+            i = text.indexOf(u'\n', i + 2);
+            if (i < 0) break;
+        } else if (text.mid(i, 2) == u"|*") {
+            const int close = text.indexOf(u"*|", i + 2);
+            if (close < 0) break;
+            i = close + 1;
+        } else if (startsCommand(text, i)) {
+            const int close = commandEnd(text, i);
+            const int end = close < 0 ? unfinishedCommandEnd(text, i) : close;
+            if (end > position || (end == position && (close >= 0 || end == text.size()))) return i;
+            i = close < 0 ? end - 1 : close;
+        }
     }
     return -1;
 }
@@ -113,6 +153,7 @@ const Message unknown{"Unknown Alpha command", "未知的 Alpha 指令", "不明
 const Message syntax{"Expected <NAME*value>", "应写成 <指令名*参数>", "<コマンド名*引数> の形式で指定してください"};
 const Message order{"Place commands before notes in the same slot", "指令必须写在本拍音符之前", "同じ拍のノーツより前にコマンドを置いてください"};
 const Message unclosed{"Missing closing '>'", "指令缺少结尾的 '>'", "コマンドを閉じる '>' がありません"};
+const Message quote{"Unclosed double quote", "双引号未闭合", "二重引用符が閉じられていません"};
 const Message brackets{"Expected matching parentheses", "参数需要成对的圆括号", "引数の丸括弧が対応していません"};
 const Message count{"Wrong number of arguments", "参数个数不对", "引数の数が正しくありません"};
 const Message target{"Invalid target for this command", "这条指令不支持该音符类型", "このコマンドでは指定したノーツの種類を使えません"};
@@ -124,6 +165,7 @@ const Message bounce{"BOUNCE needs a positive duration, NULL or False", "BOUNCE 
 const Message rgb{"Expected six hexadecimal digits (RRGGBB)", "颜色应为六位十六进制 RRGGBB", "色は 6 桁の 16 進数 RRGGBB で指定してください"};
 const Message rgba{"Expected RRGGBB, RRGGBBAA or NULL", "判定线颜色应为 RRGGBB、RRGGBBAA 或 NULL", "判定線の色は RRGGBB、RRGGBBAA または NULL です"};
 const Message boolean{"Expected True or False", "应填写 True 或 False", "True または False を指定してください"};
+const Message toggle{"Expected True, False or Default", "应填写 True、False 或 Default", "True、False または Default を指定してください"};
 const Message mode{"Expected Rewind, Once or NULL", "应填写 Rewind、Once 或 NULL", "Rewind、Once または NULL を指定してください"};
 const Message easing{"Unknown easing function", "未知的渐变函数", "不明なイージング関数です"};
 const Message power{"Only easein/out/inout accept a power from 0.1 to 100", "仅 easein、easeout、easeinout 可指定幂次，范围为 0.1 到 100", "指数（0.1～100）は easein、easeout、easeinout のみ指定できます"};
@@ -161,6 +203,13 @@ bool oneOf(QStringView value, QStringView words)
     return false;
 }
 
+QStringView unquote(QStringView text)
+{
+    if (text.size() >= 2 && text.startsWith(u'"') && text.endsWith(u'"'))
+        return text.sliced(1, text.size() - 2);
+    return text;
+}
+
 class Reader
 {
 public:
@@ -184,21 +233,23 @@ public:
     {
         int depth = 0;
         int start = 0;
-        bool quoted = false;
+        int quoteStart = -1;
+        int opening = -1;
         for (int i = 0; i < text.size(); ++i) {
             const QChar c = text.at(i);
-            if (quoted && c == u'\\') ++i;
-            else if (c == u'"') quoted = !quoted;
-            else if (quoted) continue;
-            else if (c == u'(') ++depth;
-            else if (c == u')' && --depth < 0) return fail(text.mid(i, 1), brackets);
+            if (quoteStart >= 0 && c == u'\\') ++i;
+            else if (c == u'"') quoteStart = quoteStart < 0 ? i : -1;
+            else if (quoteStart >= 0) continue;
+            else if (c == u'(') {
+                if (depth++ == 0) opening = i;
+            } else if (c == u')' && --depth < 0) return fail(text.mid(i, 1), brackets);
             else if (c == u',' && depth == 0) {
                 args.append(text.mid(start, i - start).trimmed());
                 start = i + 1;
             }
         }
-        if (quoted) return fail(text, content);
-        if (depth != 0) return fail(text, brackets);
+        if (quoteStart >= 0) return fail(text.mid(quoteStart, 1), quote);
+        if (depth != 0) return fail(text.mid(opening, 1), brackets);
         args.append(text.mid(start).trimmed());
         return true;
     }
@@ -251,7 +302,7 @@ public:
     bool subtitle(const Args& args, Subtitle& sub);
     bool display(const Args& args, Event& event);
     bool filter(Args args);
-    bool media(const Args& args, Event& event);
+    bool media(Args& args, Event& event);
     void read();
 };
 
@@ -304,9 +355,7 @@ bool Reader::noteValue(QStringView s, Event& event)
         if (parts.size() < 4 || parts.size() > 5) return fail(s, transition);
         if (!endpoint(kind, parts[0], curve.from) || !endpoint(kind, parts[1], curve.to)
             || !time(parts[2], curve.duration)) return false;
-        if (!oneOf(parts[3], u"linear easein easeout easeinout sinein sineout sineinout expoin expoout expoinout "
-                             "circin circout circinout smoothstep smootherstep backin backout backinout "
-                             "elasticin elasticout elasticinout bouncein bounceout bounceinout"))
+        if (!easingNames().contains(parts[3].toString(), Qt::CaseInsensitive))
             return fail(parts[3], easing);
         curve.easing = parts[3].toString().toLower();
         if (parts.size() == 5 && (!curve.easing.startsWith(u"ease") || !numeric(parts[4], curve.power)
@@ -369,7 +418,11 @@ bool Reader::subtitle(const Args& args, Subtitle& sub)
         sub.text.append(text.at(i));
     }
     static const QStringList keys{"", "", "x", "y", "size", "font", "index", "style", "transition", "color", "origin"};
-    const bool named = std::any_of(args.cbegin() + 1, args.cend(), [](QStringView s) { return s.contains(u'='); });
+    // The fifth positional field may be a filename such as "font=1.ttf".
+    // An '=' inside that string is data, not a named-argument separator.
+    const bool named = std::any_of(args.cbegin() + 1, args.cend(), [](QStringView s) {
+        return !s.startsWith(u'"') && s.contains(u'=');
+    });
     QSet<int> seen;
     for (int i = 1; i < args.size(); ++i) {
         auto s = args[i];
@@ -396,7 +449,8 @@ bool Reader::subtitle(const Args& args, Subtitle& sub)
         case 3: if (!numeric(s, sub.y)) return false; break;
         case 4: if (!numeric(s, sub.size)) return false; break;
         case 5: {
-            if (s.size() >= 2 && s.startsWith(u'"') && s.endsWith(u'"')) s = s.sliced(1, s.size() - 2);
+            s = unquote(s);
+            if (s.contains(u'"') || s.contains(QChar::Null)) return fail(s, font);
             const QString compact = s.toString().remove(u' ').remove(u'-');
             if (!oneOf(compact, u"Default CascadiaMono CascadiaCode MicrosoftYaHei YaHei NotoSansSC SimSun "
                                  "DengXian NotoSerifSC GlobalMonospace Aileron Allerta")
@@ -450,7 +504,7 @@ bool Reader::display(const Args& args, Event& event)
         if (!oneOf(s, u"None Off Combo Score Achievement Acc AccDown DxAcc DxAccDown DxScore CScore CScoreDedxDown"))
             return fail(s, combo);
     } else {
-        if (!oneOf(s, u"True False")) return fail(s, boolean);
+        if (!oneOf(s, u"True False")) return fail(s, expand ? boolean : toggle);
         curve.to.x = is(s, u"True");
         if (args.size() > 2) {
             if (!oneOf(args[2], u"1 -1 CW CCW")) return fail(args[2], direction);
@@ -476,12 +530,14 @@ bool Reader::filter(Args args)
         if (!instant) return fail(args[0], flip);
         return arity(args, 3, 3) && numeric(args[1], value) && time(args[2], value);
     }
-    if (name == u"VIGNETTE" && args.size() >= 3
-        && (args.last().isEmpty() || oneOf(args.last(), u"True False"))) {
-        args.removeLast();
-        if (on && args.size() == 3 && args.last().isEmpty()) args.removeLast();
-    }
     if (off) return arity(args, 1, 2) && (args.size() == 1 || time(args[1], value));
+    if (name == u"VIGNETTE" && ((on && args.size() == 3 && oneOf(args.last(), u"True False"))
+            || args.size() == (on || instant ? 4 : 5))) {
+        // Only the trailing gradient switch may be blank. The shorter
+        // (True,strength,False) spelling omits the entire transition slot.
+        if (!args.last().isEmpty() && !oneOf(args.last(), u"True False")) return fail(args.last(), boolean);
+        args.removeLast();
+    }
     if (on || instant) {
         const int required = (shake || move || tint ? 3 : 2) + int(instant);
         if (!arity(args, required, required + int(shake) + int(on))) return false;
@@ -493,11 +549,16 @@ bool Reader::filter(Args args)
         if ((instant || args.size() == (shake ? 5 : required + 1)) && !time(args.last(), value)) return false;
     } else {
         // Older envelope spelling: attack, hold, release, strength [, extra].
-        if (args.size() < 4) return fail(args[0], filterMode);
+        if (args.size() < 4 || args[0].isEmpty()
+            || (!args[0].front().isDigit() && !QStringView(u".+-").contains(args[0].front())))
+            return fail(args[0], filterMode);
         if (!arity(args, move || tint ? 5 : 4, move || tint || shake ? 5 : 4)) return false;
         for (int i = 0; i < 3; ++i)
             if (!time(args[i], value)) return false;
-        if (args.size() == 5 && !(tint ? color(args[4], packed) : numeric(args[4], value))) return false;
+        if (args.size() == 5) {
+            if (!(tint ? color(args[4], packed) : numeric(args[4], value))) return false;
+            if (shake && value <= 0) return fail(args[4], frequency);
+        }
     }
 
     const auto strength = args[on || instant ? (tint ? 2 : 1) : 3];
@@ -510,7 +571,7 @@ bool Reader::filter(Args args)
     return true;
 }
 
-bool Reader::media(const Args& args, Event& event)
+bool Reader::media(Args& args, Event& event)
 {
     const bool audio = name == u"AUDIO";
     if (!oneOf(args[0], u"True False")) return fail(args[0], boolean);
@@ -518,7 +579,10 @@ bool Reader::media(const Args& args, Event& event)
     const int required = on ? 2 : 1;
     if (!arity(args, required, required + int(!audio))) return false;
     if (on) {
-        const auto file = args[1];
+        // Keep authored quotes in the document, but hand the same unquoted
+        // relative path to the timeline, preview and export.
+        const auto file = unquote(args[1]);
+        args[1] = file;
         const int dot = file.lastIndexOf(u'.');
         if (dot < 1 || file.startsWith(u'/') || file.startsWith(u'\\') || file.contains(u':')
             || file.contains(u"..") || file.contains(u'"') || file.contains(u',') || file.contains(QChar::Null)
@@ -530,8 +594,14 @@ bool Reader::media(const Args& args, Event& event)
 
 void Reader::read()
 {
-    if (!token.endsWith(u'>')) {
-        fail(token.first(1), unclosed);
+    if (!token.endsWith(u'>') || (token.contains(u'"') && commandEnd(token, 0) < 0)) {
+        int opening = -1;
+        for (int i = 0; i < token.size(); ++i) {
+            if (opening >= 0 && token.at(i) == u'\\') ++i;
+            else if (token.at(i) == u'"') opening = opening < 0 ? i : -1;
+        }
+        if (opening >= 0) fail(token.mid(opening, 1), quote);
+        else fail(token.first(1), unclosed);
         return;
     }
     const int star = token.indexOf(u'*');
@@ -539,7 +609,11 @@ void Reader::read()
         fail(token, syntax);
         return;
     }
-    const auto key = token.sliced(1, star - 1);
+    const auto key = token.sliced(1, star - 1).trimmed();
+    if (key.isEmpty()) {
+        fail(token, syntax);
+        return;
+    }
     name = key.toString().toUpper();
     const auto kind = commandKind(name);
     if (!kind) {
@@ -582,6 +656,17 @@ std::optional<Kind> commandKind(QStringView name)
     return std::nullopt;
 }
 
+const QStringList& easingNames()
+{
+    static const QStringList names{
+        "linear", "easein", "easeout", "easeinout", "sinein", "sineout", "sineinout",
+        "expoin", "expoout", "expoinout", "circin", "circout", "circinout",
+        "smoothstep", "smootherstep", "backin", "backout", "backinout",
+        "elasticin", "elasticout", "elasticinout", "bouncein", "bounceout", "bounceinout"
+    };
+    return names;
+}
+
 QStringList completions()
 {
     QStringList values;
@@ -602,8 +687,8 @@ Command parseCommand(QStringView token, double second, double bpm, bool afterNot
 QString localize(const QString& message, bool japanese)
 {
     static const Message* const messages[] = {
-        &unknown, &syntax, &order, &unclosed, &brackets, &count, &target, &duplicate,
-        &number, &unit, &duration, &bounce, &rgb, &rgba, &boolean, &mode, &easing, &power,
+        &unknown, &syntax, &order, &unclosed, &quote, &brackets, &count, &target, &duplicate,
+        &number, &unit, &duration, &bounce, &rgb, &rgba, &boolean, &toggle, &mode, &easing, &power,
         &transition, &content, &option, &font, &channel, &style, &origin, &direction,
         &lineStyle, &combo, &filterMode, &flip, &frequency, &zoom, &lens, &bloom, &path
     };

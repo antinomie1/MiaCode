@@ -11,6 +11,7 @@
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/alpha/AlphaMedia.h"
+#include "core/chart/parser/SimaiCommentScan.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartNormalization.h"
@@ -119,6 +120,81 @@ int main(int argc, char** argv)
             && interrupted.backgroundCover == .8125 && timeline.frameAt(1.375).currentAlpha == .3046875
             && timeline.frameAt(1.5).current == -1,
             "seeking into interrupted PV replacements and overlapping fade-outs");
+    }
+
+    {
+        const auto source = QStringLiteral(
+            "(120){4}<TEXT*(\"first\nsecond, || @ { \\\"X\\\" <SV*8>\",8:1,0.1,-0.2,38,"
+            "\"fonts/Serif=2.ttf\",1,Typewriter,8:1,00BBFF,Center)>"
+            "<AUDIO*(True,\"se/声 1.ogg\")><PVOVERLAY*(True,\"video/副歌 [1].mp4\",8:1)>1,2,E");
+        const int inside = source.indexOf(u"second");
+        const int comma = source.lastIndexOf(u",2,E");
+        expect(miacode::alpha::commandAt(source, inside) == source.indexOf(u'<')
+            && miacode::simai::nextChartComma(source, inside) == comma
+            && miacode::simai::previousChartComma(source, comma + 1) == comma,
+            "commas and comment markers on caption continuation lines are text");
+        const auto selection = normalizeChartSelectionText(source, inside, inside + 6);
+        expect(selection.ok && selection.text == u"second", "do not edit part of a multiline command");
+        for (const auto& chart : {source, normalizeChartText(source).text,
+                                  transformChartText(source, ChartTransformOp::Rotate180)}) {
+            const auto parsed = SimaiParser::validateSyntax(chart);
+            const auto& events = parsed.alphaEvents;
+            expect(parsed.ok && events.size() == 3 && parsed.noteMarkers.size() == 2
+                && events[0].subtitle.text == u"first\nsecond, || @ { \"X\" <SV*8>"
+                && events[0].subtitle.font == u"fonts/Serif=2.ttf"
+                && events[0].subtitle.transition == .25 && events[0].subtitle.centered
+                && events[1].arguments.value(1) == u"se/声 1.ogg"
+                && events[2].arguments.value(1) == u"video/副歌 [1].mp4"
+                && events[2].curve.duration == .25 && parsed.noteMarkers.back().second == .5,
+                "quoted strings, fonts and relative media names survive rewrites: " + chart);
+        }
+    }
+    {
+        for (const auto& bad : {QStringLiteral("<GLITCH*(True,0.5,8:1)"),
+                                QStringLiteral("<TEXT*(\"a,b\",2)"),
+                                QStringLiteral("<SIZE*tap=(1,2,8:1,linear),hold=2")}) {
+            const auto chart = QStringLiteral("(120){4}") + bad + QStringLiteral(",2,<SV*2>3,E");
+            for (const auto& parsed : {SimaiParser::validateSyntax(chart), SimaiParser::parseForTimeline(chart)}) {
+                expect(parsed.errors.size() == 1 && parsed.errors.front().col == 9
+                    && parsed.beatMarkers.size() == 3 && parsed.alphaEvents.size() == 1
+                    && parsed.alphaEvents.front().second == 1 && parsed.noteMarkers.size() == 2
+                    && parsed.noteMarkers.front().second == .5 && parsed.noteMarkers.back().second == 1,
+                    "an unfinished command cannot add beats or hide later notes: " + chart);
+            }
+        }
+        const auto adjacent = SimaiParser::validateSyntax(QStringLiteral("(120){4}<SV*2<COLOR*FF6699>3,4,E"));
+        expect(adjacent.errors.size() == 1 && adjacent.alphaEvents.size() == 1
+            && adjacent.alphaEvents[0].kind == miacode::alpha::Kind::Color && adjacent.noteMarkers.size() == 2,
+            "recover at the next command in this slot");
+    }
+    {
+        const auto chart = QStringLiteral(
+            "(120){4}\n<VIGNETTE*(False,1,True)>1,\n<VIGNETTE*(True,0.75,,False)>2,\n"
+            "<SHOWCOMBOINFO*(bad)>3,\n<TEXT*(\"x\",font=wrong.woff)>4,\n"
+            "<AUDIO*(True,\"../voice.ogg\")>5,\n<TEXT*(\"line\nnext\",index=-1)>6,E");
+        const auto lines = chart.split(u'\n');
+        const QVector<QPair<int, int>> locations{
+            {2, int(lines[1].indexOf(u"True") + 1)}, {3, int(lines[2].indexOf(u",,") + 2)},
+            {4, int(lines[3].indexOf(u"bad") + 1)}, {5, int(lines[4].indexOf(u"wrong") + 1)},
+            {6, int(lines[5].indexOf(u"..") + 1)}, {8, int(lines[7].indexOf(u"-1") + 1)}};
+        auto report = SimaiParser::buildValidationReport(chart, SimaiValidationLocale::English);
+        expect(report.errorCount == locations.size() && report.strictNoteCount == 6,
+            "report invalid options without suppressing the playable chart");
+        for (const auto locale : {SimaiValidationLocale::English, SimaiValidationLocale::Chinese,
+                                  SimaiValidationLocale::Japanese}) {
+            SimaiParser::localizeValidationReport(report, locale);
+            for (int i = 0; i < qMin(report.issues.size(), locations.size()); ++i) {
+                const auto& issue = report.issues[i];
+                expect(issue.line == locations[i].first && issue.col == locations[i].second
+                    && !issue.rawMessage.isEmpty()
+                    && issue.displayMessage.contains(issue.rawMessage) == (locale == SimaiValidationLocale::English),
+                    "wrong Alpha source span or translation: " + issue.displayMessage);
+            }
+        }
+        const auto options = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<VIGNETTE*(True,0.5,False)>1,<VIGNETTE*(True,0.75,8:1,)>2,"
+            "<VIGNETTE*(Instant,0.5,8:1,False)>3,<VIGNETTE*(False,8:1)>4,E"));
+        expect(options.ok && options.alphaEvents.size() == 4, "optional vignette gradient");
     }
 
     const auto source = QStringLiteral(

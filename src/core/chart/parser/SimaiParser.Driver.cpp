@@ -958,7 +958,11 @@ SimaiParseResult parseInternal(
             state.bpm,
             state.meterNumerator,
             state.meterDenominator);
+        // Sub-epsilon grids are indistinguishable here. Do not spin on
+        // malformed timing metadata or a step too small to move the cursor.
+        if (!qIsFinite(targetSecond) || measureDuration <= kTimelineEpsilon) return;
         while (state.currentMeasureStartSecond + measureDuration <= targetSecond + kTimelineEpsilon) {
+            if (state.currentMeasureStartSecond + measureDuration <= state.currentMeasureStartSecond) break;
             miacode::task::CancellationScope::checkpoint();
             state.currentMeasureStartSecond += measureDuration;
             appendDistinctSecond(&state.result.measureLineSeconds, state.currentMeasureStartSecond);
@@ -1133,7 +1137,7 @@ SimaiParseResult parseInternal(
                 warnDirectiveAfterNote(lineNumber, line, i, close);
                 bool bpmOk = false;
                 const double bpm = line.mid(i + 1, close - i - 1).trimmed().toDouble(&bpmOk);
-                if (!bpmOk || bpm <= 0.0) {
+                if (!bpmOk || !qIsFinite(bpm) || bpm <= 0.0 || !qIsFinite(240.0 / bpm)) {
                     appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kInvalidBpmValue());
                 } else {
                     warnMissingExplicitSubdivision(&state);
@@ -1201,12 +1205,8 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 const int start = lineStart + i;
                 const int close = miacode::alpha::commandEnd(text, start);
-                commandUntil = close >= 0 ? close + 1 : lineStart + line.size();
-                if (close < 0) {
-                    // An unfinished command must not consume later slots.
-                    const int comma = line.indexOf(u',', i);
-                    if (comma >= 0) commandUntil = lineStart + comma;
-                }
+                commandUntil = close >= 0 ? close + 1
+                    : lineStart + miacode::alpha::unfinishedCommandEnd(line, i);
                 const auto raw = QStringView(text).mid(start, commandUntil - start);
                 const auto command = miacode::alpha::parseCommand(raw, state.second, state.bpm, slotHasNote);
                 const int end = qMin(commandUntil - lineStart, line.size());

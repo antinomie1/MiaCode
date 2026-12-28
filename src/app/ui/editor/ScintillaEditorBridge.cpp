@@ -3,6 +3,7 @@
 #include "core/chart/transform/NoteStreamMerge.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
 #include "app/ui/editor/EditorContextMenu.h"
+#include "editor/AlphaCompletion.h"
 #include "editor/SimaiCompletionCatalog.h"
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
@@ -1057,7 +1058,10 @@ void ScintillaEditorBridge::inputMethodEvent(QInputMethodEvent* event)
         QScopedValueRollback guard(handlingIme_, true);
         imeComposing_ = !event->preeditString().isEmpty() && event->commitString().isEmpty();
         QInputMethodEvent normalized(event->preeditString(), event->attributes());
-        const QString commit = controller_ && controller_->halfWidthInputEnabled() ? normalizeSimaiInput(event->commitString()) : event->commitString();
+        QString commit = event->commitString();
+        if (controller_ && controller_->halfWidthInputEnabled() && !commit.isEmpty()
+            && !miacode::editor::inAlphaLiteral(document_.text(), cursorPosition()))
+            commit = normalizeSimaiInput(commit);
         normalized.setCommitString(commit, event->replacementStart(), event->replacementLength());
         const bool committed = !commit.isEmpty();
         if (committed) send(SCI_BEGINUNDOACTION);

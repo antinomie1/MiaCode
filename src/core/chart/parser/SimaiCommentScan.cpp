@@ -10,7 +10,8 @@ bool isCommentMarkerAt(const QString& text, int index)
     return index >= 0
         && index + 1 < text.size()
         && text.at(index) == QLatin1Char('|')
-        && text.at(index + 1) == QLatin1Char('|');
+        && text.at(index + 1) == QLatin1Char('|')
+        && alpha::commandAt(text, index) < 0;
 }
 
 int lineStartForPosition(const QString& text, int position)
@@ -73,8 +74,7 @@ int nextChartComma(const QString& text, int position)
         const int open = alpha::commandAt(text, index);
         if (open >= 0) {
             const int close = alpha::commandEnd(text, open);
-            if (close < 0) return -1;
-            index = close + 1;
+            index = close < 0 ? alpha::unfinishedCommandEnd(text, open) : close + 1;
             continue;
         }
         if (commentStartForPosition(text, index) < 0) {

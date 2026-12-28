@@ -642,7 +642,11 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             state.bpm,
             state.meterNumerator,
             state.meterDenominator);
+        // Sub-epsilon grids are indistinguishable here. Do not spin on
+        // malformed timing metadata or a step too small to move the cursor.
+        if (!qIsFinite(targetSecond) || measureDuration <= kTimelineEpsilon) return;
         while (state.currentMeasureStartSecond + measureDuration <= targetSecond + kTimelineEpsilon) {
+            if (state.currentMeasureStartSecond + measureDuration <= state.currentMeasureStartSecond) break;
             state.currentMeasureStartSecond += measureDuration;
             appendMeasureLine(state.currentMeasureStartSecond);
         }
@@ -701,7 +705,7 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             }
             bool bpmOk = false;
             const double bpm = lineState->text.mid(index + 1, close - index - 1).trimmed().toDouble(&bpmOk);
-            if (bpmOk && bpm > 0.0) {
+            if (bpmOk && bpm > 0.0 && qIsFinite(bpm) && qIsFinite(240.0 / bpm)) {
                 // Any (bpm) directive restarts the measure phase, even when the
                 // value is unchanged (变BPM 一律重启小节相位). Update the bpm BEFORE
                 // emitting the measure line so its beat step reflects the NEW tempo
@@ -731,7 +735,10 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
         if (alpha::startsCommand(lineState->text, index)) {
             flushToken();
             const int close = alpha::commandEnd(lineState->text, index);
-            if (close < 0) break;
+            if (close < 0) {
+                index = alpha::unfinishedCommandEnd(lineState->text, index) - 1;
+                continue;
+            }
             const auto command = alpha::parseCommand(
                 QStringView(lineState->text).mid(index, close - index + 1),
                 state.second, state.bpm, state.slotHasNote);
