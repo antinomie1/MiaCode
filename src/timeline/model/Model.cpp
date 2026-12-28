@@ -1,7 +1,9 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "timeline/model/Model.h"
 
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/parser/SimaiParser.h"
+#include <QRegularExpression>
 #include <QTextDocument>
 
 #include <algorithm>
@@ -18,6 +20,15 @@ namespace {
 
 constexpr int kDefaultMeterNumerator = 4;
 constexpr int kDefaultMeterDenominator = 4;
+
+bool needsNoteProjection(const QString& text)
+{
+    // The incremental scanner handles standard simai. Only route extended
+    // endpoints through the full path parser.
+    static const QRegularExpression extensions(QStringLiteral(
+        R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
+    return text.contains(extensions);
+}
 
 void applyInitialTimingMetadata(
     int* meterNumerator,
@@ -83,7 +94,7 @@ bool Model::rebuildFromText(
         lines.append(QString());
     }
     const bool rebuilt = rebuildFromLineTexts(lines, firstSeconds, timingMetadata);
-    if (streams) {
+    if (streams || needsNoteProjection(text)) {
         projectExtendedNotes(SimaiParser::parseForTimeline(text, timingMetadata), firstSeconds);
         rebuildAnchorLineIndices();
         rebuildFollowSelectionSpans();
@@ -198,7 +209,8 @@ bool Model::applyTextChange(
     double firstSeconds,
     const miacode::simai::SimaiTimingMetadata& timingMetadata)
 {
-    if (lines_.isEmpty() || alpha::hasRegions(text) || alpha::hasRegions(sourceText_)) {
+    if (lines_.isEmpty() || alpha::hasRegions(text) || alpha::hasRegions(sourceText_)
+        || needsNoteProjection(text) || needsNoteProjection(sourceText_)) {
         return rebuildFromText(text, firstSeconds, timingMetadata);
     }
 

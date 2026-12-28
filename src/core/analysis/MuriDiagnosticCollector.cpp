@@ -8,6 +8,7 @@
 #include <QSet>
 
 #include "core/chart/model/TimelineData.h"
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriTypes.h"  // muriKindDisplayName, makeMarkerAnalysisKey
 
 namespace miacode::muri::detail {
@@ -27,44 +28,6 @@ void dedupeDenseOverlapDiagnostics(QVector<MuriDiagnostic>& diagnostics)
     });
     diagnostics.erase(end, diagnostics.end());
     diagnostics.squeeze();
-}
-
-bool slideKeyUsesCcwJudgeSprite(const QString& key)
-{
-    if (key.isEmpty()) {
-        return false;
-    }
-    int startLane = key.at(0).digitValue();
-    if (startLane < 1 || startLane > 8) {
-        startLane = 1;
-    }
-    const bool outerStart = startLane == 1 || startLane == 2 || startLane == 7 || startLane == 8;
-    if (key.contains(QLatin1Char('<'))) {
-        return outerStart;
-    }
-    if (key.contains(QLatin1Char('>'))) {
-        return !outerStart;
-    }
-    return false;
-}
-
-bool slideKeyUsesCwJudgeSprite(const QString& key)
-{
-    if (key.isEmpty()) {
-        return false;
-    }
-    int startLane = key.at(0).digitValue();
-    if (startLane < 1 || startLane > 8) {
-        startLane = 1;
-    }
-    const bool outerStart = startLane == 1 || startLane == 2 || startLane == 7 || startLane == 8;
-    if (key.contains(QLatin1Char('>'))) {
-        return outerStart;
-    }
-    if (key.contains(QLatin1Char('<'))) {
-        return !outerStart;
-    }
-    return false;
 }
 
 // --- MuriDiagnosticCollector ---------------------------------------------------
@@ -168,9 +131,10 @@ bool MuriDiagnosticCollector::appendSlideJudgeSpriteEvent(const TimelineNoteMark
     const QString segmentKey = !marker.slideSegmentKeys.isEmpty()
         ? marker.slideSegmentKeys.constLast()
         : marker.slideTrackKey;
-    if (slideKeyUsesCcwJudgeSprite(segmentKey)) {
+    const auto arc = alpha::judgeArc(segmentKey);
+    if (arc == alpha::JudgeArc::CounterClockwise) {
         event.kind = MuriJudgeSpriteKind::SlideCircleCcw;
-    } else if (slideKeyUsesCwJudgeSprite(segmentKey)) {
+    } else if (arc == alpha::JudgeArc::Clockwise) {
         event.kind = MuriJudgeSpriteKind::SlideCircleCw;
     } else {
         event.kind = MuriJudgeSpriteKind::SlideStraight;

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
@@ -72,6 +73,12 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
     std::function<QString(const QString&)> transformToken = [&](const QString& token) -> QString {
         if (token.isEmpty()) {
             return token;
+        }
+
+        if (alpha::isExtendedSlide(token)) {
+            const auto mapped = alpha::transformExtendedSlide(token, op);
+            if (mapped != token) ++changed;
+            return mapped;
         }
 
         const auto transformTouchToken = [&](const QString& in) -> QString {

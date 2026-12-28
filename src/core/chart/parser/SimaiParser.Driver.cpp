@@ -561,6 +561,38 @@ QString detectMisplacedTapStarModifierMessage(const QString& token)
     return QString();
 }
 
+void parseAlphaSlide(ParseState* state, const QString& token, int line, int column, QVector<int>* group)
+{
+    const auto branches = QStringView(token).split(u'*');
+    const int length = token.startsWith(u'C') ? 1
+        : (isDigitLane(token.front()) && token.mid(1, 1) != u"d" ? 1 : 2);
+    const QString head = token.left(length);
+    for (int i = 0; i < branches.size(); ++i) {
+        const int offset = branches.at(i).data() - token.constData();
+        if (branches.at(i).isEmpty()) {
+            appendTokenError(state, line, column + qMax(0, offset - 1),
+                             ValidationMessage::kEmptySlideStarBranchPrefix() + token);
+            continue;
+        }
+        const QString body = (i == 0 ? QString() : head) + branches.at(i);
+        auto path = miacode::alpha::parseExtendedSlide(
+            body, state->second, state->bpm, parseSlideWaitAndDuration, populateSlideFromLookup);
+        if (!path.error.isEmpty()) {
+            const int start = column + offset + qMax(0, path.offset - (i ? length : 0));
+            appendTokenError(state, line, start, path.error, start + path.length - 1);
+            continue;
+        }
+        const auto append = [&](TimelineNoteMarker& marker) {
+            marker.sourceLine = line;
+            marker.sourceCol = column;
+            appendNote(state, marker, group);
+        };
+        if (i > 0) path.slide.hasHeadStar = false;
+        else if (path.touchHead) append(*path.touchHead);
+        append(path.slide);
+    }
+}
+
 void parseToken(ParseState* state, const QString& token, int lineNumber, int column, QVector<int>* groupIndices)
 {
     if (state == nullptr) {
@@ -572,6 +604,11 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
 
     if (const QString fullwidthIssue = detectFullwidthSyntaxIssueMessage(token); !fullwidthIssue.isEmpty()) {
         appendTokenError(state, lineNumber, column, fullwidthIssue, column + token.size() - 1);
+        return;
+    }
+
+    if (miacode::alpha::isExtendedSlide(token)) {
+        parseAlphaSlide(state, token, lineNumber, column, groupIndices);
         return;
     }
 
@@ -1285,15 +1322,15 @@ SimaiParseResult parseInternal(
         if (marker.fakeHead && !markerIsSlideLike(marker)) continue;
         if (marker.fakeTrack) {
             if (!marker.fakeHead && marker.hasHeadStar)
-                tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
+                tapsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.second});
             continue;
         }
         if (marker.type == "tap") {
-            tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
+            tapsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.second});
             continue;
         }
         if (marker.type == "hold" && marker.endSecond >= 0.0) {
-            holdTailsByLane[marker.lane].append(TimedMarkerRef{i, marker.endSecond});
+            holdTailsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.endSecond});
             continue;
         }
         if (marker.type == "touch") {
@@ -1307,13 +1344,13 @@ SimaiParseResult parseInternal(
         }
 
         if (marker.slideTraceSecond >= 0.0) {
-            traceByLane[marker.lane].append(TimedMarkerRef{i, marker.slideTraceSecond});
-            traceQueriesByLane[marker.lane].append(TimedMarkerRef{i, marker.slideTraceSecond});
+            traceByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.slideTraceSecond});
+            traceQueriesByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.slideTraceSecond});
             if (marker.hasHeadStar && !marker.fakeHead) {
-                tapsByLane[marker.lane].append(TimedMarkerRef{i, marker.second});
+                tapsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.second});
             }
 
-            const QString headPad = slideHeadPad(marker.lane);
+            const QString headPad = miacode::alpha::sensorPad(miacode::alpha::startSensor(marker));
             if (!headPad.isEmpty()) {
                 TouchWindowBuckets& buckets = touchWindowsByPad[headPad.toUpper()];
                 if (marker.type == "slide") {
@@ -1325,8 +1362,8 @@ SimaiParseResult parseInternal(
         }
 
         if (marker.endSecond >= marker.slideTraceSecond) {
-            endByLane[marker.endLane].append(TimedMarkerRef{i, marker.endSecond});
-            endQueriesByLane[marker.endLane].append(TimedMarkerRef{i, marker.endSecond});
+            endByLane[miacode::alpha::endSensor(marker)].append(TimedMarkerRef{i, marker.endSecond});
+            endQueriesByLane[miacode::alpha::endSensor(marker)].append(TimedMarkerRef{i, marker.endSecond});
         }
 
         if (marker.type == "slide") {
@@ -1514,6 +1551,8 @@ QString localizeValidationDetail(QString detail, SimaiValidationLocale locale)
         return detail;
     }
     const bool japanese = locale == SimaiValidationLocale::Japanese;
+    const QString pathMessage = miacode::alpha::localizePathError(detail, japanese);
+    if (!pathMessage.isEmpty()) return pathMessage;
     const QString alphaMessage = miacode::alpha::localize(detail, japanese);
     if (!alphaMessage.isEmpty()) return alphaMessage;
 

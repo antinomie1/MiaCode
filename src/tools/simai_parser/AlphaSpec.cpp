@@ -123,5 +123,25 @@ int main(int argc, char** argv)
                && display && display->captions.size() == 1, "subtitle channels and grapheme boundaries");
     }
 
+    {
+        const QString source = QStringLiteral(
+            "(120){4}A1<A3<A5[4:1],A1<<<E5[4:1],1P35[4:1],1rp3[4:1],"
+            "5Q9A1P98CQ49K5[8:1],1A3B5K7[8:1],1>5K4[8:1],B1CKE5[8:1],E");
+        for (const auto& chart : {source, normalizeChartText(source).text,
+                                  transformChartText(source, ChartTransformOp::MirrorUpDown)}) {
+            const auto p = SimaiParser::validateSyntax(chart);
+            int paths = 0;
+            for (const auto& note : p.noteMarkers) {
+                if (note.type != u"slide") continue;
+                ++paths;
+                expect(!note.slideSegmentPoints.isEmpty() && !note.slideJudgeSequences.isEmpty()
+                           && note.endSecond > note.slideTraceSecond, "missing path geometry or judgment");
+            }
+            expect(p.ok && paths == 8, "extended slide did not round trip: " + chart);
+        }
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}A1-A3[4:1]-B5[8:1],1P09K5[4:1],1Q9P0K4[4:1],E"));
+        expect(bad.errors.size() == 3, "mixed touch timing or impossible SlideCode orbits");
+    }
     return failures ? 1 : 0;
 }

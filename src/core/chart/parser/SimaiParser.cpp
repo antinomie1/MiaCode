@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/parser/SimaiParser.h"
 
 #include "core/chart/alpha/AlphaNotes.h"

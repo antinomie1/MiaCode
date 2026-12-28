@@ -1,4 +1,5 @@
 #include "core/chart/alpha/AlphaNotes.h"
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/analysis/MuriStaticChecker.h"
 
@@ -81,7 +82,7 @@ QString headStarJudgeEmitKey(const TimelineNoteMarker& marker)
         return QStringLiteral("same_head_star_note|%1|%2|%3|%4|%5|%6")
             .arg(marker.second, 0, 'f', 6)
             .arg(marker.sourceLine)
-            .arg(marker.lane)
+            .arg(miacode::alpha::startSensor(marker))
             .arg(marker.headBreak ? 1 : 0)
             .arg(marker.headEx ? 1 : 0)
             .arg(marker.headEach ? 1 : 0);
@@ -103,18 +104,10 @@ bool shouldCreateHeadStarJudgeNote(const TimelineNoteMarker& marker)
         && marker.lane >= 1 && marker.lane <= 8;
 }
 
-QString slideHeadPad(int lane)
-{
-    if (lane < 1 || lane > 8) {
-        return QString();
-    }
-    return QStringLiteral("A%1").arg(lane);
-}
-
 QString notePad(const TimelineNoteMarker& marker)
 {
-    if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("hold")) {
-        return slideHeadPad(marker.lane);
+    if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("hold") || isSlideLike(marker)) {
+        return alpha::sensorPad(alpha::startSensor(marker));
     }
     return marker.touchPad;
 }
@@ -217,7 +210,7 @@ bool buildSimpleNoteJudgeWindow(
     }
 
     if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("hold")) {
-        *pad = slideHeadPad(marker.lane);
+        *pad = notePad(marker);
         *criticalSeconds = kTapCriticalSeconds;
         *availableSeconds = kTapAvailableSeconds;
         return !pad->isEmpty();
@@ -432,7 +425,8 @@ void addWifiPadWindowsAndTrails(
         );
     }
 
-    const QVector<QVector<QPointF>> runtimePaths = loadRuntimeWifiActionPaths(marker.slideTrackKey);
+    const QVector<QVector<QPointF>> runtimePaths = marker.dZone || alpha::endSensor(marker) >= 17
+        ? QVector<QVector<QPointF>>() : loadRuntimeWifiActionPaths(marker.slideTrackKey);
     const QVector<QVector<QPointF>>& actionPaths = runtimePaths.isEmpty() ? marker.wifiLanePoints : runtimePaths;
     if (!actionPaths.isEmpty()) {
         addActionTrail(
@@ -829,7 +823,7 @@ QVector<RuntimeHandAction> buildRuntimeHandActions(
                         + durationSecond
                         + ((isLastSegment && !marker.beforeSlide) ? kReleaseDelaySeconds : 0.0);
                     QVector<QPointF> runtimePoints;
-                    if (segmentIndex >= 0 && segmentIndex < marker.slideSegmentKeys.size()) {
+                    if (marker.slideJudgeSequences.isEmpty() && segmentIndex < marker.slideSegmentKeys.size()) {
                         runtimePoints = loadRuntimeSlideActionPath(marker.slideSegmentKeys.at(segmentIndex));
                     }
                     const QVector<QPointF>& actionPoints = runtimePoints.isEmpty()
@@ -853,7 +847,8 @@ QVector<RuntimeHandAction> buildRuntimeHandActions(
             }
 
             if (marker.type == QLatin1String("wifi")) {
-                const QVector<QVector<QPointF>> runtimePaths = loadRuntimeWifiActionPaths(marker.slideTrackKey);
+                const QVector<QVector<QPointF>> runtimePaths = marker.dZone || alpha::endSensor(marker) >= 17
+                    ? QVector<QVector<QPointF>>() : loadRuntimeWifiActionPaths(marker.slideTrackKey);
                 const QVector<QVector<QPointF>>& actionPaths = runtimePaths.isEmpty() ? marker.wifiLanePoints : runtimePaths;
                 const double durationSecond = qMax(0.0, marker.endSecond - marker.slideTraceSecond);
                 if (!actionPaths.isEmpty()) {
@@ -1078,7 +1073,7 @@ QMap<int, QMap<QString, RuntimePadEvent>> buildRuntimePadEvents(
         if (marker.isMine || marker.trackMine) {
             continue;
         }
-        const QString pad = slideHeadPad(marker.lane);
+        const QString pad = notePad(marker);
         const double eventSecond = extraPadDownSecond(marker);
         if (pad.isEmpty() || !std::isfinite(eventSecond)) {
             continue;
@@ -1108,7 +1103,7 @@ QMap<int, QMap<QString, RuntimePadEvent>> buildRuntimePadEvents(
             continue;
         }
 
-        const QString pad = slideHeadPad(marker.lane);
+        const QString pad = notePad(marker);
         if (pad.isEmpty()) {
             continue;
         }

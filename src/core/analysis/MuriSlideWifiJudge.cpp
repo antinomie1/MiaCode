@@ -153,10 +153,11 @@ bool buildRuntimeSlideJudgeSequence(
         return false;
     }
 
-    const QJsonObject slides = slide_reference::root().value(QStringLiteral("slides")).toObject();
-    if (slides.isEmpty()) {
-        return false;
-    }
+    // Runtime-generated paths carry their own sensor alternatives. A
+    // shape lookup would discard D endpoints and custom SlideCode joins.
+    const bool custom = !marker.slideJudgeSequences.isEmpty();
+    const auto slides = custom ? QJsonObject()
+        : slide_reference::root().value(QStringLiteral("slides")).toObject();
 
     judgeSequence->clear();
     partition->clear();
@@ -172,13 +173,10 @@ bool buildRuntimeSlideJudgeSequence(
     for (int segmentIndex = 0; segmentIndex < marker.slideSegmentKeys.size(); ++segmentIndex) {
         miacode::task::CancellationScope::checkpoint();
         const QString& segmentKey = marker.slideSegmentKeys.at(segmentIndex);
-        const QJsonObject entry = slides.value(segmentKey).toObject();
-        if (entry.isEmpty()) {
-            return false;
-        }
-
-        QVector<QStringList> segmentSequence =
-            loadPadAreaSequence(entry.value(QStringLiteral("judge_sequence")).toArray());
+        const auto entry = slides.value(segmentKey).toObject();
+        QVector<QStringList> segmentSequence = custom
+            ? marker.slideJudgeSequences.value(segmentIndex)
+            : loadPadAreaSequence(entry.value(QStringLiteral("judge_sequence")).toArray());
         if (segmentSequence.isEmpty()) {
             return false;
         }

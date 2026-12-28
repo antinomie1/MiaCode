@@ -80,6 +80,12 @@ miacode_add_module(miacode_chart
         src/core/chart/parser/SimaiCommentScan.h
         src/core/chart/alpha/AlphaNotes.cpp
         src/core/chart/alpha/AlphaNotes.h
+        src/core/chart/alpha/AlphaPathGeometry.cpp
+        src/core/chart/alpha/AlphaPathInternal.h
+        src/core/chart/alpha/AlphaPathJudgment.cpp
+        src/core/chart/alpha/AlphaSensors.h
+        src/core/chart/alpha/AlphaPath.cpp
+        src/core/chart/alpha/AlphaPath.h
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
         src/core/chart/alpha/AlphaMedia.h

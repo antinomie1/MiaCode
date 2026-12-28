@@ -1,4 +1,5 @@
 #include "core/chart/alpha/AlphaNotes.h"
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriStaticChecker.h"
 
 #include "common/TaskCancellation.h"
@@ -87,7 +88,7 @@ QString headStarJudgeEmitKey(const TimelineNoteMarker& marker)
         return QStringLiteral("same_head_star_note|%1|%2|%3|%4|%5|%6")
             .arg(marker.second, 0, 'f', 6)
             .arg(marker.sourceLine)
-            .arg(marker.lane)
+            .arg(miacode::alpha::startSensor(marker))
             .arg(marker.headBreak ? 1 : 0)
             .arg(marker.headEx ? 1 : 0)
             .arg(marker.headEach ? 1 : 0);
@@ -121,21 +122,13 @@ bool shouldCreateHeadStarTarget(const TimelineNoteMarker& marker)
     return isSlideLike(marker) && marker.hasHeadStar && marker.lane >= 1 && marker.lane <= 8;
 }
 
-QString lanePadToken(int lane)
-{
-    if (lane < 1 || lane > 8) {
-        return QString();
-    }
-    return QStringLiteral("A%1").arg(lane);
-}
-
 QString markerPadToken(const TimelineNoteMarker& marker)
 {
     if (isTouchMarker(marker) || isTouchHoldMarker(marker)) {
         return marker.touchPad.trimmed().toUpper();
     }
     if (isTapMarker(marker) || isHoldMarker(marker)) {
-        return lanePadToken(marker.lane);
+        return miacode::alpha::sensorPad(miacode::alpha::startSensor(marker));
     }
     return QString();
 }
@@ -161,7 +154,7 @@ QSet<QString> buildSlideKeysWithTapOnSlideHead(const QVector<TimelineNoteMarker>
         if (!hasUsableSlideTraceTiming(marker)) {
             continue;
         }
-        slideKeysByStart[slideStartLookupKey(marker.lane, marker.slideTraceSecond)].append(
+        slideKeysByStart[slideStartLookupKey(miacode::alpha::startSensor(marker), marker.slideTraceSecond)].append(
             makeMarkerAnalysisKey(marker));
     }
 
@@ -176,7 +169,7 @@ QSet<QString> buildSlideKeysWithTapOnSlideHead(const QVector<TimelineNoteMarker>
             continue;
         }
         const QVector<QString> matchingSlideKeys = slideKeysByStart.value(
-            slideStartLookupKey(marker.lane, marker.second));
+            slideStartLookupKey(miacode::alpha::startSensor(marker), marker.second));
         for (const QString& slideKey : matchingSlideKeys) {
             miacode::task::CancellationScope::checkpoint();
             slideKeys.insert(slideKey);
@@ -286,7 +279,7 @@ MuriStaticReferenceNotePtr staticReferenceNoteFromHeadStar(const TimelineNoteMar
     auto note = staticReferenceNoteFromMarker(marker);
     note->markerKey = slideHeadStarMarkerKey(marker);
     note->markerType = QStringLiteral("tap");
-    note->pad = lanePadToken(marker.lane);
+    note->pad = miacode::alpha::sensorPad(miacode::alpha::startSensor(marker));
     note->col = slideHeadStarSourceCol(marker);
     note->endLane = marker.lane;
     note->endSecond = -1.0;
@@ -437,8 +430,8 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
             continue;
         }
 
-        const QString headPad = lanePadToken(slide.lane);
-        const QString endPad = lanePadToken(slide.endLane);
+        const QString headPad = alpha::sensorPad(alpha::startSensor(slide));
+        const QString endPad = alpha::sensorPad(alpha::endSensor(slide));
         QVector<CollideEntry> collideEntries;
         const int segmentCount = qMin(
             slide.slideSegmentPadEnterTimes.size(),
@@ -450,7 +443,8 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
             const double durationSecond = slide.slideSegmentDurations.at(segmentIndex);
             for (const MuriPadTimeEntry& entry : slide.slideSegmentPadEnterTimes.at(segmentIndex)) {
                 miacode::task::CancellationScope::checkpoint();
-                if (!entry.pad.startsWith(QLatin1Char('A'), Qt::CaseInsensitive)) {
+                if (!entry.pad.startsWith(QLatin1Char('A'), Qt::CaseInsensitive)
+                    && !entry.pad.startsWith(QLatin1Char('D'), Qt::CaseInsensitive)) {
                     continue;
                 }
                 CollideEntry collide;
@@ -616,6 +610,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
         }
 
         const int endLane = wifi.endLane;
+        const bool endDZone = alpha::endSensor(wifi) >= 17;
         const QSet<int> endLanes{
             endLane,
             ((endLane + 6) % 8) + 1,
@@ -639,7 +634,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
             }
 
             const double headDeltaSecond = note.second - wifi.slideTraceSecond;
-            if (note.lane == wifi.lane
+            if (note.lane == wifi.lane && note.dZone == wifi.dZone
                 && headDeltaSecond + kStaticTimeEpsilonSeconds >= miacode::muri::kTapOnSlideThresholdSeconds
                 && headDeltaSecond <= normalizedCollideThresholdSeconds + kStaticTimeEpsilonSeconds) {
                 MuriStaticReference record;
@@ -659,7 +654,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
                 records.append(record);
             }
 
-            if (endLanes.contains(note.lane)
+            if (endLanes.contains(note.lane) && note.dZone == endDZone
                 && markerMomentInRange(note.second, collideStartSecond, collideEndSecond)) {
                 MuriStaticReference record;
                 const MuriStaticReferenceNotePtr& affected = sourceNote(noteIndex);
@@ -676,7 +671,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
                 records.append(record);
             }
 
-            if (endLanes.contains(note.lane)
+            if (endLanes.contains(note.lane) && note.dZone == endDZone
                 && isLastAreaOccupancyMoment(
                     note.second,
                     criticalSecond,
@@ -697,7 +692,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
             }
 
             const double headDeltaSecond = target.second - wifi.slideTraceSecond;
-            if (target.note->lane == wifi.lane
+            if (target.note->lane == wifi.lane && target.pad.startsWith(wifi.dZone ? u'D' : u'A')
                 && headDeltaSecond + kStaticTimeEpsilonSeconds >= miacode::muri::kTapOnSlideThresholdSeconds
                 && headDeltaSecond <= normalizedCollideThresholdSeconds + kStaticTimeEpsilonSeconds) {
                 MuriStaticReference record;
@@ -717,7 +712,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
                 records.append(record);
             }
 
-            if (endLanes.contains(target.note->lane)
+            if (endLanes.contains(target.note->lane) && target.pad.startsWith(endDZone ? u'D' : u'A')
                 && markerMomentInRange(target.second, collideStartSecond, collideEndSecond)) {
                 MuriStaticReference record;
                 const MuriStaticReferenceNotePtr affected = target.note;
@@ -734,7 +729,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
                 records.append(record);
             }
 
-            if (endLanes.contains(target.note->lane)
+            if (endLanes.contains(target.note->lane) && target.pad.startsWith(endDZone ? u'D' : u'A')
                 && isLastAreaOccupancyMoment(
                     target.second,
                     criticalSecond,
@@ -784,7 +779,7 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
         if (!shouldCreateHeadStarTarget(marker)) {
             continue;
         }
-        const QString pad = lanePadToken(marker.lane);
+        const QString pad = miacode::alpha::sensorPad(miacode::alpha::startSensor(marker));
         if (pad.isEmpty()) {
             continue;
         }

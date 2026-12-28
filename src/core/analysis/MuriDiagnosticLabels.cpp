@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriDiagnosticLabels.h"
 
 #include <algorithm>
@@ -138,6 +139,13 @@ QString noteTypeDisplayLabel(const QString& type)
     return normalized;
 }
 
+QString keyToken(const TimelineNoteMarker& marker)
+{
+    if (marker.lane < 1 || marker.lane > 8) return {};
+    const auto number = QString::number(marker.lane);
+    return marker.dZone ? number + u'd' : number;
+}
+
 QString laneDisplayTokenFromPad(const QString& pad)
 {
     const QString normalizedPad = normalizedPadToken(pad);
@@ -169,7 +177,7 @@ QString simpleNoteTargetLabel(const JudgeableSimpleNote& note)
     if (note.headStarTapLike) {
         const QString laneToken =
             (note.marker != nullptr && note.marker->lane >= 1 && note.marker->lane <= 8)
-            ? QString::number(note.marker->lane)
+            ? keyToken(*note.marker)
             : laneDisplayTokenFromPad(note.pad);
         const QString token = simpleNoteLaneConfigToken(laneToken, note.hasProtection, false);
         const QString base = token.isEmpty()
@@ -182,7 +190,7 @@ QString simpleNoteTargetLabel(const JudgeableSimpleNote& note)
     if (normalizedType == QLatin1String("tap") || normalizedType == QLatin1String("hold")) {
         const QString laneToken =
             (note.marker != nullptr && note.marker->lane >= 1 && note.marker->lane <= 8)
-            ? QString::number(note.marker->lane)
+            ? keyToken(*note.marker)
             : laneDisplayTokenFromPad(note.pad);
         const bool isHold = normalizedType == QLatin1String("hold");
         const QString configToken = simpleNoteLaneConfigToken(laneToken, note.hasProtection, isHold);
@@ -203,7 +211,7 @@ QString simpleNoteTargetLabel(const JudgeableSimpleNote& note)
 QString slideHeadConfigLabel(const TimelineNoteMarker& marker)
 {
     const QString laneToken =
-        (marker.lane >= 1 && marker.lane <= 8) ? QString::number(marker.lane) : QString();
+        keyToken(marker);
     const QString token = simpleNoteLaneConfigToken(laneToken, marker.headEx, false);
     const QString base = token.isEmpty() ? QStringLiteral("star") : QStringLiteral("star %1").arg(token);
     return marker.headEx ? QStringLiteral("protected %1").arg(base) : base;
@@ -216,7 +224,7 @@ QString formatMarkerConfigLabel(const TimelineNoteMarker& marker, bool slideHead
     }
     if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("hold")) {
         const QString laneToken =
-            (marker.lane >= 1 && marker.lane <= 8) ? QString::number(marker.lane) : QString();
+            keyToken(marker);
         const bool isHold = marker.type == QLatin1String("hold");
         const QString token = simpleNoteLaneConfigToken(laneToken, marker.isEx, isHold);
         const QString typeText = isHold ? QStringLiteral("hold") : QStringLiteral("tap");
@@ -305,7 +313,7 @@ QSet<QString> buildSlideKeysWithTapOnSlideHead(const QVector<TimelineNoteMarker>
         if (!hasUsableSlideTraceTiming(marker)) {
             continue;
         }
-        slideKeysByStart[slideStartLookupKey(marker.lane, marker.slideTraceSecond)].append(makeMarkerAnalysisKey(marker));
+        slideKeysByStart[slideStartLookupKey(miacode::alpha::startSensor(marker), marker.slideTraceSecond)].append(makeMarkerAnalysisKey(marker));
     }
 
     QSet<QString> slideKeys;
@@ -318,7 +326,7 @@ QSet<QString> buildSlideKeysWithTapOnSlideHead(const QVector<TimelineNoteMarker>
             continue;
         }
         const QVector<QString> matchingSlideKeys =
-            slideKeysByStart.value(slideStartLookupKey(marker.lane, marker.second));
+            slideKeysByStart.value(slideStartLookupKey(miacode::alpha::startSensor(marker), marker.second));
         for (const QString& slideKey : matchingSlideKeys) {
             slideKeys.insert(slideKey);
         }
@@ -398,7 +406,7 @@ QString formatMultiTouchActionLabel(
             return formatMarkerConfigLabel(marker, true);
         }
         if (marker.type == QLatin1String("tap")) {
-            return QStringLiteral("tap %1").arg(marker.lane);
+            return QStringLiteral("tap %1").arg(keyToken(marker));
         }
         return formatMarkerConfigLabel(marker);
     }

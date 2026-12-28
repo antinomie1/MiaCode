@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriRuntimeModelBuilder.h"
 
 #include "common/TaskCancellation.h"
@@ -90,7 +91,7 @@ QVector<TimelineNoteMarker> prepareRuntimeMarkers(const QVector<TimelineNoteMark
                  marker.second + kTapOnSlideThresholdSeconds)) {
             const auto& slide = noteMarkers.at(slideIndex);
             if (isSlideLike(slide) && !slide.isMine && !slide.trackMine
-                && slide.lane == marker.lane
+                && alpha::startSensor(slide) == alpha::startSensor(marker)
                 && qAbs(slide.slideTraceSecond - marker.second) < kTapOnSlideThresholdSeconds) {
                 if (!marker.slideHead) prepared[index].slideHead = true;
                 break;
@@ -237,7 +238,7 @@ QVector<JudgeableSimpleNote> buildJudgeableSimpleNotes(
         note.marker = &marker;
         note.markerKey = markerKey;
         note.type = QStringLiteral("tap");
-        note.pad = slideHeadPad(marker.lane);
+        note.pad = notePad(marker);
         note.order = ref.order;
         note.parseOrder = marker.parseOrder;
         note.eachGroupId = marker.eachGroupId;

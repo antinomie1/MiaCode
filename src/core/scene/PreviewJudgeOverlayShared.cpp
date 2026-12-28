@@ -3,6 +3,7 @@
 #include "core/analysis/MuriConfig.h"
 #include "core/scene/PreviewSceneMath.h"
 #include "core/chart/model/TimelineData.h"
+#include "core/chart/alpha/AlphaPath.h"
 
 #include <QStringList>
 #include <QtMath>
@@ -63,40 +64,12 @@ qreal chartReviewSlideJudgeSecond(const TimelineNoteMarker& marker)
 
 bool slideKeyUsesCcwJudgeSprite(const QString& key)
 {
-    if (key.isEmpty()) {
-        return false;
-    }
-    int startLane = key.at(0).digitValue();
-    if (startLane < 1 || startLane > 8) {
-        startLane = 1;
-    }
-    const bool outerStart = startLane == 1 || startLane == 2 || startLane == 7 || startLane == 8;
-    if (key.contains(QLatin1Char('<'))) {
-        return outerStart;
-    }
-    if (key.contains(QLatin1Char('>'))) {
-        return !outerStart;
-    }
-    return false;
+    return alpha::judgeArc(key) == alpha::JudgeArc::CounterClockwise;
 }
 
 bool slideKeyUsesCwJudgeSprite(const QString& key)
 {
-    if (key.isEmpty()) {
-        return false;
-    }
-    int startLane = key.at(0).digitValue();
-    if (startLane < 1 || startLane > 8) {
-        startLane = 1;
-    }
-    const bool outerStart = startLane == 1 || startLane == 2 || startLane == 7 || startLane == 8;
-    if (key.contains(QLatin1Char('>'))) {
-        return outerStart;
-    }
-    if (key.contains(QLatin1Char('<'))) {
-        return !outerStart;
-    }
-    return false;
+    return alpha::judgeArc(key) == alpha::JudgeArc::Clockwise;
 }
 
 QPointF slideEndTangentLogical(const TimelineNoteMarker& marker)
@@ -178,6 +151,17 @@ bool buildJudgeOverlayStraightPlacement(
     }
     const QPointF tangent = slideEndTangentLogical(marker);
     const qreal tangentAngleDegrees = qRadiansToDegrees(qAtan2(tangent.y(), tangent.x()));
+    if (!marker.slideJudgeSequences.isEmpty() && !marker.slideSegmentPoints.isEmpty()
+        && !marker.slideSegmentPoints.last().isEmpty()) {
+        const QPointF end = marker.slideSegmentPoints.last().last();
+        const bool right = end.x() >= -1e-6;
+        const qreal inset = 2.05 * kLogicalDistanceEdge / 4.8;
+        placement->logicalCenter = QPointF(kLogicalCanvasCenter, kLogicalCanvasCenter) + end - tangent * inset;
+        placement->logicalWidth = kMaimuriDxJudgeStraightWidthLogical;
+        placement->angleDegrees = (right ? 0 : 180) - tangentAngleDegrees;
+        if (useRightImage != nullptr) *useRightImage = right;
+        return true;
+    }
     // The exactly vertical straight slides need opposite handedness: 8->5
     // (+90 degrees) uses the left sprite, while 4->1 (-90 degrees) uses the
     // right sprite.

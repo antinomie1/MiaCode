@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriSimpleNoteJudge.h"
 
 #include "common/TaskCancellation.h"
@@ -522,7 +523,7 @@ void collectSimpleNoteMultiTouchDiagnostics(
             if (left.sourceType == QLatin1String("slide")
                 && right.sourceType == QLatin1String("slide")
                 && leftMarker != nullptr && rightMarker != nullptr
-                && leftMarker->lane == rightMarker->lane
+                && alpha::startSensor(*leftMarker) == alpha::startSensor(*rightMarker)
                 && qAbs(leftMarker->second - rightMarker->second) <= kPadTimeEpsilon
                 && qAbs(left.startSecond - right.startSecond) <= kPadTimeEpsilon
                 && qAbs(left.startSecond - leftMarker->slideTraceSecond) <= kPadTimeEpsilon
@@ -711,7 +712,7 @@ bool runtimeCauseIsSlideHeadTap(
     if (it == markerLookup.constEnd() || it.value() == nullptr || !isSlideLike(*it.value())) {
         return false;
     }
-    return normalizedPadToken(note.pad) == slideHeadPad(it.value()->lane);
+    return normalizedPadToken(note.pad) == notePad(*it.value());
 }
 
 void collectSimpleNoteRuntimeDiagnostics(

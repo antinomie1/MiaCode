@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
@@ -242,6 +243,7 @@ ToggleStats collectFireworkStats(const QString& input)
 
 QString toggleBreakToken(const QString& token, bool enable, int* changedCount)
 {
+    if (alpha::isExtendedSlide(token)) return token;
     if (isSimpleDigitCluster(token)) {
         if (!enable) {
             return token;
@@ -301,6 +303,7 @@ QString toggleBreakToken(const QString& token, bool enable, int* changedCount)
 
 QString toggleExToken(const QString& token, bool enable, int* changedCount)
 {
+    if (alpha::isExtendedSlide(token)) return token;
     if (isSimpleDigitCluster(token)) {
         if (!enable) {
             return token;
@@ -340,6 +343,7 @@ QString toggleExToken(const QString& token, bool enable, int* changedCount)
 
 QString toggleFireworkToken(const QString& token, bool enable, int* changedCount)
 {
+    if (alpha::isExtendedSlide(token)) return token;
     TouchTokenParts touch;
     if (parseTouchTokenParts(token, &touch) && touch.valid) {
         const QString rebuilt = buildTouchToken(touch, touch.hasBreak, touch.hasEx, enable);
@@ -353,6 +357,14 @@ QString toggleFireworkToken(const QString& token, bool enable, int* changedCount
 
 QString rotateRandomToken(const QString& token, const std::function<int()>& nextStep, int* changedCount)
 {
+    if (nextStep && alpha::isExtendedSlide(token)) {
+        auto rotated = token;
+        const int steps = (nextStep() % 8 + 8) % 8;
+        for (int i = 0; i < steps; ++i)
+            rotated = alpha::transformExtendedSlide(rotated, ChartTransformOp::Rotate45Clockwise);
+        if (changedCount && rotated != token) ++*changedCount;
+        return rotated;
+    }
     if (!nextStep) {
         return token;
     }

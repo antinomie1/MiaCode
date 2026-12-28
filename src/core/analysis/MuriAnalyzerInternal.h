@@ -33,7 +33,6 @@ bool isSlideLike(const TimelineNoteMarker& marker);
 bool hasUsableSlideTraceTiming(const TimelineNoteMarker& marker);
 
 // Pad helpers.
-QString slideHeadPad(int lane);
 bool touchPadsAreAdjacent(const QString& a, const QString& b);
 QString notePad(const TimelineNoteMarker& marker);
 

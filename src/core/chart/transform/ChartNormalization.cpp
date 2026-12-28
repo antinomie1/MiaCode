@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartNormalization.h"
@@ -706,6 +707,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
 
 QString canonicalizeToken(const QString& token)
 {
+    if (alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
@@ -731,6 +733,7 @@ QString canonicalizeToken(const QString& token)
 
 QString renderTokenForGrid(const QString& token, int gridBeats, bool reduceTo384Grid)
 {
+    if (alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
