@@ -1,6 +1,7 @@
 #include "core/chart/alpha/AlphaInheritance.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTouchLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
 #include "core/scene/PreviewOpacityCurves.h"
@@ -31,6 +32,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.type != QLatin1String("touch")) {
             continue;
         }
@@ -52,8 +54,9 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
 
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
     AlphaVisual visual;
+    bool mine = false;
     QPointF origin;
-    const auto appendSprite = [&layerState, &visual, &origin, &state](
+    const auto appendSprite = [&layerState, &visual, &origin, &state, &mine](
                                   const QImage* image,
                                   const QPointF& center,
                                   qreal width,
@@ -61,7 +64,8 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
                                   qreal rotation,
                                   qreal opacity,
                                   PreviewAnimatedSpriteEffect effect = PreviewAnimatedSpriteEffect::None,
-                                  bool cacheable = true
+                                  bool cacheable = true,
+                                  const TimelineNoteMarker* queued = nullptr
                               ) {
         if (image == nullptr || image->isNull() || opacity <= 0.0 || width <= 0.0 || height <= 0.0) {
             return;
@@ -73,14 +77,15 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         sprite.height = height;
         sprite.rotationDegrees = rotation;
         sprite.opacity = opacity;
-        sprite.effect = effect;
+        const bool gray = queued ? state.render.useMineSkin && queued->isMine : mine;
+        sprite.effect = gray ? PreviewAnimatedSpriteEffect::MineGray : effect;
         sprite.cacheable = cacheable;
         if (state.alphaScene) {
             QTransform transform;
             transform.rotate(-visual.angle);
             transform.scale(visual.sizeX, visual.sizeY);
             sprite.center = origin + transform.map(sprite.center - origin);
-            auto part = visual;
+            auto part = queued ? alphaVisual(state, *queued) : visual;
             if (qRound(rotation / 90) % 2 != 0) std::swap(part.sizeX, part.sizeY);
             applyAlphaVisual(sprite, part);
         }
@@ -89,6 +94,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.type != QLatin1String("touch")) {
             continue;
         }
@@ -102,6 +108,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
             continue;
         }
 
+        mine = state.render.useMineSkin && marker.isMine;
         const QImage& basePointImage =
             (state.render.useMineSkin && marker.isMine && !state.skin.touchPointMineImage.isNull())
                 ? state.skin.touchPointMineImage
@@ -194,7 +201,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
                     qMax<qreal>(1.0, qRound(secondBorder2->width() * kTouchAssetScale * canvasScale)),
                     qMax<qreal>(1.0, qRound(secondBorder2->height() * kTouchAssetScale * canvasScale)),
                     0.0,
-                    1.0
+                    1.0, PreviewAnimatedSpriteEffect::None, true, &secondMarker
                 );
             }
             if (sensorList.size() >= kTouchOverlapBorder3Threshold) {
@@ -213,7 +220,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
                         qMax<qreal>(1.0, qRound(thirdBorder3->width() * kTouchAssetScale * canvasScale)),
                         qMax<qreal>(1.0, qRound(thirdBorder3->height() * kTouchAssetScale * canvasScale)),
                         0.0,
-                        1.0
+                        1.0, PreviewAnimatedSpriteEffect::None, true, &thirdMarker
                     );
                 }
             }

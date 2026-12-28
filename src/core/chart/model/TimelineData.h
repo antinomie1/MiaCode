@@ -78,9 +78,7 @@ struct TimelineNoteMarker {
     bool isBreak = false;
     bool isEx = false;
     bool isFirework = false;
-    // Mine note (simai `m` suffix). A mine is an "avoid" note: MiaCode is an
-    // autoplay simulator, so a mine is always perfectly dodged for judge
-    // effects and Muri analysis, while preview/export still play its type SFX.
+    // A mine requires no automatic press, but an accidental contact can miss.
     // `isMine` covers
     // tap/hold/touch/touch_hold; slides use trackMine below.
     bool isMine = false;
@@ -109,3 +107,17 @@ struct TimelineNoteMarker {
     // * hsMultiplier. Default 1.0 = current/legacy behavior.
     double hsMultiplier = 1.0;
 };
+
+namespace miacode::alpha {
+
+// MajdataCore.MineJudgment: key heads clear after the perfect window,
+// while a touch mine clears immediately after the authored moment.
+inline constexpr double mineKeyWindowSeconds = 0.05;
+inline constexpr double mineTouchEarlySeconds = 0.15;
+
+inline double keyJudgeSecond(const TimelineNoteMarker& marker)
+{
+    return marker.second + (marker.headMine || (marker.isMine && marker.type == u"tap") ? mineKeyWindowSeconds : 0.0);
+}
+
+}  // namespace miacode::alpha

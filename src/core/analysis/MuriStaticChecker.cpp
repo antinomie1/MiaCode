@@ -119,7 +119,7 @@ int slideHeadStarSourceCol(const TimelineNoteMarker& marker)
 
 bool shouldCreateHeadStarTarget(const TimelineNoteMarker& marker)
 {
-    return isSlideLike(marker) && marker.hasHeadStar && marker.lane >= 1 && marker.lane <= 8;
+    return isSlideLike(marker) && marker.hasHeadStar && !marker.headMine && marker.lane >= 1 && marker.lane <= 8;
 }
 
 QString markerPadToken(const TimelineNoteMarker& marker)
@@ -353,6 +353,17 @@ QVector<MuriStaticReference> buildStaticMuriReferences(
             miacode::task::CancellationScope::checkpoint();
             if (!isMineMarker(marker)) {
                 judgeableMarkers.append(marker);
+            } else if (marker.trackMine && marker.hasHeadStar && !marker.headMine) {
+                auto head = marker;
+                head.type = QStringLiteral("tap");
+                head.tapUsesStarMaterial = !marker.slideHeadUsesTapMaterial;
+                head.endLane = marker.lane;
+                head.slideTraceSecond = head.endSecond = -1.0;
+                head.isMine = false;
+                head.trackMine = false;
+                head.isBreak = marker.headBreak;
+                head.isEx = marker.headEx;
+                judgeableMarkers.append(std::move(head));
             }
         }
         return buildStaticMuriReferences(judgeableMarkers, collideThresholdSeconds);

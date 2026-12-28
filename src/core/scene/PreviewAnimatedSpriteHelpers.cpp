@@ -1,4 +1,5 @@
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
+#include "core/video/PreviewMineSkin.h"
 
 #include <QPainter>
 #include <QtMath>
@@ -139,6 +140,7 @@ QImage buildAnimatedSpriteImage(
     if (effect == PreviewAnimatedSpriteEffect::None || image.isNull()) {
         return image;
     }
+    if (effect == PreviewAnimatedSpriteEffect::MineGray) return preview_skin::mineGrayImage(image);
     return applyAnimatedSpriteAdjustments(image, animatedSpriteAdjustParams(effect, playheadSeconds));
 }
 

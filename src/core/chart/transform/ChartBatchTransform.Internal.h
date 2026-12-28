@@ -17,6 +17,7 @@ struct TouchTokenParts {
     bool hasBreak = false;
     bool hasEx = false;
     bool hasFirework = false;
+    bool hasMine = false;
     bool valid = false;
 };
 
@@ -45,6 +46,7 @@ struct SlideTokenParts {
     bool headBreak = false;
     bool headEx = false;
     bool headFirework = false;
+    bool headMine = false;
     bool headUsesTapMaterial = false;
     QChar headlessModifier;
     QVector<SlideSegmentParts> segments;

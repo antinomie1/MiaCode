@@ -1172,8 +1172,8 @@ void Model::finalizeEachGroup(LineState* lineState, const QVector<int>& groupInd
         const Note& note = lineState->render.notes.at(index);
         // Mines never participate in each-grouping (parity with the native
         // parser's finalizeEachGroup) — no eachGroupId, no IsEach flag.
-        if (flagSet(note, IsMine)
-            || flagSet(note, TrackMine)) {
+        const bool slide = note.kind == NoteKind::Slide || note.kind == NoteKind::Wifi;
+        if ((!slide && flagSet(note, IsMine)) || flagSet(note, TrackMine)) {
             continue;
         }
         lineState->render.notes[index].eachGroupId = eachGroupId;
@@ -1193,6 +1193,7 @@ void Model::finalizeEachGroup(LineState* lineState, const QVector<int>& groupInd
         case NoteKind::Slide:
         case NoteKind::Wifi:
             slideIndices.append(index);
+            if (flagSet(note, IsMine)) break;
             if (flagSet(note, HasHeadStar)) {
                 headStarLanes.insert(note.lane);
             } else {
@@ -1213,7 +1214,7 @@ void Model::finalizeEachGroup(LineState* lineState, const QVector<int>& groupInd
         if (left.kind != NoteKind::Slide && left.kind != NoteKind::Wifi) {
             continue;
         }
-        if (flagSet(left, TrackMine)) {
+        if (flagSet(left, TrackMine) || flagSet(left, IsMine)) {
             continue;  // mines never form a same-head (double-star) each pair
         }
         for (int j = 0; j < groupIndices.size(); ++j) {

@@ -16,9 +16,8 @@ const QImage* selectTapNoteGuideImage(const PreviewSkinAssets& skin, const Timel
     const bool isEach = slideLike ? marker.headEach : marker.isEach;
     const bool isMine = slideLike ? marker.headMine : marker.isMine;
 
-    // Mine notes use a distinct approach guide (overrides break/each), matching
-    // MajdataMine_View where the mine note has its own guide ring.
     if (useMineSkin && isMine && !skin.noteGuideMineImage.isNull()) {
+        if (starMaterialHead && !skin.noteGuideSlideImage.isNull()) return &skin.noteGuideSlideImage;
         return &skin.noteGuideMineImage;
     }
     if (isBreak && !skin.noteGuideBreakImage.isNull()) {

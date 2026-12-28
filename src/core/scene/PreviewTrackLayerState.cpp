@@ -1,5 +1,6 @@
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTrackLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
 #include "core/scene/PreviewMarkerDrawOrder.h"
@@ -160,6 +161,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
     // plain material. Mirror that: gate BreakAnimate on the full-bright point so the track does
     // not shimmer during fade-in. (The moving star keeps its own break flash in another layer.)
     const auto breakFlashEffect = [&](const TimelineNoteMarker& m) -> PreviewAnimatedSpriteEffect {
+        if (m.trackMine && state.render.useMineSkin) return PreviewAnimatedSpriteEffect::MineGray;
         if (!m.trackBreak) {
             return PreviewAnimatedSpriteEffect::None;
         }
@@ -245,6 +247,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         const TimelineNoteMarker& marker = usesPreparedDrawOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
+        if (marker.trackMine && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds, true)) continue;
         const double slideSecond = alphaSlideSecond(state, marker);
         custom = alphaImage(state, marker.trackImagePath);
         if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::Slide);

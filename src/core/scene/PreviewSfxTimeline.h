@@ -357,10 +357,21 @@ inline void buildTimeline(
         if (!slideLike && (marker.fakeHead || (!mineSfxEnabled && marker.isMine))) {
             continue;
         }
-        // Enabled mines keep their avoid-note semantics while emitting the
-        // same type-based SFX as ordinary notes.
         const double answerCompensationSeconds =
             miacode::preview_sfx_timing::answerPreTriggerChartSeconds(playbackRate);
+        // Play's mine answers are separate from hit sounds. Use the skin's
+        // existing answer cue; a mine track never creates a press of its own.
+        if ((!slideLike && marker.isMine) || (slideLike && marker.hasHeadStar && marker.headMine)) {
+            if (mineSfxEnabled && !marker.fakeHead) {
+                const auto answer = [&](double second) {
+                    addEvent(adjustedAnswerSecond(second, playbackRate, normalizedTimingSettings),
+                             QStringLiteral("answer"), 1, -1, 1.0, answerCompensationSeconds);
+                };
+                answer(marker.second);
+                if (!slideLike && marker.endSecond - marker.second >= 1.0 / 60.0) answer(marker.endSecond);
+            }
+            if (!slideLike) continue;
+        }
         // TapDrop also owns the star head. A ring Hold fires the visual
         // at release but does not request a Hanabi sound (HoldDrop).
         if (marker.isFirework && !marker.fakeHead
@@ -487,7 +498,7 @@ inline void buildTimeline(
             continue;
         }
         if (slideLike) {
-            if (marker.hasHeadStar && !marker.fakeHead && (mineSfxEnabled || !marker.headMine)) {
+            if (marker.hasHeadStar && !marker.fakeHead && !marker.headMine) {
                 const double judgeSecond =
                     qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
                 addEvent(
@@ -505,7 +516,7 @@ inline void buildTimeline(
                     addEvent(judgeSecond, QStringLiteral("ex"));
                 }
             }
-            if (marker.fakeTrack || (!mineSfxEnabled && marker.trackMine)) {
+            if (marker.fakeTrack || marker.trackMine) {
                 continue;
             }
             const double traceSecond = marker.slideTraceSecond >= 0.0 ? marker.slideTraceSecond : marker.second;

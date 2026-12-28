@@ -36,7 +36,9 @@ vec4 sampleLayer(SpriteLayer layer)
         + texture(source, clamp(uv + vec2(-r.x, -r.y), layer.uvClamp.xy, layer.uvClamp.zw))) * 0.25;
     if (position.x < 0.0 || position.y < 0.0 || position.x >= 1.0 || position.y >= 1.0 || texel.a <= 0.0) return vec4(0.0);
     vec3 color = texel.rgb / texel.a;
-    if (layer.transform.w > 1.5) {
+    if (layer.transform.w > 2.5) {
+        color = vec3(dot(color, vec3(0.299, 0.587, 0.114)));
+    } else if (layer.transform.w > 1.5) {
         color *= 0.95 + max(wave * 0.65, 0.0);
         color = vec3(0.5) + (color - vec3(0.5)) * (1.0 + min(wave * -0.55, 0.0));
     } else if (layer.transform.w > 0.5) {

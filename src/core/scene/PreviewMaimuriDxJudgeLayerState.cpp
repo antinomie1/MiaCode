@@ -80,6 +80,8 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
         qreal alpha = 0.0;
         qreal simpleScale = 1.0;
 
+        const bool miss = event.simpleEffect == MuriSimpleJudgeEffect::Miss;
+        const auto& slideArt = miss ? state.judgeOverlay.miss : state.judgeOverlay.fastGood;
         switch (event.kind) {
         case MuriJudgeSpriteKind::Simple: {
             const auto* marker = (state.alphaScene || event.pad.startsWith(u'D'))
@@ -90,7 +92,9 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             } else if (!buildJudgeOverlaySimplePlacement(event.pad, PreviewTapJudgeTextDistance::Outer, &placement)) {
                 continue;
             }
-            if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
+            if (miss) {
+                image = &state.judgeOverlay.simpleText.miss.image;
+            } else if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
                 const bool isBreak = simpleBreakByKey.value(event.markerKey, false);
                 image = (isBreak && !state.judgeOverlay.simpleText.breakText.image.isNull())
                     ? &state.judgeOverlay.simpleText.breakText.image
@@ -139,8 +143,8 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
                 continue;
             }
             image = useRightImage
-                ? &state.judgeOverlay.fastGood.straightRightImage
-                : &state.judgeOverlay.fastGood.straightLeftImage;
+                ? &slideArt.straightRightImage
+                : &slideArt.straightLeftImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -152,7 +156,7 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
         }
         case MuriJudgeSpriteKind::SlideCircleCcw:
             placement = buildJudgeOverlayCircleCcwPlacement(event.lane);
-            image = &state.judgeOverlay.fastGood.circleLeftImage;
+            image = &slideArt.circleLeftImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -163,7 +167,7 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             break;
         case MuriJudgeSpriteKind::SlideCircleCw:
             placement = buildJudgeOverlayCircleCwPlacement(event.lane);
-            image = &state.judgeOverlay.fastGood.circleRightImage;
+            image = &slideArt.circleRightImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -177,7 +181,7 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             const auto* marker = markerByKey.value(event.markerKey, nullptr);
             const bool up = event.kind == MuriJudgeSpriteKind::WifiUp;
             placement = buildJudgeOverlayWifiPlacement(event.lane, up, marker && marker->dZone);
-            image = up ? &state.judgeOverlay.fastGood.wifiUpImage : &state.judgeOverlay.fastGood.wifiDownImage;
+            image = up ? &slideArt.wifiUpImage : &slideArt.wifiDownImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,

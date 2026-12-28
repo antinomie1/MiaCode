@@ -337,7 +337,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 &judgeEffectLayer_,
                 markerIndex,
                 marker.second,
-                marker.second + miacode::preview_gameplay::kJudgeEffectDurationSeconds
+                alpha::keyJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
             );
             continue;
         }
@@ -391,7 +391,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                     &judgeEffectLayer_,
                     markerIndex,
                     marker.second,
-                    marker.second + miacode::preview_gameplay::kJudgeEffectDurationSeconds
+                    alpha::keyJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
                 );
             }
             continue;

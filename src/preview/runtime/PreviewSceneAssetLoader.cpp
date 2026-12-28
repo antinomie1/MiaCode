@@ -1,4 +1,5 @@
 #include "preview/runtime/PreviewSceneAssetLoader.h"
+#include "core/video/PreviewMineSkin.h"
 #include "core/scene/PreviewStandardFirework.h"
 
 #include "core/video/AssetPaths.h"
@@ -378,23 +379,22 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
     skin->touchHoldBreakBorderImage = loadFirstImageIfExists(
         rootThenLegacyFileNames(dir, "touchhold_break_border.png", "touchhold_border_break.png"));
 
-    // Mine-note sprites (simai `m`). Convention: <base>_mine.png. Both built-in
-    // skins (skinSD, skinDX) ship these; user skins may omit them, in which case
-    // the images stay null and the selectors fall back to the normal sprite.
-    skin->tapMineImage = loadImageIfExists(dir.filePath("tap_mine.png"));
-    skin->holdMineImage = loadImageIfExists(dir.filePath("hold_mine.png"));
-    skin->starMineImage = loadImageIfExists(dir.filePath("star_mine.png"));
-    skin->starMineDoubleImage = loadImageIfExists(dir.filePath("star_mine_double.png"));
-    skin->slideTrackMineImage = loadImageIfExists(dir.filePath("slide_mine.png"));
-    skin->touchCornerMineImage = loadImageIfExists(dir.filePath("touch_mine.png"));
-    skin->touchBorder2MineImage = loadImageIfExists(dir.filePath("touch_border_2_mine.png"));
-    skin->touchBorder3MineImage = loadImageIfExists(dir.filePath("touch_border_3_mine.png"));
-    skin->touchPointMineImage = loadImageIfExists(dir.filePath("touch_point_mine.png"));
-    skin->touchHoldMine0Image = loadImageIfExists(dir.filePath("touchhold_0_mine.png"));
-    skin->touchHoldMine1Image = loadImageIfExists(dir.filePath("touchhold_1_mine.png"));
-    skin->touchHoldMine2Image = loadImageIfExists(dir.filePath("touchhold_2_mine.png"));
-    skin->touchHoldMine3Image = loadImageIfExists(dir.filePath("touchhold_3_mine.png"));
-    skin->touchHoldBorderMineImage = loadImageIfExists(dir.filePath("touchhold_border_mine.png"));
+    // Keep the source chroma for COLOR*mine. The sprite shader converts
+    // untreated mines to gray, even when a chart supplies its own texture.
+    skin->tapMineImage = skin->tapImage;
+    skin->holdMineImage = skin->holdImage;
+    skin->starMineImage = skin->starImage;
+    skin->starMineDoubleImage = skin->starDoubleImage;
+    skin->slideTrackMineImage = skin->slideTrackImage;
+    skin->touchCornerMineImage = skin->touchCornerImage;
+    skin->touchBorder2MineImage = skin->touchBorder2Image;
+    skin->touchBorder3MineImage = skin->touchBorder3Image;
+    skin->touchPointMineImage = skin->touchPointImage;
+    skin->touchHoldMine0Image = skin->touchHold0Image;
+    skin->touchHoldMine1Image = skin->touchHold1Image;
+    skin->touchHoldMine2Image = skin->touchHold2Image;
+    skin->touchHoldMine3Image = skin->touchHold3Image;
+    skin->touchHoldBorderMineImage = miacode::preview_skin::mineGrayImage(skin->touchHoldBorderImage);
 
     skin->noteGuideNormalImage = loadGuideImageScaled(noteGuideDir, "Normal.png");
     skin->noteGuideBreakImage = loadGuideImageScaled(noteGuideDir, "Break.png");
@@ -405,13 +405,8 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
     if (skin->noteGuideEachImage.isNull()) {
         skin->noteGuideEachImage = skin->noteGuideNormalImage;
     }
-    // Mine approach guide (distinct from the normal/break/each guide). Source:
-    // MajdataMine_View Mine.png (the mine note's approach ring). Falls back to
-    // the normal guide if the skin/noteguide set has no mine guide.
-    skin->noteGuideMineImage = loadGuideImageScaled(noteGuideDir, "Mine.png");
-    if (skin->noteGuideMineImage.isNull()) {
-        skin->noteGuideMineImage = skin->noteGuideNormalImage;
-    }
+    // Mine guides use the selected skin as well.
+    skin->noteGuideMineImage = skin->noteGuideNormalImage;
     skin->noteGuideEachLine1Image = loadGuideImageScaled(noteGuideDir, "EachLine1.png");
     skin->noteGuideEachLine2Image = loadGuideImageScaled(noteGuideDir, "EachLine2.png");
     skin->noteGuideEachLine3Image = loadGuideImageScaled(noteGuideDir, "EachLine3.png");
@@ -425,10 +420,8 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
     if (skin->noteGuideHoldBreakEndImage.isNull()) {
         skin->noteGuideHoldBreakEndImage = skin->noteGuideHoldEndImage;
     }
-    skin->noteGuideHoldMineEndImage = loadGuideImageScaled(noteGuideDir, "Hold_Mine_End.png");
-    if (skin->noteGuideHoldMineEndImage.isNull()) {
-        skin->noteGuideHoldMineEndImage = skin->noteGuideHoldEndImage;
-    }
+    // The animated material handles the grayscale conversion.
+    skin->noteGuideHoldMineEndImage = skin->noteGuideHoldEndImage;
     skin->noteGuideSlideImage = loadGuideImageScaled(noteGuideDir, "Slide.png");
     if (skin->noteGuideSlideImage.isNull()) {
         skin->noteGuideSlideImage = skin->noteGuideNormalImage;
@@ -438,7 +431,6 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
         const QImage wifiImage = loadImageIfExists(dir.filePath(QStringLiteral("wifi_%1.png").arg(i)));
         const QImage wifiEachImage = loadImageIfExists(dir.filePath(QStringLiteral("wifi_each_%1.png").arg(i)));
         const QImage wifiBreakImage = loadImageIfExists(dir.filePath(QStringLiteral("wifi_break_%1.png").arg(i)));
-        const QImage wifiMineImage = loadImageIfExists(dir.filePath(QStringLiteral("wifi_mine_%1.png").arg(i)));
         if (!wifiImage.isNull()) {
             skin->wifiImages.append(wifiImage);
         }
@@ -448,10 +440,8 @@ void populateSkinAssets(const QString& skinDirectory, miacode::preview::scene::P
         if (!wifiBreakImage.isNull()) {
             skin->wifiBreakImages.append(wifiBreakImage);
         }
-        if (!wifiMineImage.isNull()) {
-            skin->wifiMineImages.append(wifiMineImage);
-        }
     }
+    skin->wifiMineImages = skin->wifiImages;
 }
 
 void populateJudgeOverlayAssets(const QString& skinDirectory, miacode::preview::scene::PreviewJudgeOverlayAssets* overlay)

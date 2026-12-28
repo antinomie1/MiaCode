@@ -266,6 +266,7 @@ miacode_add_module(miacode_scene
         src/core/video/PreviewGameplayConfig.h
         src/core/video/PreviewInteractionConfig.h
         src/core/video/PreviewRenderSettings.h
+        src/core/video/PreviewMineSkin.h
         src/core/video/PreviewSkinConfig.h
         src/core/video/PreviewTimingSettings.h
         src/core/video/PreviewVideoGeometryConfig.h

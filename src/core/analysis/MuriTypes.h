@@ -45,6 +45,7 @@ enum class MuriDetailKind {
     WifiClearedEarly,
     StaticReference,
     RuntimeHandMultiTouch,
+    MineContact,
 };
 
 enum class AreaJudgeCause {
@@ -66,6 +67,7 @@ enum class MuriJudgeSpriteKind {
 enum class MuriSimpleJudgeEffect {
     Good,
     Perfect,
+    Miss,
 };
 
 struct MuriPadWindow {
@@ -187,6 +189,8 @@ struct MuriStaticReference {
 
 struct MuriAnalysisReport {
     QHash<QString, MarkerMuriState> markerStates;
+    // Separate head-star keys let one half of a slide remain playable.
+    QHash<QString, double> mineMisses;
     QVector<MuriDiagnostic> diagnostics;
     QVector<MuriJudgeSpriteEvent> judgeSpriteEvents;
     QVector<MuriPadWindow> padWindows;

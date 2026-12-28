@@ -42,6 +42,8 @@ public:
         MuriSimpleJudgeEffect simpleEffect = MuriSimpleJudgeEffect::Good);
     bool appendSlideJudgeSpriteEvent(const TimelineNoteMarker& marker, double judgeSecond);
 
+    void addMineContact(const TimelineNoteMarker& marker, double second, bool track);
+
     // Stable-sort both streams by time/source and collapse dense same-second
     // overlap diagnostics. Call once, after every stage has injected.
     void finalize();

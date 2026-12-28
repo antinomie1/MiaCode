@@ -74,6 +74,7 @@ struct PreviewJudgeOverlayPlacement {
 QString buildJudgeOverlayMarkerSourceSignature(const QVector<TimelineNoteMarker>& noteMarkers);
 QString lanePadToken(int lane);
 QString slideHeadEventKey(const TimelineNoteMarker& marker);
+bool mineHitBy(const MuriAnalysisReport& report, const TimelineNoteMarker& marker, double second, bool track = false);
 qreal chartReviewSlideJudgeSecond(const TimelineNoteMarker& marker);
 bool slideKeyUsesCcwJudgeSprite(const QString& key);
 bool slideKeyUsesCwJudgeSprite(const QString& key);

@@ -384,10 +384,22 @@ int main(int argc, char** argv)
     }
 
     {
-        // Mine suppression: the anchor repro above emits one SlideHeadTap when
-        // the slide head star is judgeable. Mine-ifying the slide (`8>3[4:1]m`)
-        // makes the head star a mine, so no synthetic head-star judge note is
-        // created and the slide never enters runtime judgment — zero diagnostics.
+        const auto hit = analyzeChart(QStringLiteral("(120){4}1m/1,E"));
+        expect(hit.parsed.ok && hit.report.mineMisses.size() == 1,
+            QStringLiteral("a press on a simultaneous mine is a miss"));
+        expect(hit.report.actionTrails.size() == 1,
+            QStringLiteral("only the real note supplies a hand"));
+        const auto held = analyzeChart(QStringLiteral("(120){4}2hm[4:2],2,E"));
+        expect(held.report.mineMisses.size() == 1,
+            QStringLiteral("a hold mine can still be hit after its head"));
+        const auto safe = analyzeChart(QStringLiteral("(120){4}1m/5,3m-7m[4:1],E"));
+        expect(safe.report.mineMisses.isEmpty() && safe.report.actionTrails.size() == 1,
+            QStringLiteral("untouched mines create neither hand paths nor misses"));
+    }
+
+    {
+        // A mine path does not initiate a swipe that can hit another note.
+        // Its ordinary star head remains independently playable.
         const AnalyzedChart analyzed = analyzeChart(
             QStringLiteral("(240){16}\n8>3[4:1]m,,,,,\n8,\nE\n"));
         expect(analyzed.parsed.ok, QStringLiteral("mine slide-head repro chart parses"));

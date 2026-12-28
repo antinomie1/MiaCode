@@ -262,6 +262,7 @@ void buildOverlayActions(
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
         miacode::task::CancellationScope::checkpoint();
+        if (marker.isMine || marker.trackMine) continue;
         const QString markerKey = makeMarkerAnalysisKey(marker);
         const QString pad = notePad(marker);
         if (marker.type == QLatin1String("tap")) {

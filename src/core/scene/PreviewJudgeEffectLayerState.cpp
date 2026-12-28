@@ -1,4 +1,5 @@
 #include "core/scene/PreviewJudgeEffectLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewSceneConstants.h"
@@ -626,11 +627,12 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.fakeHead) continue;
         if (marker.type == QLatin1String("tap")) {
             queueLaneTrigger(
                 marker, marker.lane,
-                static_cast<qreal>(marker.second),
+                static_cast<qreal>(alpha::keyJudgeSecond(marker)),
                 marker.isBreak,
                 static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleStartSeconds),
                 static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleEndSeconds),
@@ -642,7 +644,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
             if (marker.hasHeadStar) {
                 queueLaneTrigger(
                     marker, marker.lane,
-                    static_cast<qreal>(marker.second),
+                    static_cast<qreal>(alpha::keyJudgeSecond(marker)),
                     marker.headBreak,
                     0.0,
                     kJudgeEffectDurationSeconds,
@@ -663,7 +665,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
                     true
                 );
             }
-            if (marker.endSecond > marker.second && marker.lane >= 1 && marker.lane <= 8) {
+            if (!marker.isMine && marker.endSecond > marker.second && marker.lane >= 1 && marker.lane <= 8) {
                 const QPointF laneUnit = laneUnitVector(marker.lane, marker.dZone);
                 const qreal radius = state.alphaScene ? alphaDestroyDistance(state, marker) : kLogicalDistanceEdge;
                 queueHoldSustain(
@@ -678,7 +680,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
             continue;
         }
         if (marker.type == QLatin1String("touch_hold")) {
-            if (marker.endSecond > marker.second
+            if (!marker.isMine && marker.endSecond > marker.second
                 && !(qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y()))) {
                 queueHoldSustain(
                     marker.touchPoint,

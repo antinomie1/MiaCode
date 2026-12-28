@@ -93,6 +93,8 @@ bool parseTouchTokenParts(const QString& token, TouchTokenParts* parts)
             parts->hasEx = true;
         } else if (lower == QChar('f')) {
             parts->hasFirework = true;
+        } else if (ch == u'm') {
+            parts->hasMine = true;
         } else if (lower == QChar('h')) {
             parts->hasHold = true;
         } else if (!ch.isSpace()) {
@@ -195,6 +197,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
         if (lower != QChar('b')
             && lower != QChar('x')
             && ch != u'f'
+            && ch != u'm'
             && ch != QChar('@')
             && ch != QChar('?')
             && ch != QChar('!')
@@ -216,6 +219,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
     parts->headBreak = prefixModifiers.contains(QChar('b'));
     parts->headEx = prefixModifiers.contains(QChar('x'));
     parts->headFirework = prefixModifiers.contains(u'f');
+    parts->headMine = prefixModifiers.contains(u'm');
 
     const QString remainder = token.mid(1 + prefixLength);
     if (remainder.isEmpty()) {
@@ -254,6 +258,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
 QString buildTouchToken(const TouchTokenParts& parts, bool hasBreak, bool hasEx, bool hasFirework)
 {
     QString token = parts.prefix;
+    if (parts.hasMine) token.append(u'm');
     if (hasBreak) {
         token.append(QChar('b'));
     }
@@ -323,6 +328,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
     if (parts.headEx) {
         token.append(QChar('x'));
     }
+    if (parts.headMine) token.append(u'm');
     if (parts.headFirework) token.append(u'f');
     if (parts.headUsesTapMaterial) {
         token.append(QChar('@'));

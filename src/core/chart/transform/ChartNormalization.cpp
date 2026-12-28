@@ -335,6 +335,7 @@ struct TouchTokenParts {
     bool hasBreak = false;
     bool hasEx = false;
     bool hasFirework = false;
+    bool hasMine = false;
     bool valid = false;
 };
 
@@ -505,6 +506,8 @@ bool parseTouchTokenParts(const QString& token, TouchTokenParts* parts)
             parts->hasEx = true;
         } else if (lower == QLatin1Char('f')) {
             parts->hasFirework = true;
+        } else if (ch == u'm') {
+            parts->hasMine = true;
         } else if (lower == QLatin1Char('h')) {
             parts->hasHold = true;
         } else if (!ch.isSpace()) {
@@ -602,7 +605,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
         if (lower == QLatin1Char('h')) {
             return false;
         }
-        if (ch == QLatin1Char('@') || ch == QLatin1Char('?') || ch == QLatin1Char('!') || ch == u'f') {
+        if (ch == QLatin1Char('@') || ch == QLatin1Char('?') || ch == QLatin1Char('!') || ch == u'f' || ch == u'm') {
             parts->headExtraModifiers.append(ch);
             ++prefixLength;
             continue;
@@ -644,6 +647,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
 QString buildTouchToken(const TouchTokenParts& parts)
 {
     QString token = parts.prefix;
+    if (parts.hasMine) token.append(u'm');
     if (parts.hasBreak) {
         token.append(QLatin1Char('b'));
     }

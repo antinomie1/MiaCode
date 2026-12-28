@@ -90,10 +90,8 @@ struct PreviewSkinAssets {
     QImage touchHoldBreak2Image;
     QImage touchHoldBreak3Image;
     QImage touchHoldBreakBorderImage;
-    // Mine-note sprites (simai `m`). A mine overrides break/each, so there is
-    // a single sprite per note type (no break/each variants). Sourced from the
-    // MajMine skin (same sd layout/sizes). Empty = skin has no mine art; the
-    // selectors then fall back to the normal note sprite.
+    // Mine variants bypass break/each art. The built-in provider shares
+    // normal source images so explicit mine colours retain their detail.
     QImage tapMineImage;
     QImage holdMineImage;
     QImage starMineImage;

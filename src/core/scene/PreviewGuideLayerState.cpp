@@ -147,13 +147,16 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         const int first = sprites.size();
         const auto guideStyle = qScopeGuard([&] {
-            if (!state.alphaScene || first == sprites.size()) return;
+            const bool mine = state.render.useMineSkin && (marker.isMine || marker.headMine);
+            if ((!state.alphaScene && !mine) || first == sprites.size()) return;
             const auto visual = alphaVisual(state, marker);
             for (int i = first; i < sprites.size(); ++i) {
                 sprites[i].opacity *= visual.opacity;
                 sprites[i].tint = visual.color;
+                if (mine) sprites[i].effect = PreviewAnimatedSpriteEffect::MineGray;
             }
         });
         if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) {

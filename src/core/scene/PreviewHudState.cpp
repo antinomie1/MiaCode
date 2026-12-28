@@ -161,12 +161,13 @@ PreviewHudStats computePreviewHudStats(const QVector<TimelineNoteMarker>& noteMa
     };
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
+        if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         const QString type = marker.type.toLower();
         if (type == QLatin1String("tap")) {
             if (marker.isBreak) {
-                addBreakEvent(marker.second);
+                addBreakEvent(alpha::keyJudgeSecond(marker));
             } else {
-                addNormalEvent(marker.second, 500, 1, &stats.tapTotal, &stats.tapPlayed);
+                addNormalEvent(alpha::keyJudgeSecond(marker), 500, 1, &stats.tapTotal, &stats.tapPlayed);
             }
             continue;
         }
@@ -186,9 +187,9 @@ PreviewHudStats computePreviewHudStats(const QVector<TimelineNoteMarker>& noteMa
         }
         if (type == QLatin1String("touch")) {
             if (marker.isBreak) {
-                addBreakEvent(marker.second);
+                addBreakEvent(alpha::keyJudgeSecond(marker));
             } else {
-                addNormalEvent(marker.second, 500, 1, &stats.touchTotal, &stats.touchPlayed);
+                addNormalEvent(alpha::keyJudgeSecond(marker), 500, 1, &stats.touchTotal, &stats.touchPlayed);
             }
             continue;
         }
@@ -207,17 +208,18 @@ PreviewHudStats computePreviewHudStats(const QVector<TimelineNoteMarker>& noteMa
             continue;
         }
         if (type == QLatin1String("slide") || type == QLatin1String("wifi")) {
-            if (marker.hasHeadStar) {
+            if (marker.hasHeadStar && !marker.fakeHead) {
                 const QString key = slideHeadEventKey(marker);
                 if (!slideHeadSeen.contains(key)) {
                     slideHeadSeen.insert(key, true);
                     if (marker.headBreak) {
-                        addBreakEvent(marker.second);
+                        addBreakEvent(alpha::keyJudgeSecond(marker));
                     } else {
-                        addNormalEvent(marker.second, 500, 1, &stats.tapTotal, &stats.tapPlayed);
+                        addNormalEvent(alpha::keyJudgeSecond(marker), 500, 1, &stats.tapTotal, &stats.tapPlayed);
                     }
                 }
             }
+            if (marker.fakeTrack) continue;
             const double judgeSecond = slideJudgeSecondFor(marker);
             if (marker.trackBreak) {
                 addBreakEvent(judgeSecond);

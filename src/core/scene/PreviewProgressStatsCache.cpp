@@ -1,5 +1,8 @@
 #include "core/scene/PreviewProgressStatsCache.h"
 
+#include "core/analysis/MuriTypes.h"
+#include "core/scene/PreviewFireworkWarmupPolicy.h"
+
 #include <QHash>
 
 #include <algorithm>
@@ -46,6 +49,7 @@ struct HudEventDelta {
     double finaleCurrentDelta = 0.0;
     double deluxeBaseCurrentDelta = 0.0;
     int deluxeBreakCurrentDelta = 0;
+    bool miss = false;
 };
 
 template <typename PrefixT>
@@ -153,7 +157,8 @@ void applyHudPlayedDelta(
 
 namespace miacode::preview::scene {
 
-void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& markers)
+void PreviewProgressStatsCache::rebuild(
+    const QVector<TimelineNoteMarker>& markers, const QHash<QString, double>& mineMisses)
 {
     totals_ = PreviewObjectStatsSnapshot();
     objectEventPrefixes_.clear();
@@ -172,12 +177,13 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
     QHash<QString, bool> hudHelperHeadSeen;
     hudHelperHeadSeen.reserve(markers.size());
 
-    const auto addObjectEvent = [this, &objectEvents](double judgeSecond, StatsCategory category) {
+    double miss = -1.0;
+    const auto addObjectEvent = [this, &objectEvents, &miss](double judgeSecond, StatsCategory category) {
         incrementObjectTotal(&totals_, category);
-        objectEvents.append(ObjectEventDelta{judgeSecond, category});
+        objectEvents.append(ObjectEventDelta{miss >= 0.0 ? miss : judgeSecond, category});
     };
 
-    const auto addHudNormalEvent = [this, &hudEvents](
+    const auto addHudNormalEvent = [this, &hudEvents, &miss](
                                         double judgeSecond,
                                         StatsCategory category,
                                         int finaleScore,
@@ -186,48 +192,55 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
         finaleBaseTotal_ += static_cast<double>(finaleScore);
         deluxeBaseTotal_ += static_cast<double>(deluxeValue);
         hudEvents.append(HudEventDelta{
-            judgeSecond,
+            miss >= 0.0 ? miss : judgeSecond,
             category,
             static_cast<double>(finaleScore),
             static_cast<double>(deluxeValue),
-            0
+            0,
+            miss >= 0.0
         });
     };
 
-    const auto addHudBreakEvent = [this, &hudEvents](double judgeSecond) {
+    const auto addHudBreakEvent = [this, &hudEvents, &miss](double judgeSecond) {
         finaleBaseTotal_ += 2500.0;
         deluxeBaseTotal_ += 5.0;
         ++deluxeBreakTotal_;
         hudEvents.append(HudEventDelta{
-            judgeSecond,
+            miss >= 0.0 ? miss : judgeSecond,
             StatsCategory::Break,
             2600.0,
             5.0,
-            1
+            1,
+            miss >= 0.0
         });
     };
 
     for (const TimelineNoteMarker& marker : markers) {
+        if (isFireworkWarmupMarker(marker)) continue;
+        if (!mineMisses.isEmpty()) {
+            miss = marker.isMine ? mineMisses.value(makeMarkerAnalysisKey(marker), -1.0)
+                : marker.headMine ? mineMisses.value(slideHeadEventKey(marker), -1.0) : -1.0;
+        }
         if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         const QString type = marker.type.toLower();
         if (type == QLatin1String("tap")) {
             if (marker.isBreak) {
-                addObjectEvent(marker.second, StatsCategory::Break);
-                addHudBreakEvent(marker.second);
+                addObjectEvent(alpha::keyJudgeSecond(marker), StatsCategory::Break);
+                addHudBreakEvent(alpha::keyJudgeSecond(marker));
             } else {
-                addObjectEvent(marker.second, StatsCategory::Tap);
-                addHudNormalEvent(marker.second, StatsCategory::Tap, 500, 1);
+                addObjectEvent(alpha::keyJudgeSecond(marker), StatsCategory::Tap);
+                addHudNormalEvent(alpha::keyJudgeSecond(marker), StatsCategory::Tap, 500, 1);
             }
             continue;
         }
 
         if (type == QLatin1String("touch")) {
             if (marker.isBreak) {
-                addObjectEvent(marker.second, StatsCategory::Break);
-                addHudBreakEvent(marker.second);
+                addObjectEvent(alpha::keyJudgeSecond(marker), StatsCategory::Break);
+                addHudBreakEvent(alpha::keyJudgeSecond(marker));
             } else {
-                addObjectEvent(marker.second, StatsCategory::Touch);
-                addHudNormalEvent(marker.second, StatsCategory::Touch, 500, 1);
+                addObjectEvent(alpha::keyJudgeSecond(marker), StatsCategory::Touch);
+                addHudNormalEvent(alpha::keyJudgeSecond(marker), StatsCategory::Touch, 500, 1);
             }
             continue;
         }
@@ -257,19 +270,20 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
             const QString key = slideHeadEventKey(marker);
             if (!objectHelperHeadSeen.contains(key)) {
                 objectHelperHeadSeen.insert(key, true);
-                addObjectEvent(marker.second, marker.headBreak ? StatsCategory::Break : StatsCategory::Tap);
+                addObjectEvent(alpha::keyJudgeSecond(marker), marker.headBreak ? StatsCategory::Break : StatsCategory::Tap);
             }
             if (!hudHelperHeadSeen.contains(key)) {
                 hudHelperHeadSeen.insert(key, true);
                 if (marker.headBreak) {
-                    addHudBreakEvent(marker.second);
+                    addHudBreakEvent(alpha::keyJudgeSecond(marker));
                 } else {
-                    addHudNormalEvent(marker.second, StatsCategory::Tap, 500, 1);
+                    addHudNormalEvent(alpha::keyJudgeSecond(marker), StatsCategory::Tap, 500, 1);
                 }
             }
         }
 
         if (marker.fakeTrack) continue;
+        if (!mineMisses.isEmpty()) miss = marker.trackMine ? mineMisses.value(makeMarkerAnalysisKey(marker), -1.0) : -1.0;
         const double judgeSecond = slideJudgeSecondFor(marker);
         if (marker.trackBreak) {
             addObjectEvent(judgeSecond, StatsCategory::Break);
@@ -309,11 +323,19 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
     double finaleCurrent = 0.0;
     double deluxeBaseCurrent = 0.0;
     int deluxeBreakCurrent = 0;
+    int combo = 0;
+    int successful = 0;
     for (const HudEventDelta& event : hudEvents) {
         applyHudPlayedDelta(&hudRunning, event.category);
-        finaleCurrent += event.finaleCurrentDelta;
-        deluxeBaseCurrent += event.deluxeBaseCurrentDelta;
-        deluxeBreakCurrent += event.deluxeBreakCurrentDelta;
+        if (event.miss) {
+            combo = 0;
+        } else {
+            ++combo;
+            ++successful;
+            finaleCurrent += event.finaleCurrentDelta;
+            deluxeBaseCurrent += event.deluxeBaseCurrentDelta;
+            deluxeBreakCurrent += event.deluxeBreakCurrentDelta;
+        }
         hudEventPrefixes_.append(HudEventPrefix{
             event.judgeSecond,
             hudRunning.tapPlayed,
@@ -323,7 +345,9 @@ void PreviewProgressStatsCache::rebuild(const QVector<TimelineNoteMarker>& marke
             hudRunning.breakPlayed,
             finaleCurrent,
             deluxeBaseCurrent,
-            deluxeBreakCurrent
+            deluxeBreakCurrent,
+            combo,
+            successful
         });
     }
 }
@@ -389,9 +413,9 @@ PreviewHudStats PreviewProgressStatsCache::hudStatsAt(double second) const
     stats.slideTotal = totals_.slideTotal;
     stats.touchTotal = totals_.touchTotal;
     stats.breakTotal = totals_.breakTotal;
-    stats.combo = prefix.tapPlayed + prefix.holdPlayed + prefix.slidePlayed + prefix.touchPlayed + prefix.breakPlayed;
+    stats.combo = prefix.combo;
     stats.totalNotes = totals_.totalCount;
-    stats.dxScore = stats.combo * 3;
+    stats.dxScore = prefix.successful * 3;
     stats.dxScoreMax = totals_.totalCount * 3;
     stats.finaleRate = finaleBaseTotal_ > 0.0
         ? (prefix.finaleCurrent / finaleBaseTotal_) * 100.0

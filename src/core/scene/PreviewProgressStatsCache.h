@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QVector>
 
 #include "core/scene/PreviewHudState.h"
@@ -25,7 +26,7 @@ struct PreviewObjectStatsSnapshot {
 class PreviewProgressStatsCache
 {
 public:
-    void rebuild(const QVector<TimelineNoteMarker>& markers);
+    void rebuild(const QVector<TimelineNoteMarker>& markers, const QHash<QString, double>& mineMisses = {});
     bool isEmpty() const;
     PreviewObjectStatsSnapshot snapshotAt(double second) const;
     PreviewHudStats hudStatsAt(double second) const;
@@ -51,6 +52,8 @@ private:
         double finaleCurrent = 0.0;
         double deluxeBaseCurrent = 0.0;
         int deluxeBreakCurrent = 0;
+        int combo = 0;
+        int successful = 0;
     };
 
     PreviewObjectStatsSnapshot totals_;

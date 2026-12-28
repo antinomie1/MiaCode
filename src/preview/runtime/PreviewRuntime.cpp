@@ -731,6 +731,13 @@ void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes,
     update();
 }
 
+static void rebuildMineStats(miacode::preview::scene::PreviewFrameState& frame)
+{
+    auto stats = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
+    stats->rebuild(frame.noteMarkers, frame.muriAnalysisReport.mineMisses);
+    frame.progressStatsCache = std::move(stats);
+}
+
 void PreviewRuntime::setProgressStatsCache(
     std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> cache
 )
@@ -738,6 +745,7 @@ void PreviewRuntime::setProgressStatsCache(
     const void* oldCache = frameState_.progressStatsCache.get();
     const void* newCache = cache.get();
     frameState_.progressStatsCache = std::move(cache);
+    if (!frameState_.muriAnalysisReport.mineMisses.isEmpty()) rebuildMineStats(frameState_);
     appendHudStateDiagLine(
         QStringLiteral("set_progress_stats_cache"),
         QStringLiteral("runtime=%1 state=%2 old_cache=%3 new_cache=%4")
@@ -762,7 +770,9 @@ void PreviewRuntime::setMuriAnalysisReport(const MuriAnalysisReport& report)
     if (report.revision == frameState_.muriAnalysisReport.revision) {
         return;
     }
+    const bool updateMines = !report.mineMisses.isEmpty() || !frameState_.muriAnalysisReport.mineMisses.isEmpty();
     frameState_.muriAnalysisReport = report;
+    if (updateMines) rebuildMineStats(frameState_);
     frameState_.sceneContentRevision += 1;
     update();
 }

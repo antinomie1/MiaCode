@@ -77,7 +77,8 @@ struct Painter {
         descriptor.rotationDegrees = angle;
         descriptor.sourceRect = source;
         descriptor.cacheable = cacheable;
-        if (marker.isBreak) descriptor.effect = PreviewAnimatedSpriteEffect::BreakAnimate;
+        if (marker.isMine && state.render.useMineSkin) descriptor.effect = PreviewAnimatedSpriteEffect::MineGray;
+        else if (marker.isBreak) descriptor.effect = PreviewAnimatedSpriteEffect::BreakAnimate;
         applyAlphaVisual(descriptor, visual);
         layer.sprites.append(descriptor);
     }
@@ -109,6 +110,7 @@ struct Painter {
         line.rotationDegrees = facing(point);
         line.opacity = visual.opacity;
         line.tint = visual.color;
+        if (marker.isMine && state.render.useMineSkin) line.effect = PreviewAnimatedSpriteEffect::MineGray;
         layer.sprites.append(line);
     }
 

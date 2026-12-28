@@ -97,7 +97,8 @@ void parseSlideToken(ParseState* state, const QString& token, int lineNumber, in
             continue;
         }
         trackBreak = true;
-        const bool validStrictBreakPos = firstBracketIndex > 0 && i == firstBracketIndex - 1;
+        const bool validStrictBreakPos = firstBracketIndex > 0 && (i == firstBracketIndex - 1
+            || (i == firstBracketIndex - 2 && noteCore.at(i + 1) == u'm'));
         if (state->strictMode && !validStrictBreakPos && !warnedInvalidBreakPos) {
             // Non-canonical placement; flag once and let the slide parse
             // through. The `b` characters are stripped from sanitizedCore
@@ -112,14 +113,23 @@ void parseSlideToken(ParseState* state, const QString& token, int lineNumber, in
         }
     }
 
-    // The head prefix consumed its own `m`; remaining `m` modifiers belong
-    // to the track and are stripped before slide-shape lookup.
+    // The head and body each accept one mine flag. An inner joint
+    // may carry it only when that segment has its own duration.
     bool trackMine = false;
     for (int i = 1; i < noteCore.size(); ++i) {
-        const QChar ch = noteCore.at(i);
-        if (ch == QChar('m')) {
-            trackMine = true;
+        if (noteCore.at(i) != u'm') continue;
+        int begin = i;
+        int end = i + 1;
+        while (begin > 1 && noteCore.at(begin - 1) == u'b') --begin;
+        while (end < noteCore.size() && noteCore.at(end) == u'b') ++end;
+        const bool afterDuration = noteCore.at(begin - 1) == u']';
+        if (trackMine || (!afterDuration && (!isDigitLane(noteCore.at(begin - 1))
+            || (end < noteCore.size() && noteCore.at(end) != u'[' && noteCore.at(end) != u'm')))) {
+            appendTokenError(state, lineNumber, column + modifierCount + i,
+                             QStringLiteral("Place m once on a slide endpoint with a duration"));
+            return;
         }
+        trackMine = true;
     }
 
     QString sanitizedCore;

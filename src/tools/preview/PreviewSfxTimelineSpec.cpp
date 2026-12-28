@@ -758,10 +758,9 @@ bool verifyTouchholdOwnershipSegments(QTextStream& err)
     return true;
 }
 
-bool verifyMineNotesEmitTypeSfx(QTextStream& err)
+bool verifyMineAnswersWithoutPresses(QTextStream& err)
 {
-    // Mine judgement remains an autoplay dodge, but its chart timing stays
-    // audible through the same type-based SFX used by ordinary notes.
+    // Mine answers are audible even when the corresponding key is avoided.
     QVector<TimelineNoteMarker> markers;
 
     TimelineNoteMarker mineTap;
@@ -794,36 +793,15 @@ bool verifyMineNotesEmitTypeSfx(QTextStream& err)
     QVector<TouchholdSpan> spans;
     miacode::preview_sfx_timeline::buildTimeline(markers, 1.0, PreviewTimingSettings(), &events, &spans);
 
-    if (!require(spans.size() == 1, QStringLiteral("[mine] touch-hold mine emits its sustain span"), err)) {
-        return false;
-    }
-    int answerCount = 0;
-    int breakCount = 0;
-    int touchCount = 0;
-    int slideCount = 0;
-    int touchholdStartCount = 0;
-    int touchholdStopCount = 0;
+    int answers = 0;
+    int judgments = 0;
     for (const Event& event : events) {
-        if (event.kind == QLatin1String("answer")) {
-            ++answerCount;
-        } else if (event.kind == QLatin1String("break")) {
-            ++breakCount;
-        } else if (event.kind == QLatin1String("touch")) {
-            ++touchCount;
-        } else if (event.kind == QLatin1String("slide")) {
-            ++slideCount;
-        } else if (event.kind == QLatin1String("touchhold_start")) {
-            ++touchholdStartCount;
-        } else if (event.kind == QLatin1String("touchhold_stop")) {
-            ++touchholdStopCount;
-        }
+        if (event.kind == u"answer") ++answers;
+        if (event.kind == u"judge") ++judgments;
     }
-    if (!require(answerCount == 5, QStringLiteral("[mine] all mine heads/tails emit answer timing"), err)
-        || !require(breakCount == 1, QStringLiteral("[mine] break mine emits break SFX"), err)
-        || !require(touchCount == 1, QStringLiteral("[mine] touch-hold mine emits touch SFX"), err)
-        || !require(slideCount == 1, QStringLiteral("[mine] slide mine emits slide SFX"), err)
-        || !require(touchholdStartCount == 1 && touchholdStopCount == 1,
-                   QStringLiteral("[mine] touch-hold mine starts and stops sustain SFX"), err)) {
+    if (!require(spans.isEmpty(), QStringLiteral("[mine] a dodged hold has no sustain sound"), err)
+        || !require(answers == 5 && judgments == 2 && events.size() == 7,
+                   QStringLiteral("[mine] only the normal tap and real slide head sound like hits"), err)) {
         return false;
     }
 
@@ -868,8 +846,8 @@ bool verifySlideMineComponentsControlSfxIndependently(QTextStream& err)
                     slideCount += event.kind == QLatin1String("slide") ? 1 : 0;
                 }
                 const int expectedHeadCount = enabled || !marker.headMine ? 1 : 0;
-                const int expectedTrackCount = enabled || !marker.trackMine ? 1 : 0;
-                if (!require(answerCount == expectedHeadCount && judgeCount == expectedHeadCount
+                const int expectedTrackCount = marker.trackMine ? 0 : 1;
+                if (!require(answerCount == expectedHeadCount && judgeCount == int(!marker.headMine)
                                  && slideCount == expectedTrackCount,
                              QStringLiteral("[%1] mine SFX switch keeps head and track independent (%2, enabled=%3)")
                                  .arg(type).arg(components).arg(enabled), err)) {
@@ -925,7 +903,7 @@ int main(int argc, char* argv[])
     if (!verifyTouchholdOwnershipSegments(err)) {
         return 1;
     }
-    if (!verifyMineNotesEmitTypeSfx(err)) {
+    if (!verifyMineAnswersWithoutPresses(err)) {
         return 1;
     }
     if (!verifySlideMineComponentsControlSfxIndependently(err)) {

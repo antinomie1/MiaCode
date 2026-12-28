@@ -1,5 +1,6 @@
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewSlideMotionLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
 #include "core/scene/PreviewMarkerDrawOrder.h"
@@ -134,6 +135,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         const TimelineNoteMarker& marker = usesPreparedDrawOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
+        if (marker.trackMine && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds, true)) continue;
         const double slideSecond = alphaSlideSecond(state, marker);
         if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::SlideStar);
         if (marker.headlessImmediate && slideSecond < marker.slideTraceSecond) continue;
@@ -158,9 +160,9 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             continue;
         }
         const QImage* renderImage = baseImage;
-        const PreviewAnimatedSpriteEffect effect = marker.trackBreak
-            ? PreviewAnimatedSpriteEffect::BreakAnimate
-            : PreviewAnimatedSpriteEffect::None;
+        const PreviewAnimatedSpriteEffect effect = (state.render.useMineSkin && marker.trackMine)
+            ? PreviewAnimatedSpriteEffect::MineGray
+            : marker.trackBreak ? PreviewAnimatedSpriteEffect::BreakAnimate : PreviewAnimatedSpriteEffect::None;
         const bool cacheable = true;
 
         if (slideMarker) {

@@ -808,6 +808,7 @@ QVector<RuntimeHandAction> buildRuntimeHandActions(
     if (includeSlideLike) {
         for (const TimelineNoteMarker& marker : noteMarkers) {
             miacode::task::CancellationScope::checkpoint();
+            if (marker.isMine || marker.trackMine) continue;
             const QString markerKey = makeMarkerAnalysisKey(marker);
             const int order = marker.parseOrder >= 0 ? marker.parseOrder : 0;
             if (marker.type == QLatin1String("slide")) {
@@ -1252,7 +1253,7 @@ MuriAnalysisReport MuriAnalyzer::analyze(
             MuriRuntimeModel runtimeModel = MuriRuntimeModelBuilder::build(noteMarkers);
             runtimeSlideResults = simulateRuntimeSlideAndWifiJudgments(
                 noteMarkers, runtimeModel.notes, runtimeModel.touchGroups,
-                runtimeModel.touchGroupByChildNoteIndex, renderOptions);
+                runtimeModel.touchGroupByChildNoteIndex, renderOptions, &collector);
             markerRefs = std::move(runtimeModel.markerRefs);
         }
         buildOverlayActions(
@@ -1436,6 +1437,9 @@ MuriAnalysisReport MuriAnalyzer::analyze(
     collector.finalize();
     report.diagnostics = std::move(collector.diagnostics);
     report.judgeSpriteEvents = std::move(collector.judgeSpriteEvents);
+    for (const auto& event : std::as_const(report.judgeSpriteEvents)) {
+        if (event.simpleEffect == MuriSimpleJudgeEffect::Miss) report.mineMisses.insert(event.markerKey, event.second);
+    }
     if (staticReferences != nullptr) *staticReferences = std::move(references);
     return report;
 }

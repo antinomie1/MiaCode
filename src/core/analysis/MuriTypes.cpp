@@ -258,6 +258,15 @@ const MuriDetailTemplateRow* detailTemplateRow(MuriDetailKind kind)
             {"", "", ""},
         },
         {
+            MuriDetailKind::MineContact,
+            {
+                "Contact with mine %1 causes a Miss",
+                "碰到 %1 的 Mine，判定为 Miss",
+                "%1 の Mine に触れると Miss になります",
+            },
+            {"", "", ""},
+        },
+        {
             MuriDetailKind::RuntimeHandMultiTouch,
             {
                 "%1-hand multi-touch: %2",
@@ -444,6 +453,8 @@ QString muriDetailKindKey(MuriDetailKind kind)
         return QStringLiteral("wifi_cleared_early");
     case MuriDetailKind::StaticReference:
         return QStringLiteral("static_reference");
+    case MuriDetailKind::MineContact:
+        return QStringLiteral("mine_contact");
     case MuriDetailKind::RuntimeHandMultiTouch:
         return QStringLiteral("runtime_hand_multi_touch");
     }
@@ -506,6 +517,8 @@ QString renderMuriDetail(
         return text.arg(localizedLeft(args, locale), localizedRight(args, locale));
     case MuriDetailKind::StaticReference:
         return text.arg(localizedLeft(args, locale), args.deltaText);
+    case MuriDetailKind::MineContact:
+        return text.arg(args.left);
     case MuriDetailKind::RuntimeHandMultiTouch:
         return text.arg(args.handCount, localizedActions(args, locale));
     case MuriDetailKind::None:

@@ -8,6 +8,8 @@
 #include <QSet>
 
 #include "core/chart/model/TimelineData.h"
+#include "core/chart/parser/SimaiParser.h"
+#include "core/analysis/MuriAnalyzerInternal.h"
 #include "core/chart/alpha/AlphaPath.h"
 #include "core/analysis/MuriTypes.h"  // muriKindDisplayName, makeMarkerAnalysisKey
 
@@ -20,7 +22,7 @@ void dedupeDenseOverlapDiagnostics(QVector<MuriDiagnostic>& diagnostics)
     QSet<qint64> overlapSeconds;
     const auto end = std::remove_if(diagnostics.begin(), diagnostics.end(), [&](const auto& diagnostic) {
         miacode::task::CancellationScope::checkpoint();
-        if (diagnostic.kind != MuriKind::Overlap) return false;
+        if (diagnostic.kind != MuriKind::Overlap || diagnostic.detailKind == MuriDetailKind::MineContact) return false;
         const qint64 second = static_cast<qint64>(std::llround(diagnostic.second * 1000000.0));
         if (overlapSeconds.contains(second)) return true;
         overlapSeconds.insert(second);
@@ -142,6 +144,29 @@ bool MuriDiagnosticCollector::appendSlideJudgeSpriteEvent(const TimelineNoteMark
 
     judgeSpriteEvents.append(event);
     return true;
+}
+
+void MuriDiagnosticCollector::addMineContact(const TimelineNoteMarker& marker, double second, bool track)
+{
+    const bool star = !track && (marker.headMine || isSlideLike(marker));
+    const auto key = star ? slideHeadStarMarkerKey(marker) : makeMarkerAnalysisKey(marker);
+    MuriDetailArgs args;
+    args.left = track ? marker.slideDisplayKey : notePad(marker);
+    constexpr auto kind = MuriDetailKind::MineContact;
+    addDiagnostic(MuriKind::Overlap, MuriAlertLevel::Muri, second, marker, key,
+                  renderMuriDetail(kind, args, SimaiValidationLocale::English), {}, kind, args);
+
+    if (track) {
+        if (appendSlideJudgeSpriteEvent(marker, second)) judgeSpriteEvents.last().simpleEffect = MuriSimpleJudgeEffect::Miss;
+    } else {
+        MuriJudgeSpriteEvent event;
+        event.kind = MuriJudgeSpriteKind::Simple;
+        event.simpleEffect = MuriSimpleJudgeEffect::Miss;
+        event.second = event.spawnSecond = second;
+        event.markerKey = key;
+        event.pad = args.left;
+        judgeSpriteEvents.append(event);
+    }
 }
 
 void MuriDiagnosticCollector::finalize()

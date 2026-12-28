@@ -1,4 +1,5 @@
 #include "core/scene/PreviewTouchJudgeLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/PreviewSceneConstants.h"
 #include "core/scene/PreviewSceneMath.h"
@@ -300,6 +301,7 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
     positionTriggers.reserve(kPreviewSmallCollectionReserve);
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.fakeHead) continue;
         if (marker.type != QLatin1String("touch")) {
             continue;

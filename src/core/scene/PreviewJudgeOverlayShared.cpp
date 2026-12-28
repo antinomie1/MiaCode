@@ -51,6 +51,14 @@ QString slideHeadEventKey(const TimelineNoteMarker& marker)
         .arg(marker.eachGroupId);
 }
 
+bool mineHitBy(const MuriAnalysisReport& report, const TimelineNoteMarker& marker, double second, bool track)
+{
+    if (report.mineMisses.isEmpty()) return false;
+    const auto key = !track && marker.headMine ? slideHeadEventKey(marker) : makeMarkerAnalysisKey(marker);
+    const auto hit = report.mineMisses.constFind(key);
+    return hit != report.mineMisses.cend() && second >= *hit;
+}
+
 qreal chartReviewSlideJudgeSecond(const TimelineNoteMarker& marker)
 {
     if (marker.endSecond > marker.second) {

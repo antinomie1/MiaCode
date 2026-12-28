@@ -797,7 +797,7 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices, bool
         }
         if (marker.type == "slide" || marker.type == "wifi") {
             slideIndices.append(index);
-            if (marker.hasHeadStar) {
+            if (marker.hasHeadStar && !marker.headMine) {
                 headStarLanes.insert(miacode::alpha::startSensor(marker));
             }
         }
@@ -838,7 +838,7 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices, bool
         // double-star indicator.
         for (int index : slideIndices) {
             miacode::task::CancellationScope::checkpoint();
-            if ((*noteMarkers)[index].hasHeadStar) {
+            if ((*noteMarkers)[index].hasHeadStar && !(*noteMarkers)[index].headMine) {
                 (*noteMarkers)[index].headEach = true;
             }
         }
@@ -868,7 +868,7 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices, bool
         if (a.type != "slide" && a.type != "wifi") {
             continue;
         }
-        if (a.trackMine) {
+        if (a.trackMine || a.headMine) {
             continue;  // mines never form a same-head (double-star) each pair
         }
         for (int j = 0; j < groupIndices.size(); ++j) {

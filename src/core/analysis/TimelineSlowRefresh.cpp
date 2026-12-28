@@ -25,6 +25,9 @@ QByteArray noteMarkerSignature(const QVector<TimelineNoteMarker>& notes)
         signature.append('|');
         signature.append(QByteArray::number(marker.lane));
         if (marker.dZone) signature.append('d');
+        if (marker.isMine) signature.append('m');
+        if (marker.headMine) signature.append('H');
+        if (marker.trackMine) signature.append('T');
         signature.append('|');
         signature.append(QByteArray::number(marker.endLane));
         signature.append('|');

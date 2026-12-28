@@ -12,6 +12,7 @@
 #include "core/chart/model/TimelineData.h"
 #include "core/chart/SlideReferenceData.h"
 #include "core/analysis/MuriConfig.h"
+#include "core/analysis/MuriDiagnosticCollector.h"
 #include "core/analysis/MuriTypes.h"  // makeMarkerAnalysisKey + Muri* state types
 #include "core/analysis/MuriAnalyzerGeometry.h"     // pointDistance
 #include "core/analysis/MuriAnalyzerInternal.h"     // timing / hand-action helpers
@@ -23,6 +24,17 @@ namespace miacode::muri::detail {
 constexpr double kPadTimeEpsilon = 1e-6;
 
 // --- per-note working state (private to this stage) ----------------------------
+
+// Mines observe the same pad transitions as active notes. No extra
+// touches are generated, including for a slide with only a mine track.
+struct MineHead {
+    const TimelineNoteMarker* marker;
+    QString pad;
+    double availableSecond;
+    double clearSecond;
+    double holdEnd;
+    bool judged = false;
+};
 
 struct RuntimeSlideNoteState {
     const TimelineNoteMarker* marker = nullptr;
@@ -631,8 +643,11 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     const QVector<JudgeableSimpleNote>& notes,
     const QVector<RuntimeTouchGroup>& touchGroups,
     const QHash<int, int>& touchGroupByChildNoteIndex,
-    const MuriRenderOptions& renderOptions)
+    const MuriRenderOptions& renderOptions,
+    MuriDiagnosticCollector* collector)
 {
+    QVector<MineHead> mineHeads;
+    QSet<QString> seenStars;
     QVector<RuntimeSlideNoteState> slideNotes;
     QVector<RuntimeWifiNoteState> wifiNotes;
     qsizetype slideCount = 0;
@@ -647,15 +662,24 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
         miacode::task::CancellationScope::checkpoint();
-        // Mine slides/wifi are dodged by autoplay — exclude them from the
-        // runtime judgment simulation entirely (no judged result is consumed,
-        // and they must not occupy pads that real notes are judged against).
-        if (marker.isMine || marker.trackMine) {
-            continue;
+        const bool head = marker.headMine && marker.hasHeadStar;
+        if (collector && (marker.isMine || head)) {
+            const auto key = head ? slideHeadStarMarkerKey(marker) : QString();
+            if (!head || !seenStars.contains(key)) {
+                if (head) seenStars.insert(key);
+                const bool touch = marker.type == u"touch" || marker.type == u"touch_hold";
+                const bool held = marker.type == u"hold" || marker.type == u"touch_hold";
+                const double early = touch ? alpha::mineTouchEarlySeconds : alpha::mineKeyWindowSeconds;
+                const double late = touch ? 0.0 : alpha::mineKeyWindowSeconds;
+                mineHeads.append({&marker, notePad(marker), marker.second - early, marker.second + late,
+                                  held ? marker.endSecond : -1.0});
+            }
         }
+        if (marker.isMine || (!collector && marker.trackMine)) continue;
         if (marker.type == QLatin1String("slide")) {
             RuntimeSlideNoteState note;
             if (buildRuntimeSlideNoteState(marker, &note)) {
+                if (marker.trackMine) note.availableSecond = marker.slideTraceSecond - alpha::mineKeyWindowSeconds;
                 slideNotes.append(note);
             }
             continue;
@@ -663,13 +687,14 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
         if (marker.type == QLatin1String("wifi")) {
             RuntimeWifiNoteState note;
             if (buildRuntimeWifiNoteState(marker, &note, renderOptions)) {
+                if (marker.trackMine) note.availableSecond = marker.slideTraceSecond - alpha::mineKeyWindowSeconds;
                 wifiNotes.append(note);
             }
         }
     }
 
     QHash<QString, RuntimeSlideJudgeResult> results;
-    if (slideNotes.isEmpty() && wifiNotes.isEmpty()) {
+    if (mineHeads.isEmpty() && slideNotes.isEmpty() && wifiNotes.isEmpty()) {
         return results;
     }
 
@@ -709,6 +734,9 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
         });
         return indices;
     };
+    const auto mineStarts = sortedStarts(mineHeads);
+    QVector<int> activeMines;
+    int nextMine = 0;
     const auto slideStarts = sortedStarts(slideNotes);
     const auto wifiStarts = sortedStarts(wifiNotes);
     QVector<int> activeSlides;
@@ -783,6 +811,20 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
                 return note.judged;
             }), active.end());
         };
+        if (!mineHeads.isEmpty()) {
+            advanceNotes(mineHeads, mineStarts, nextMine, activeMines,
+                [&](MineHead* mine, double now, const auto& down, const auto&) {
+                    // A click in the head window or sustained pressure on the
+                    // remaining Hold body fails the mine (TapBase/HoldDrop).
+                    const bool body = now > mine->clearSecond + kPadTimeEpsilon;
+                    if (body && now >= mine->holdEnd - kPadTimeEpsilon) {
+                        mine->judged = true;
+                    } else if (down.contains(mine->pad) && (body || !previousPadStates.contains(mine->pad))) {
+                        collector->addMineContact(*mine->marker, now, false);
+                        mine->judged = true;
+                    }
+                });
+        }
         advanceNotes(slideNotes, slideStarts, nextSlide, activeSlides, updateRuntimeSlideNote);
         advanceNotes(wifiNotes, wifiStarts, nextWifi, activeWifis, updateRuntimeWifiNote);
 
@@ -826,6 +868,12 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
 
     for (const RuntimeSlideNoteState& note : slideNotes) {
         miacode::task::CancellationScope::checkpoint();
+        if (note.marker->trackMine) {
+            if (note.judgeSecond <= note.criticalSecond + kPadTimeEpsilon && note.curAreaIdx >= note.totalAreaNum) {
+                collector->addMineContact(*note.marker, note.judgeSecond, true);
+            }
+            continue;
+        }
         RuntimeSlideJudgeResult result;
         result.valid = true;
         result.isWifi = false;
@@ -852,6 +900,13 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     }
     for (const RuntimeWifiNoteState& note : wifiNotes) {
         miacode::task::CancellationScope::checkpoint();
+        if (note.marker->trackMine) {
+            if (note.judgeSecond <= note.criticalSecond + kPadTimeEpsilon && note.padCPassed
+                && std::all_of(note.laneFinished.cbegin(), note.laneFinished.cend(), [](bool done) { return done; })) {
+                collector->addMineContact(*note.marker, note.judgeSecond, true);
+            }
+            continue;
+        }
         RuntimeSlideJudgeResult result;
         result.valid = true;
         result.isWifi = true;

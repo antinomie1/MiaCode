@@ -21,6 +21,7 @@ struct PreviewChartReviewPreparedEvent {
     PreviewChartReviewPreparedKind kind = PreviewChartReviewPreparedKind::SimpleNormal;
     qreal second = -1.0;
     PreviewJudgeOverlayPlacement placement;
+    bool miss = false;
 };
 
 using PreviewChartReviewPreparedEvents = QVector<PreviewChartReviewPreparedEvent>;

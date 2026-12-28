@@ -33,11 +33,11 @@ double normalizedLayoutScale(double scale)
 }
 
 std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> buildProgressStatsCache(
-    const QVector<TimelineNoteMarker>& noteMarkers
+    const QVector<TimelineNoteMarker>& noteMarkers, const MuriAnalysisReport& report
 )
 {
     auto cache = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
-    cache->rebuild(noteMarkers);
+    cache->rebuild(noteMarkers, report.mineMisses);
     return cache;
 }
 
@@ -77,7 +77,7 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = noteMarkers;
     frameState_.setDecorations(frameState_.noteMarkers);
-    frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers);
+    frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers, muriAnalysisReport);
     frameState_.muriAnalysisReport = muriAnalysisReport;
     frameState_.muriRenderOptions = task.muriRenderOptions;
     frameState_.sceneContentRevision = 1;
@@ -287,13 +287,15 @@ void VideoExportQuickRenderBackend::setNoteMarkers(const QVector<TimelineNoteMar
 {
     frameState_.noteMarkers = notes;
     frameState_.setDecorations(frameState_.noteMarkers);
-    frameState_.progressStatsCache = buildProgressStatsCache(notes);
+    frameState_.progressStatsCache = buildProgressStatsCache(notes, frameState_.muriAnalysisReport);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();
 }
 
 void VideoExportQuickRenderBackend::setMuriAnalysisReport(const MuriAnalysisReport& report)
 {
+    if (!report.mineMisses.isEmpty() || !frameState_.muriAnalysisReport.mineMisses.isEmpty())
+        frameState_.progressStatsCache = buildProgressStatsCache(frameState_.noteMarkers, report);
     frameState_.muriAnalysisReport = report;
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();

@@ -360,6 +360,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         const TimelineNoteMarker& marker = usesPreparedHeadOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.type == QLatin1String("hold")) {
             const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
             const qreal deltaEndSeconds = static_cast<qreal>(state.playheadSeconds - marker.endSecond);
@@ -394,7 +395,9 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             if (holdImage == nullptr || holdImage->isNull()) {
                 continue;
             }
-            const PreviewAnimatedSpriteEffect holdEffect = marker.isBreak
+            const PreviewAnimatedSpriteEffect holdEffect = (state.render.useMineSkin && marker.isMine)
+                ? PreviewAnimatedSpriteEffect::MineGray
+                : marker.isBreak
                 ? PreviewAnimatedSpriteEffect::BreakAnimate
                 : (holdActive ? PreviewAnimatedSpriteEffect::HoldShine : PreviewAnimatedSpriteEffect::None);
             if (const auto* custom = alphaImage(state, marker.headImagePath)) holdImage = custom;
@@ -613,8 +616,9 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 headImageCacheable = false;
             }
         }
-        const PreviewAnimatedSpriteEffect headEffect =
-            headBreak ? PreviewAnimatedSpriteEffect::BreakAnimate : PreviewAnimatedSpriteEffect::None;
+        const PreviewAnimatedSpriteEffect headEffect = (state.render.useMineSkin && headIsMine)
+            ? PreviewAnimatedSpriteEffect::MineGray
+            : headBreak ? PreviewAnimatedSpriteEffect::BreakAnimate : PreviewAnimatedSpriteEffect::None;
         if (headImage == nullptr || headImage->isNull()) {
             continue;
         }

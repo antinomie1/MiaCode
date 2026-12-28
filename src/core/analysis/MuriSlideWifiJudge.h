@@ -12,6 +12,8 @@ struct TimelineNoteMarker;
 
 namespace miacode::muri::detail {
 
+class MuriDiagnosticCollector;
+
 // Replays every slide / wifi marker against the full hand-action footprint and
 // returns, per marker key, whether/when it was judged and the per-area hit trail.
 QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
@@ -19,7 +21,8 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     const QVector<JudgeableSimpleNote>& notes,
     const QVector<RuntimeTouchGroup>& touchGroups,
     const QHash<int, int>& touchGroupByChildNoteIndex,
-    const MuriRenderOptions& renderOptions);
+    const MuriRenderOptions& renderOptions,
+    MuriDiagnosticCollector* collector = nullptr);
 
 // Folds a simulation result back into the marker's overlay-built MarkerMuriState
 // (per-area checkpoint causes + early-clear flash).

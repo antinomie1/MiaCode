@@ -287,6 +287,8 @@ const QHash<QString, QString>& zhExactMap()
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D 区标记 d 只能写一次，紧跟键位数字")},
         {QStringLiteral("A star tap accepts one or two dollar signs"), QStringLiteral("星形 TAP 只能写一个或两个 $")},
+        {QStringLiteral("Place m once on a slide endpoint with a duration"), QStringLiteral("滑条体的 m 只能写一次，放在带时长的终点后")},
+        {QStringLiteral("A note head accepts only one m"), QStringLiteral("音符头的 Mine 标记 m 只能写一次")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("每个音符只能写一个烟花标记 f")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("滑条的烟花标记 f 必须写在起点后，不能写在轨迹上")},
@@ -349,6 +351,8 @@ const QHash<QString, QString>& jaExactMap()
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D エリアの d はレーン番号の直後に 1 回だけ書いてください")},
         {QStringLiteral("A star tap accepts one or two dollar signs"), QStringLiteral("星形 TAP の $ は 1 個または 2 個です")},
+        {QStringLiteral("Place m once on a slide endpoint with a duration"), QStringLiteral("スライド本体の m は長さを指定した終点の後に 1 回だけ書いてください")},
+        {QStringLiteral("A note head accepts only one m"), QStringLiteral("始点の Mine 記号 m は 1 回だけ書いてください")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("花火の f はノーツごとに 1 回だけ書いてください")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("花火の f はスライドの始点の直後に書いてください")},
@@ -660,6 +664,15 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
     if (const QString fullwidthIssue = detectFullwidthSyntaxIssueMessage(token); !fullwidthIssue.isEmpty()) {
         appendTokenError(state, lineNumber, column, fullwidthIssue, column + token.size() - 1);
         return;
+    }
+
+    if (const int first = token.indexOf(u'm'); first >= 0) {
+        for (int i = first + 1; i < token.size() && !isSlideShapeChar(token.at(i)); ++i) {
+            if (token.at(i) == u'm' && !tokenContainsSlideShape(token.left(first))) {
+                appendTokenError(state, lineNumber, column + i, QStringLiteral("A note head accepts only one m"));
+                return;
+            }
+        }
     }
 
     if (token.contains(u'f')) {
@@ -1432,9 +1445,9 @@ SimaiParseResult parseInternal(
     for (int i = 0; i < state.result.noteMarkers.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
         const TimelineNoteMarker& marker = state.result.noteMarkers.at(i);
-        if (marker.fakeHead && !markerIsSlideLike(marker)) continue;
-        if (marker.fakeTrack) {
-            if (!marker.fakeHead && marker.hasHeadStar)
+        if (marker.isMine || (marker.fakeHead && !markerIsSlideLike(marker))) continue;
+        if (marker.fakeTrack || marker.trackMine) {
+            if (!marker.fakeHead && !marker.headMine && marker.hasHeadStar)
                 tapsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.second});
             continue;
         }
@@ -1459,7 +1472,7 @@ SimaiParseResult parseInternal(
         if (marker.slideTraceSecond >= 0.0) {
             traceByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.slideTraceSecond});
             traceQueriesByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.slideTraceSecond});
-            if (marker.hasHeadStar && !marker.fakeHead) {
+            if (marker.hasHeadStar && !marker.fakeHead && !marker.headMine) {
                 tapsByLane[miacode::alpha::startSensor(marker)].append(TimedMarkerRef{i, marker.second});
             }
 

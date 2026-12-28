@@ -50,6 +50,18 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     emittedHeadEvents.reserve(noteMarkers.size());
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
+        const auto appendReview = [&](PreviewChartReviewPreparedEvent& event, bool star = false) {
+            if (frame && !frame->muriAnalysisReport.mineMisses.isEmpty()
+                && (marker.isMine || marker.headMine || marker.trackMine)) {
+                const auto& misses = frame->muriAnalysisReport.mineMisses;
+                const auto key = star ? slideHeadEventKey(marker) : makeMarkerAnalysisKey(marker);
+                if (const auto hit = misses.constFind(key); hit != misses.cend()) {
+                    event.second = *hit;
+                    event.miss = true;
+                }
+            }
+            events.append(event);
+        };
         if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         if (marker.type == QLatin1String("tap")) {
             if ((marker.isBreak && !showBreakJudgeOverlay)
@@ -60,9 +72,9 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
-            event.second = static_cast<qreal>(marker.second);
+            event.second = alpha::keyJudgeSecond(marker);
             if (placeRingJudge(marker, marker.lane, &event.placement)) {
-                events.append(event);
+                appendReview(event);
             }
             continue;
         }
@@ -79,7 +91,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             event.second = static_cast<qreal>(marker.endSecond);
             const int lane = (marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane;
             if (placeRingJudge(marker, lane, &event.placement)) {
-                events.append(event);
+                appendReview(event);
             }
             continue;
         }
@@ -95,7 +107,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 : PreviewChartReviewPreparedKind::SimpleNormal;
             event.second = static_cast<qreal>(marker.second);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
-                events.append(event);
+                appendReview(event);
             }
             continue;
         }
@@ -112,7 +124,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 : PreviewChartReviewPreparedKind::SimpleNormal;
             event.second = static_cast<qreal>(marker.endSecond);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
-                events.append(event);
+                appendReview(event);
             }
             continue;
         }
@@ -129,9 +141,9 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 headEvent.kind = marker.headBreak
                     ? PreviewChartReviewPreparedKind::SimpleBreak
                     : PreviewChartReviewPreparedKind::SimpleNormal;
-                headEvent.second = static_cast<qreal>(marker.second);
+                headEvent.second = alpha::keyJudgeSecond(marker);
                 if (placeRingJudge(marker, marker.lane, &headEvent.placement)) {
-                    events.append(headEvent);
+                    appendReview(headEvent, true);
                 }
             }
         }
@@ -149,7 +161,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 : PreviewChartReviewPreparedKind::WifiDown;
             event.placement = buildJudgeOverlayWifiPlacement(
                 lane, event.kind == PreviewChartReviewPreparedKind::WifiUp, marker.dZone);
-            events.append(event);
+            appendReview(event);
             continue;
         }
 
@@ -172,7 +184,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
         }
 
         if (appendEvent) {
-            events.append(event);
+            appendReview(event);
         }
     }
 
@@ -231,10 +243,11 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
         qreal alpha = 0.0;
         qreal simpleScale = 1.0;
 
+        const auto& slideArt = event.miss ? state.judgeOverlay.miss : state.judgeOverlay.neutral;
         switch (event.kind) {
         case PreviewChartReviewPreparedKind::SimpleNormal:
         case PreviewChartReviewPreparedKind::SimpleBreak: {
-            const bool isBreak = event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
+            const bool isBreak = !event.miss && event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
             image = isBreak
                 ? &state.judgeOverlay.simpleText.breakText.image
                 : &state.judgeOverlay.simpleText.normal.image;
@@ -248,6 +261,10 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
                 sourceRect = isBreak
                     ? state.judgeOverlay.simpleText.normal.sourceRect
                     : state.judgeOverlay.simpleText.breakText.sourceRect;
+            }
+            if (event.miss) {
+                image = &state.judgeOverlay.simpleText.miss.image;
+                sourceRect = state.judgeOverlay.simpleText.miss.sourceRect;
             }
             alpha = maimuriDxSimpleJudgeAlpha(
                 elapsedSeconds,
@@ -273,7 +290,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             break;
         }
         case PreviewChartReviewPreparedKind::StraightLeft:
-            image = &state.judgeOverlay.neutral.straightLeftImage;
+            image = &slideArt.straightLeftImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -283,7 +300,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             );
             break;
         case PreviewChartReviewPreparedKind::StraightRight:
-            image = &state.judgeOverlay.neutral.straightRightImage;
+            image = &slideArt.straightRightImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -293,7 +310,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             );
             break;
         case PreviewChartReviewPreparedKind::CircleLeft:
-            image = &state.judgeOverlay.neutral.circleLeftImage;
+            image = &slideArt.circleLeftImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -303,7 +320,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             );
             break;
         case PreviewChartReviewPreparedKind::CircleRight:
-            image = &state.judgeOverlay.neutral.circleRightImage;
+            image = &slideArt.circleRightImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -313,7 +330,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             );
             break;
         case PreviewChartReviewPreparedKind::WifiUp:
-            image = &state.judgeOverlay.neutral.wifiUpImage;
+            image = &slideArt.wifiUpImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -323,7 +340,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             );
             break;
         case PreviewChartReviewPreparedKind::WifiDown:
-            image = &state.judgeOverlay.neutral.wifiDownImage;
+            image = &slideArt.wifiDownImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,

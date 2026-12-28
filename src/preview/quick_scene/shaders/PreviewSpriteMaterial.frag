@@ -67,6 +67,8 @@ void main()
 
     if (vEffect < 0.0) {
         color = tintNote(color, vTint);
+    } else if (vEffect > 2.5) {
+        color = vec3(dot(color, vec3(0.299, 0.587, 0.114)));
     } else if (vEffect > 1.5) {
         float brightness = 0.95 + max(vWave * 0.65, 0.0);
         float contrast = 1.0 + min(vWave * -0.55, 0.0);

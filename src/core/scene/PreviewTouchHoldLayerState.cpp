@@ -1,5 +1,6 @@
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTouchHoldLayerState.h"
+#include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
 #include "core/scene/PreviewOpacityCurves.h"
@@ -42,8 +43,9 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
     pointBucket.reserve(markers.size());
 
     AlphaVisual visual;
+    bool mine = false;
     QPointF origin;
-    const auto appendToBucket = [&visual, &origin, &state](
+    const auto appendToBucket = [&visual, &origin, &state, &mine](
                                     QVector<PreviewSpriteDescriptor>& bucket,
                                     const QImage* image,
                                     const QPointF& center,
@@ -64,7 +66,7 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
         sprite.height = height;
         sprite.rotationDegrees = rotation;
         sprite.opacity = opacity;
-        sprite.effect = effect;
+        sprite.effect = mine ? PreviewAnimatedSpriteEffect::MineGray : effect;
         sprite.cacheable = cacheable;
         if (state.alphaScene) {
             QTransform transform;
@@ -78,6 +80,7 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
         if (marker.type != QLatin1String("touch_hold")) {
             continue;
         }
@@ -107,6 +110,7 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
             continue;
         }
 
+        mine = state.render.useMineSkin && marker.isMine;
         const QImage& pointBase =
             (state.render.useMineSkin && marker.isMine && !state.skin.touchPointMineImage.isNull())
                 ? state.skin.touchPointMineImage
@@ -120,16 +124,16 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
                     ? state.skin.touchHoldBreakBorderImage
                     : state.skin.touchHoldBorderImage;
         const QImage& fan0Base =
-            (marker.isMine && !state.skin.touchHoldMine0Image.isNull()) ? state.skin.touchHoldMine0Image
+            (mine && !state.skin.touchHoldMine0Image.isNull()) ? state.skin.touchHoldMine0Image
             : (marker.isBreak && !state.skin.touchHoldBreak0Image.isNull()) ? state.skin.touchHoldBreak0Image : state.skin.touchHold0Image;
         const QImage& fan1Base =
-            (marker.isMine && !state.skin.touchHoldMine1Image.isNull()) ? state.skin.touchHoldMine1Image
+            (mine && !state.skin.touchHoldMine1Image.isNull()) ? state.skin.touchHoldMine1Image
             : (marker.isBreak && !state.skin.touchHoldBreak1Image.isNull()) ? state.skin.touchHoldBreak1Image : state.skin.touchHold1Image;
         const QImage& fan2Base =
-            (marker.isMine && !state.skin.touchHoldMine2Image.isNull()) ? state.skin.touchHoldMine2Image
+            (mine && !state.skin.touchHoldMine2Image.isNull()) ? state.skin.touchHoldMine2Image
             : (marker.isBreak && !state.skin.touchHoldBreak2Image.isNull()) ? state.skin.touchHoldBreak2Image : state.skin.touchHold2Image;
         const QImage& fan3Base =
-            (marker.isMine && !state.skin.touchHoldMine3Image.isNull()) ? state.skin.touchHoldMine3Image
+            (mine && !state.skin.touchHoldMine3Image.isNull()) ? state.skin.touchHoldMine3Image
             : (marker.isBreak && !state.skin.touchHoldBreak3Image.isNull()) ? state.skin.touchHoldBreak3Image : state.skin.touchHold3Image;
         if (pointBase.isNull() || borderBase.isNull() || fan0Base.isNull() || fan1Base.isNull() || fan2Base.isNull() || fan3Base.isNull()) {
             continue;
