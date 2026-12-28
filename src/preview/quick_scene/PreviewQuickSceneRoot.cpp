@@ -78,6 +78,14 @@ public:
     quint64 generation() const { return generation_; }
     PreviewTextureRepository* textures() { return &textures_; }
 
+    void prepareFilters(const miacode::preview::scene::PreviewFrameState& state)
+    {
+        const bool pending = filterWarmup_.sync(state.alphaEvents, state.sceneContentRevision);
+        if (pending != flags().testFlag(UsePreprocess)) setFlag(UsePreprocess, pending);
+    }
+
+    void preprocess() override { filterWarmup_.renderSample(window_); }
+
     void ensureLayerSlots()
     {
         if (childCount() == kPreviewQuickSceneLayerSlotCount) {
@@ -178,6 +186,7 @@ private:
     quint64 generation_ = 1;
     bool transformed_ = false;
     PreviewTextureRepository textures_;
+    PreviewAlphaFilterWarmup filterWarmup_;
 };
 
 quint64 nextPreviewQuickSceneRootInstanceId()
@@ -1121,6 +1130,9 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         return root;
     }
     textures->beginFrame();
+    if (!filterTimeline_.empty() || root->flags().testFlag(QSGNode::UsePreprocess)) {
+        root->prepareFilters(*state);
+    }
 
     // Project effects onto a frame-local copy. Pausing and seeking never
     // mutate the runtime snapshot or the user's preview settings.

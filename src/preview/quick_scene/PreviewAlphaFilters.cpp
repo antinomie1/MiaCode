@@ -7,6 +7,7 @@
 #include <QSGGeometryNode>
 #include <QSGMaterial>
 #include <QSGMaterialShader>
+#include <QSGSimpleRectNode>
 #include <QSGSimpleTextureNode>
 #include <QtQuick/private/qquickitem_p.h>
 #include <QtQuick/private/qquickwindow_p.h>
@@ -246,7 +247,57 @@ private:
     int seeded_ = 0;
     int ticks_ = 0;
 };
+enum WarmupPass : unsigned { WarmScreen = 1, WarmTrail = 2, WarmGlass = 4 };
 }  // namespace
+
+// As in View's WarmupMaterial, issue the first draw before the effect's
+// visible onset. A private miniature scene uses the real pipelines without
+// touching either the displayed pixels or the live TRAIL history.
+struct PreviewAlphaFilterWarmup::Sample {
+    QSGRootNode source;
+    QSGRootNode output;
+    Layer target;
+
+    Sample(QQuickWindow* window, unsigned passes) : target(createLayer(window, &output))
+    {
+        const QRectF bounds(0, 0, 8, 8);
+        source.appendChildNode(new QSGSimpleRectNode(bounds, Qt::black));
+        auto* filter = new FilterNode(window, &source);
+        output.appendChildNode(filter);
+        AlphaFilterFrame frame;
+        frame.seedTrail = (passes & WarmTrail) != 0;
+        if (passes & WarmGlass) frame.shatter = .1f;
+        filter->sync(frame, bounds, 0);
+        render(*target, bounds, QSize(8, 8));
+    }
+};
+
+bool PreviewAlphaFilterWarmup::sync(const QVector<miacode::alpha::Event>& events, quint64 revision)
+{
+    // Keep the sample alive through submission, then release its textures.
+    sample_.reset();
+    if (revision_ != revision) {
+        revision_ = revision;
+        required_ = 0;
+        for (const auto& event : events) {
+            if (event.kind != miacode::alpha::Kind::Filter || event.arguments.isEmpty()
+                || event.arguments.front().compare(u"False", Qt::CaseInsensitive) == 0) continue;
+            if (event.name == u"MOVE" || event.name == u"FLIP" || event.name == u"ROTATE") continue;
+            required_ |= WarmScreen;
+            if (event.name == u"TRAIL") required_ |= WarmTrail;
+            if (event.name == u"SHATTER") required_ |= WarmGlass;
+        }
+    }
+    return (required_ & ~ready_) != 0;
+}
+
+void PreviewAlphaFilterWarmup::renderSample(QQuickWindow* window)
+{
+    const auto passes = required_ & ~ready_;
+    if (!passes) return;
+    sample_ = std::make_shared<Sample>(window, passes);
+    ready_ |= passes;
+}
 
 PreviewAlphaFilters::PreviewAlphaFilters(QQuickItem* source)
     : source_(source)
