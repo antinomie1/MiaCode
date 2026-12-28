@@ -1,6 +1,7 @@
 #include "preview/quick_scene/PreviewAlphaOverlayNode.h"
 
 #include "core/chart/alpha/AlphaMedia.h"
+#include "core/scene/AlphaOverlayTimeline.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSceneGeometry.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
@@ -8,6 +9,8 @@
 #include "preview/quick_scene/StageMediaFrameReader.h"
 #endif
 
+#include <QElapsedTimer>
+#include <QHash>
 #include <QImageReader>
 #include <QSGOpacityNode>
 #include <QSGSimpleRectNode>
@@ -15,129 +18,98 @@
 #include <QSGTexture>
 #include <algorithm>
 #include <cmath>
-#include <limits>
+#include <utility>
 
 namespace {
 
 using miacode::alpha::Event;
 using miacode::preview::scene::PreviewFrameState;
-constexpr double noStop = std::numeric_limits<double>::infinity();
+using miacode::preview::scene::AlphaOverlayFrame;
+using miacode::preview::scene::AlphaOverlayTimeline;
 
-double progress(double elapsed, double duration)
+bool isOverlay(const Event& event)
 {
-    return duration > 0 ? std::clamp(elapsed / duration, 0.0, 1.0) : 1.0;
+    return event.kind == miacode::alpha::Kind::Media && event.name == u"PVOVERLAY"
+        && !event.arguments.isEmpty();
 }
 
-struct Envelope {
-    double backgroundCover = 0;
-    double current = 0;
-    double outgoing = 0;
-};
+bool enabled(const Event& event)
+{
+    return event.arguments.size() >= 2 && event.arguments.front().compare(u"True", Qt::CaseInsensitive) == 0;
+}
 
-struct Cue {
-    QString path;
-    double start = 0;
-    double transition = 0;
-    double stop = noStop;
-    double release = 0;
-    Envelope atStart;
+struct Asset {
+    miacode::alpha::MediaAsset file;
+    double duration = -1;
+    bool movie = false;
 
-    // Like View's MediaTimelineController, the original PV fades to black
-    // independently of the two sprites' replacement crossfade. Evaluate at
-    // an absolute time so paused seeks never accumulate opacity.
-    Envelope sample(double now, double eof = noStop) const
+    bool refresh(const QString& directory, const QString& relative)
     {
-        const double end = std::min(stop, eof);
-        const double fade = stop <= eof ? release : transition;
-        const double blend = progress(std::min(now, end) - start, transition);
-        const double alpha = (atStart.backgroundCover + (1 - atStart.backgroundCover) * blend)
-            * (now >= end ? 1 - progress(now - end, fade) : 1);
-        if (alpha <= 0) return {};
-        if (atStart.current <= 0) return {alpha, alpha, 0};
-        const double replacement = progress(now - start, transition);
-        return {alpha, alpha * replacement, atStart.current * (1 - replacement)};
+        const auto latest = miacode::alpha::mediaAsset(directory, relative);
+        if (latest == file) return false;
+        file = latest;
+        duration = -1;
+        movie = relative.endsWith(u".mp4", Qt::CaseInsensitive);
+        if (file.path.isEmpty()) return true;
+        if (!movie) duration = AlphaOverlayTimeline::indefinite;
+#ifdef MIACODE_PREVIEW_FRAME_READER
+        else {
+            duration = StageMediaFrameReader::localMp4Duration(file.path);
+            if (duration == 0) duration = AlphaOverlayTimeline::indefinite;
+        }
+#endif
+        return true;
     }
 };
 
-double transitionSeconds(const Event& event)
-{
-    const bool on = event.arguments.front().compare(u"True", Qt::CaseInsensitive) == 0;
-    if (event.arguments.size() <= (on ? 2 : 1)) return 0;
-    const QString& value = event.arguments.back();
-    const int colon = value.indexOf(u':');
-    if (colon < 0) return value.toDouble();
-    return 240.0 / event.bpm / value.left(colon).toDouble() * value.mid(colon + 1).toDouble();
-}
-
-QVector<Cue> makeCues(const QVector<Event>& events, const QString& directory)
-{
-    QVector<Cue> cues;
-    for (const Event& event : events) {
-        if (event.kind != miacode::alpha::Kind::Media || event.name != u"PVOVERLAY"
-            || event.arguments.isEmpty()) continue;
-        const double transition = transitionSeconds(event);
-        if (event.arguments.front().compare(u"False", Qt::CaseInsensitive) == 0) {
-            if (!cues.isEmpty() && cues.back().stop == noStop) {
-                cues.back().stop = event.second;
-                cues.back().release = transition;
-            }
-            continue;
-        }
-        Cue cue;
-        cue.path = miacode::alpha::mediaFile(directory, event.arguments.value(1));
-        if (cue.path.isEmpty()) continue;
-        cue.start = event.second;
-        cue.transition = transition;
-        if (!cues.isEmpty() && transition > 0) cue.atStart = cues.back().sample(event.second);
-        cues.append(cue);
-    }
-    return cues;
-}
-
-// Readers follow cue identity, not filename: consecutive True commands can
-// restart the very same MP4 while its previous instance is fading out.
+// Two True commands can restart the same file while it is fading out.
+// Keep separate readers for the two visible events, even for a shared path.
 struct Source {
     int cue = -1;
     QImage frame;
-    double eof = noStop;
 #ifdef MIACODE_PREVIEW_FRAME_READER
     std::unique_ptr<StageMediaFrameReader> movie;
 #endif
 
-    void load(const Cue& item, int index, const QSize& size)
+    bool load(const Asset& asset, const QString& relative, int index, const QSize& size)
     {
         *this = Source();
         cue = index;
-        if (!item.path.endsWith(u".mp4", Qt::CaseInsensitive)) {
-            QImageReader image(item.path);
+        if (!asset.movie) {
+            const auto format = relative.endsWith(u".png", Qt::CaseInsensitive)
+                ? QByteArrayLiteral("png") : QByteArrayLiteral("jpeg");
+            QImageReader image(asset.file.path, format);
+            image.setAutoDetectImageFormat(false);
             image.setAutoTransform(true);
             frame = image.read();
-            return;
+            return !frame.isNull();
         }
 #ifdef MIACODE_PREVIEW_FRAME_READER
         QString error;
         movie = std::make_unique<StageMediaFrameReader>();
-        if (!movie->open(item.path, size, &error, true)) {
-            movie.reset();
-            return;
-        }
-        if (movie->durationSeconds() > 0) eof = item.start + movie->durationSeconds();
+        return movie->open(asset.file.path, size, &error, true);
 #else
         Q_UNUSED(size);
+        return false;
 #endif
     }
 
-    void sample(const Cue& item, double now)
+    void sample(double elapsed, double activeUntil)
     {
 #ifdef MIACODE_PREVIEW_FRAME_READER
         if (!movie) return;
+        // During an EOF fade View restarts a stopped active video. Once it
+        // becomes the outgoing sprite, it can finish but won't restart again.
+        const double duration = movie->durationSeconds();
+        if (duration > 0) {
+            const double restarts = std::floor(std::min(elapsed, activeUntil) / duration);
+            elapsed = std::min(elapsed - restarts * duration, duration - 0.000001);
+        }
         QString error;
-        const double elapsed = std::max(0.0, std::min(now, eof - 0.000001) - item.start);
-        frame = movie->frameAt(elapsed, &error);
-        if (movie->durationSeconds() > 0) eof = item.start + movie->durationSeconds();
+        frame = movie->frameAt(std::max(0.0, elapsed), &error);
 #else
-        Q_UNUSED(item);
-        Q_UNUSED(now);
+        Q_UNUSED(elapsed);
+        Q_UNUSED(activeUntil);
 #endif
     }
 };
@@ -174,6 +146,11 @@ struct Plane : public QSGOpacityNode {
             sprite->setFiltering(QSGTexture::Linear);
             appendChildNode(sprite);
         }
+        // View's default overlay fit follows height, even for portrait
+        // media. Keep explicit MiaCode fit modes available to the editor.
+        if (scale == PreviewBackgroundScaleMode::FillCrop
+            && image.width() * stage.height() < image.height() * stage.width())
+            scale = PreviewBackgroundScaleMode::FitContain;
         const auto placement = miacode::preview::scene::mediaPlacement(image.size(), stage, scale);
         sprite->setTexture(texture);
         sprite->setSourceRect(placement.sourceRect);
@@ -186,7 +163,9 @@ struct Plane : public QSGOpacityNode {
 
 struct PreviewAlphaOverlayNode::Data {
     QVector<Event> events;
-    QVector<Cue> cues;
+    AlphaOverlayTimeline timeline;
+    QHash<QString, Asset> assets;
+    QElapsedTimer stampTimer;
     QString directory;
     QSize size;
     Source current;
@@ -195,8 +174,82 @@ struct PreviewAlphaOverlayNode::Data {
     Plane* front = nullptr;
     Plane* back = nullptr;
 
+    void rebuild()
+    {
+        timeline = {};
+        current = {};
+        outgoing = {};
+        for (int i = 0; i < events.size(); ++i) {
+            const Event& event = events.at(i);
+            if (!isOverlay(event)) continue;
+            if (!enabled(event)) {
+                timeline.stop(event.second, event.curve.duration);
+                continue;
+            }
+            const auto asset = assets.constFind(event.arguments.at(1));
+            if (asset != assets.cend() && asset->duration > 0)
+                timeline.start(i, event.second, event.curve.duration, asset->duration);
+        }
+    }
+
+    void sync(const PreviewFrameState& state)
+    {
+        const bool changed = events.constData() != state.alphaEvents.constData()
+            || directory != state.chartDirectory;
+        if (changed) {
+            events = state.alphaEvents;
+            directory = state.chartDirectory;
+            assets.clear();
+            for (const auto& event : std::as_const(events)) {
+                if (isOverlay(event) && enabled(event)) assets.insert(event.arguments.at(1), Asset{});
+            }
+        } else if (assets.isEmpty() || !stampTimer.hasExpired(500)) {
+            return;
+        }
+        // Same-name replacements or a previously missing asset should be
+        // picked up without reopening the chart. Never stat on every frame.
+        bool reload = changed;
+        for (auto it = assets.begin(); it != assets.end(); ++it)
+            reload |= it->refresh(directory, it.key());
+        stampTimer.start();
+        if (reload) rebuild();
+    }
+
+    bool prepare(Source& source, int index, double now, double replacedAt)
+    {
+        const auto& event = events.at(index);
+        const auto& relative = event.arguments.at(1);
+        auto& asset = assets[relative];
+        if (source.cue != index
+            && (miacode::alpha::mediaFile(directory, relative) != asset.file.path
+                || !source.load(asset, relative, index, size))) {
+            // A corrupt replacement, like a missing one, leaves the previous
+            // overlay in place. Remove it from the timeline until rewritten.
+            asset.duration = -1;
+            rebuild();
+            return false;
+        }
+        source.sample(now - event.second, replacedAt - event.second);
+        if (source.frame.isNull()) {
+            asset.duration = -1;
+            rebuild();
+            return false;
+        }
+#ifdef MIACODE_PREVIEW_FRAME_READER
+        if (source.movie && source.movie->durationSeconds() > 0
+            && !qFuzzyCompare(asset.duration, source.movie->durationSeconds())) {
+            asset.duration = source.movie->durationSeconds();
+            rebuild();
+            return false;
+        }
+#endif
+        return true;
+    }
+
     void hide(PreviewTextureRepository* textures)
     {
+        if (current.cue >= 0) current = {};
+        if (outgoing.cue >= 0) outgoing = {};
         if (!shade) return;
         shade->setColor(Qt::transparent);
         front->clear(textures);
@@ -211,56 +264,33 @@ bool PreviewAlphaOverlayNode::update(const PreviewFrameState& state, const QSize
                                      PreviewTextureRepository* textures)
 {
     if (!textures) return false;
-    if (d->events.constData() != state.alphaEvents.constData() || d->directory != state.chartDirectory) {
-        d->events = state.alphaEvents;
-        d->directory = state.chartDirectory;
-        d->cues = makeCues(d->events, d->directory);
-        d->current = {};
-        d->outgoing = {};
-        d->hide(textures);
-    }
-    if (d->cues.isEmpty()) return false;
+    d->sync(state);
     if (d->size != renderSize) {
         d->size = renderSize;
         d->current = {};
         d->outgoing = {};
     }
     const double now = state.playheadSeconds;
-    const auto next = std::upper_bound(d->cues.cbegin(), d->cues.cend(), now,
-        [](double time, const Cue& cue) { return time < cue.start; });
-    if (next == d->cues.cbegin()) {
-        d->hide(textures);
-        return false;
-    }
-    const int index = int(next - d->cues.cbegin()) - 1;
-    Cue cue = d->cues.at(index);
-    if (now >= cue.stop + cue.release) {
-        d->hide(textures);
-        return false;
-    }
-    if (d->current.cue != index) {
-        if (d->outgoing.cue == index || d->current.cue == index - 1)
+    AlphaOverlayFrame alpha;
+    // An asset may fail to decode or reveal its duration at EOF. In that
+    // case prepare() has rebuilt the timeline; reselect at the same time.
+    for (;;) {
+        alpha = d->timeline.frameAt(now);
+        if (alpha.current < 0) {
+            d->hide(textures);
+            return false;
+        }
+        if (d->current.cue != alpha.current
+            && (d->outgoing.cue == alpha.current || d->current.cue == alpha.outgoing))
             std::swap(d->current, d->outgoing);
-        if (d->current.cue != index) d->current.load(cue, index, renderSize);
+        if (!d->prepare(d->current, alpha.current, now, AlphaOverlayTimeline::indefinite)) continue;
+        if (alpha.outgoing < 0) {
+            if (d->outgoing.cue >= 0) d->outgoing = {};
+        } else if (!d->prepare(d->outgoing, alpha.outgoing, now, d->events.at(alpha.current).second)) {
+            continue;
+        }
+        break;
     }
-    if (now >= d->current.eof + cue.transition) {
-        d->hide(textures);
-        return false;
-    }
-    d->current.sample(cue, now);
-    if (d->current.frame.isNull()) {
-        d->hide(textures);
-        return false;
-    }
-    if (index > 0 && cue.atStart.current > 0 && now < cue.start + cue.transition) {
-        const Cue& previous = d->cues.at(index - 1);
-        if (d->outgoing.cue != index - 1) d->outgoing.load(previous, index - 1, renderSize);
-        cue.atStart = previous.sample(cue.start, d->outgoing.eof);
-        if (cue.atStart.current > 0) d->outgoing.sample(previous, now);
-    } else if (d->outgoing.cue >= 0) {
-        d->outgoing = {};
-    }
-    const Envelope alpha = cue.sample(now, d->current.eof);
     if (!d->shade) {
         d->shade = new QSGSimpleRectNode();
         d->back = new Plane(QStringLiteral("alpha_media_outgoing"));
@@ -272,7 +302,7 @@ bool PreviewAlphaOverlayNode::update(const PreviewFrameState& state, const QSize
     const QRectF stage = miacode::preview::scene::stageRectForSize(renderSize);
     d->shade->setRect(stage);
     d->shade->setColor(QColor::fromRgbF(0, 0, 0, alpha.backgroundCover));
-    d->back->draw(d->outgoing.frame, alpha.outgoing, stage, state.render.backgroundScaleMode, textures);
-    d->front->draw(d->current.frame, alpha.current, stage, state.render.backgroundScaleMode, textures);
+    d->back->draw(d->outgoing.frame, alpha.outgoingAlpha, stage, state.render.backgroundScaleMode, textures);
+    d->front->draw(d->current.frame, alpha.currentAlpha, stage, state.render.backgroundScaleMode, textures);
     return alpha.backgroundCover > 0;
 }

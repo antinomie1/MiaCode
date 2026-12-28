@@ -829,7 +829,12 @@ void miacode::runtime::PlaybackCoordinator::applyLatestTimelinePreviewStateToPau
     }
 
     miacode::diag::MemoryStageScope memScope("preview/mem_stage", "preview_state_push");
-    const bool noteMarkersChanged = state_.timeline_.latestTimelineNoteMarkerSignature_ != state_.lastPreviewNoteMarkerSignature_;
+    // Save As can relocate all relative assets without changing the chart text.
+    const bool mediaMoved = state_.scene_ && !state_.timeline_.latestAlphaEvents_.isEmpty()
+        && state_.scene_->frameState().chartDirectory != (state_.currentFilePath_.isEmpty()
+            ? QString() : QFileInfo(state_.currentFilePath_).absolutePath());
+    const bool noteMarkersChanged = mediaMoved
+        || state_.timeline_.latestTimelineNoteMarkerSignature_ != state_.lastPreviewNoteMarkerSignature_;
     bool audioPausedStateAccepted = true;
     if (state_.previewSfxRuntime_ != nullptr) {
         audioPausedStateAccepted = state_.previewSfxRuntime_->applyPausedPreviewState(

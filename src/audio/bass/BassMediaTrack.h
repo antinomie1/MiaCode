@@ -2,6 +2,8 @@
 
 #include "core/chart/alpha/AlphaMedia.h"
 
+#include <QHash>
+
 namespace miacode::preview_audio {
 
 // A paused decode mixer is the only input added to the live master. Scheduling
@@ -22,6 +24,11 @@ public:
     void stop();
 
 private:
+    struct Asset {
+        alpha::MediaAsset file;
+        QByteArray bytes;
+    };
+    QHash<QString, Asset> assets_;
     QVector<alpha::AudioClip> clips_;
     QVector<quint32> sources_;
     quint32 mixer_ = 0;

@@ -1,11 +1,13 @@
 #include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaFilterTimeline.h"
+#include "core/scene/AlphaOverlayTimeline.h"
 #include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/AlphaNoiseLayerState.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/chart/alpha/AlphaNotes.h"
+#include "core/chart/alpha/AlphaMedia.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartNormalization.h"
@@ -49,6 +51,49 @@ int main(int argc, char** argv)
            "a slide head and body have independent FAKE state");
     expect(stats.snapshotAt(5).totalCount == 2 && sfx.size() == 3,
            "one head answer, one judge and one slide cue");
+
+    {
+        const auto media = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<AUDIO*(True,se/a.wav)>,<AUDIO*(True,se/a.wav)>,"
+            "<AUDIO*(True,b.mp3)><AUDIO*(True,c.ogg)>,<AUDIO*(False)>,"
+            "<AUDIO*(True,d.wav)><AUDIO*(False)>,"
+            "<PVOVERLAY*(True,media/a.png,8:1)>,(60){4}<PVOVERLAY*(False,8:1)>,E"));
+        const auto clips = miacode::alpha::audioClips(media.alphaEvents);
+        expect(media.ok && clips.size() == 3 && clips[0].start == 0 && clips[0].end == .5
+            && clips[1].start == .5 && clips[1].end == 1 && clips[1].path == clips[0].path
+            && clips[2].path == u"c.ogg" && clips[2].start == 1 && clips[2].end == 1.5,
+            "AUDIO restarts and replacements must be exclusive, including simultaneous commands");
+        expect(media.alphaEvents.size() == 9 && media.alphaEvents[7].curve.duration == .25
+            && media.alphaEvents[8].curve.duration == .5, "PV transitions use the last BPM");
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<AUDIO*(True,../a.wav)>,<PVOVERLAY*(True,/a.png)>,<AUDIO*(True,a.mp4)>,1,E"));
+        expect(bad.errors.size() == 3 && bad.alphaEvents.isEmpty() && bad.noteMarkers.size() == 1,
+            "invalid media is skipped without losing the following note");
+    }
+    {
+        miacode::preview::scene::AlphaOverlayTimeline timeline;
+        timeline.start(0, 0, 1);
+        timeline.start(1, .5, 1);
+        timeline.start(2, .75, .5);
+        timeline.stop(1, 1);
+        timeline.stop(1.25, .25);
+        timeline.start(3, 2, .25, .5);
+        timeline.start(4, 3, 1);
+        const auto after = timeline.frameAt(3.25);
+        expect(after.current == 4 && after.outgoing == -1 && after.currentAlpha == .25
+            && timeline.frameAt(2.625).currentAlpha == .5 && timeline.frameAt(2.75).current == -1,
+            "natural MP4 fade must restore the original PV before a later cut-in");
+        timeline.start(5, 4, 0, .5);
+        timeline.stop(4.5, .5);
+        expect(timeline.frameAt(4.75).currentAlpha == .5 && timeline.frameAt(5).current == -1,
+            "explicit stop transition wins over simultaneous natural EOF");
+        const auto interrupted = timeline.frameAt(1);
+        expect(interrupted.outgoing == 1 && interrupted.current == 2
+            && interrupted.outgoingAlpha == .078125 && interrupted.currentAlpha == .40625
+            && interrupted.backgroundCover == .8125 && timeline.frameAt(1.375).currentAlpha == .3046875
+            && timeline.frameAt(1.5).current == -1,
+            "seeking into interrupted PV replacements and overlapping fade-outs");
+    }
 
     const auto source = QStringLiteral(
         "(120){256},<TEXT*(\"1, [ } > ||\",2)>,<SV*2>1,\n"

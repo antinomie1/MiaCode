@@ -251,7 +251,7 @@ public:
     bool subtitle(const Args& args, Subtitle& sub);
     bool display(const Args& args, Event& event);
     bool filter(Args args);
-    bool media(const Args& args);
+    bool media(const Args& args, Event& event);
     void read();
 };
 
@@ -510,7 +510,7 @@ bool Reader::filter(Args args)
     return true;
 }
 
-bool Reader::media(const Args& args)
+bool Reader::media(const Args& args, Event& event)
 {
     const bool audio = name == u"AUDIO";
     if (!oneOf(args[0], u"True False")) return fail(args[0], boolean);
@@ -521,12 +521,11 @@ bool Reader::media(const Args& args)
         const auto file = args[1];
         const int dot = file.lastIndexOf(u'.');
         if (dot < 1 || file.startsWith(u'/') || file.startsWith(u'\\') || file.contains(u':')
-            || file.contains(u"..") || file.contains(u'"') || file.contains(u',')
+            || file.contains(u"..") || file.contains(u'"') || file.contains(u',') || file.contains(QChar::Null)
             || !oneOf(file.mid(dot + 1), audio ? u"ogg wav mp3" : u"png jpg jpeg mp4"))
             return fail(file, path);
     }
-    double seconds = 0;
-    return args.size() == required || time(args.last(), seconds);
+    return args.size() == required || time(args.last(), event.curve.duration);
 }
 
 void Reader::read()
@@ -561,7 +560,7 @@ void Reader::read()
     Event event;
     event.second = second;
     event.kind = *kind;
-    if (event.kind == Kind::Media) media(args);
+    if (event.kind == Kind::Media) media(args, event);
     else if (event.kind == Kind::Filter) filter(args);
     else if (display(args, event) && event.kind < Kind::Toggle) result.events.append(event);
     if (result.error.isEmpty() && event.kind >= Kind::Toggle) {

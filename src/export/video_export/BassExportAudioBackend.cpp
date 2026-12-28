@@ -428,7 +428,14 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
 
         BASS_ChannelSetAttribute(stream, BASS_ATTRIB_VOL, static_cast<float>(qBound(0.0, effectiveGain, 2.0)));
         const QWORD mixStartBytes = BASS_ChannelSeconds2Bytes(masterMixer, mixStartSecond);
-        const QWORD mixLengthBytes = BASS_ChannelSeconds2Bytes(masterMixer, durationSeconds);
+        QWORD mixLengthBytes = BASS_ChannelSeconds2Bytes(masterMixer, durationSeconds);
+        if (tag == QStringLiteral("alpha_audio")) {
+            // Use the same boundary for a replacement's start and the
+            // previous clip's end, even on subdivisions between samples.
+            const QWORD end = BASS_ChannelSeconds2Bytes(masterMixer, mixStartSecond + durationSeconds);
+            if (end <= mixStartBytes) return true;
+            mixLengthBytes = end - mixStartBytes;
+        }
         if (!BASS_Mixer_StreamAddChannelEx(
                 masterMixer,
                 stream,
@@ -497,9 +504,10 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
     for (const auto& audio : plan.additionalAudio) {
         if (!addScheduledFile(audio.path, audio.mixStartSecond, audio.sourceStartSecond,
                               audio.durationSeconds, audio.gain, QStringLiteral("alpha_audio"))) {
-            BASS_StreamFree(masterMixer);
-            cleanupPlugins();
-            return false;
+            // An optional, unreadable effect must not silence the song or
+            // prevent an otherwise valid export. Preview skips it as well.
+            appendExportLog(QStringLiteral("alpha_audio_skipped"), errorMessage ? *errorMessage : audio.path);
+            if (errorMessage) errorMessage->clear();
         }
     }
     if (plan.introPreviewTrack.enabled) {

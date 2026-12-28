@@ -322,7 +322,10 @@ void miacode::runtime::VideoExportHost::installExportPreviewAuditionScene(int di
     previewState.shiftedNoteMarkers = session_.state_.timeline_.latestTimelineNoteMarkers_;
     previewState.noteMarkerSignature = session_.state_.timeline_.latestTimelineNoteMarkerSignature_;
     const bool sameSceneMarkers = !previewState.noteMarkerSignature.isEmpty()
-        && session_.lastPreviewNoteMarkerSignature_ == previewState.noteMarkerSignature;
+        && session_.lastPreviewNoteMarkerSignature_ == previewState.noteMarkerSignature
+        && (session_.state_.timeline_.latestAlphaEvents_.isEmpty()
+            || session_.scene_->frameState().chartDirectory == (session_.currentFilePath_.isEmpty()
+                ? QString() : QFileInfo(session_.currentFilePath_).absolutePath()));
     // Identical note markers can still have different measure grids and chart bounds.
     if (session_.state_.timeline_.stateBridge_ != nullptr) {
         session_.state_.timeline_.stateBridge_->setTimelineData(

@@ -205,6 +205,7 @@ miacode_add_module(miacode_scene
         src/core/scene/AlphaFilterTimeline.h
         src/core/scene/AlphaDisplayState.cpp
         src/core/scene/AlphaDisplayState.h
+        src/core/scene/AlphaOverlayTimeline.h
         src/core/scene/PreviewFireworkTiming.h
         src/core/scene/PreviewHeadLayerState.cpp
         src/core/scene/PreviewHeadLayerState.h

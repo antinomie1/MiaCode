@@ -21,7 +21,39 @@ QString decodeError(const char* operation, int code)
     av_strerror(code, text, sizeof(text));
     return QStringLiteral("%1: %2").arg(QString::fromLatin1(operation), QString::fromUtf8(text));
 }
+
+int openVideo(AVFormatContext** format, const QString& path, bool localMp4, bool probe = false)
+{
+    // A chart can only supply a local movie. Never fall back to format
+    // autodetection or follow external tracks/URLs in the container.
+    const auto* input = localMp4 ? av_find_input_format("mov") : nullptr;
+    if (localMp4 && !input) return AVERROR_DEMUXER_NOT_FOUND;
+    AVDictionary* options = nullptr;
+    if (localMp4) {
+        av_dict_set(&options, "protocol_whitelist", "file", 0);
+        av_dict_set(&options, "enable_drefs", "0", 0);
+    }
+    int status = avformat_open_input(format, path.toUtf8().constData(), input, &options);
+    av_dict_free(&options);
+    if (status < 0) return status;
+    if (probe) {
+        const int index = av_find_best_stream(*format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+        if (index >= 0 && (*format)->streams[index]->duration > 0) return index;
+    }
+    status = avformat_find_stream_info(*format, nullptr);
+    if (status < 0) return status;
+    return av_find_best_stream(*format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
 }
+
+double videoDuration(const AVFormatContext* format, int index)
+{
+    const AVStream* stream = format->streams[index];
+    if (stream->duration > 0) return stream->duration * av_q2d(stream->time_base);
+    if (format->duration > 0) return static_cast<double>(format->duration) / AV_TIME_BASE;
+    return 0;
+}
+
+}  // namespace
 
 struct StageMediaFrameReader::Data
 {
@@ -82,6 +114,15 @@ struct StageMediaFrameReader::Data
 StageMediaFrameReader::StageMediaFrameReader() : d(std::make_unique<Data>()) {}
 StageMediaFrameReader::~StageMediaFrameReader() = default;
 
+double StageMediaFrameReader::localMp4Duration(const QString& path)
+{
+    AVFormatContext* format = nullptr;
+    const int index = openVideo(&format, path, true, true);
+    const double duration = index < 0 ? -1 : videoDuration(format, index);
+    avformat_close_input(&format);
+    return duration;
+}
+
 bool StageMediaFrameReader::open(const QString& path, const QSize& outputSize, QString* errorMessage, bool localMp4)
 {
     d = std::make_unique<Data>();
@@ -98,16 +139,7 @@ bool StageMediaFrameReader::open(const QString& path, const QSize& outputSize, Q
         d->still = true;
         return true;
     }
-    const QByteArray encodedPath = path.toUtf8();
-    // A chart may only point PVOVERLAY at a local MP4, never an input
-    // playlist whose nested URLs would be resolved by the demuxer.
-    AVDictionary* options = nullptr;
-    if (localMp4) av_dict_set(&options, "protocol_whitelist", "file", 0);
-    int status = avformat_open_input(&d->format, encodedPath.constData(),
-        localMp4 ? av_find_input_format("mov") : nullptr, &options);
-    av_dict_free(&options);
-    if (status >= 0) status = avformat_find_stream_info(d->format, nullptr);
-    if (status >= 0) status = av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    int status = openVideo(&d->format, path, localMp4);
     if (status < 0) {
         *errorMessage = decodeError("open export video", status);
         return false;
@@ -134,14 +166,12 @@ bool StageMediaFrameReader::open(const QString& path, const QSize& outputSize, Q
         *errorMessage = decodeError("initialize export video decoder", status);
         return false;
     }
-    // Match QAVDemuxer: timed streams retain their original presentation timeline.
-    if (stream->duration == AV_NOPTS_VALUE && stream->start_time != AV_NOPTS_VALUE) {
+    // Preserve QAVDemuxer's original PV timeline. An overlay starts from
+    // its first presented frame, including MP4s with non-zero start PTS.
+    if ((localMp4 || stream->duration == AV_NOPTS_VALUE) && stream->start_time != AV_NOPTS_VALUE) {
         d->startSecond = stream->start_time * av_q2d(stream->time_base);
     }
-    if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0)
-        d->duration = stream->duration * av_q2d(stream->time_base);
-    else if (d->format->duration != AV_NOPTS_VALUE && d->format->duration > 0)
-        d->duration = static_cast<double>(d->format->duration) / AV_TIME_BASE;
+    d->duration = videoDuration(d->format, d->streamIndex);
     const AVRational aspect = av_guess_sample_aspect_ratio(d->format, stream, nullptr);
     if (aspect.num > 0 && aspect.den > 0) d->pixelAspect = av_q2d(aspect);
     const auto* matrix = av_packet_side_data_get(stream->codecpar->coded_side_data,

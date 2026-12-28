@@ -14,6 +14,9 @@ public:
     StageMediaFrameReader(const StageMediaFrameReader&) = delete;
     StageMediaFrameReader& operator=(const StageMediaFrameReader&) = delete;
 
+    // Read the video track duration without allocating a decoder. Used when
+    // calculating the opacity left by an earlier overlay at a later event.
+    static double localMp4Duration(const QString& path);
     bool open(const QString& path, const QSize& outputSize, QString* errorMessage, bool localMp4 = false);
     QImage frameAt(double seconds, QString* errorMessage);
     bool isStaticImage() const;
