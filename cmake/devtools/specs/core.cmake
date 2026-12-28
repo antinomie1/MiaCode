@@ -19,6 +19,12 @@ miacode_add_dev_tool(chart_batch_transform_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(note_stream_merge_spec TEST
+    SOURCES src/tools/chart_transform/NoteStreamMergeSpec.cpp
+    LIBS miacode_chart Qt6::Core Qt6::Gui
+    INCLUDES src
+)
+
 miacode_add_dev_tool(chart_selection_beat_summary_spec TEST
     SOURCES
         src/tools/chart_selection/ChartSelectionBeatSummarySpec.cpp

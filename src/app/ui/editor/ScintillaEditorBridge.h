@@ -129,6 +129,8 @@ public:
     Q_INVOKABLE bool hasMarkedExportRange() const;
     Q_INVOKABLE void exportSelectionRange();
     Q_INVOKABLE void exportSelectionGif();
+    Q_INVOKABLE bool selectionInNoteStream() const;
+    Q_INVOKABLE bool mergeNoteStream();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);
     Q_INVOKABLE bool applyChartTransform(const QString& operation);
     Q_INVOKABLE bool createBookmarkAtLine(int line, const QString& title);

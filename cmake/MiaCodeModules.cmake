@@ -117,6 +117,8 @@ miacode_add_module(miacode_chart
         src/core/chart/transform/ChartNormalizationSegmentPolicy.h
         src/core/chart/transform/Non384SnapTable.cpp
         src/core/chart/transform/Non384SnapTable.h
+        src/core/chart/transform/NoteStreamMerge.cpp
+        src/core/chart/transform/NoteStreamMerge.h
     PUBLIC miacode_base
     QRC resources/slide_data.qrc
 )

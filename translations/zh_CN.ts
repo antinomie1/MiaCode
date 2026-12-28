@@ -67,6 +67,34 @@
         <source>%1 partially failed: %2.</source>
         <translation>%1部分失败，%2。</translation>
     </message>
+    <message id="action.merge_note_streams">
+        <source>Merge Note Streams</source>
+        <translation>合并音符流</translation>
+    </message>
+    <message id="toast.stream_merge.selection">
+        <source>Place the cursor or selection inside one note stream</source>
+        <translation>请将光标或选区放在同一条音符流内</translation>
+    </message>
+    <message id="toast.stream_merge.syntax">
+        <source>Check both streams for missing commas, invalid subdivisions or syntax errors</source>
+        <translation>请检查两条音符流的逗号、分拍和语法</translation>
+    </message>
+    <message id="toast.stream_merge.short">
+        <source>The following main stream needs more beats to cover this note stream</source>
+        <translation>后面的主谱不够长，请先补齐主谱的时间格</translation>
+    </message>
+    <message id="toast.stream_merge.grid">
+        <source>The common subdivision would exceed 3072</source>
+        <translation>共同分拍会超过 3072</translation>
+    </message>
+    <message id="toast.stream_merge.length">
+        <source>Merging would create more than 200,000 time slots</source>
+        <translation>合并后会超过 20 万个时间格</translation>
+    </message>
+    <message id="toast.stream_merge.timing">
+        <source>Merging would change the timing of notes or commands. Check BPM changes and subdivisions</source>
+        <translation>合并会改变音符或指令的时间，请检查变速和分拍</translation>
+    </message>
     <message id="toast.selection_required">
         <source>Select the chart text whose subdivision you want to adjust</source>
         <translation>请选择需要调整分音的谱面</translation>

@@ -67,6 +67,34 @@
         <source>%1 partially failed: %2.</source>
         <translation>%1 partially failed: %2.</translation>
     </message>
+    <message id="action.merge_note_streams">
+        <source>Merge Note Streams</source>
+        <translation>Merge Note Streams</translation>
+    </message>
+    <message id="toast.stream_merge.selection">
+        <source>Place the cursor or selection inside one note stream</source>
+        <translation>Place the cursor or selection inside one note stream</translation>
+    </message>
+    <message id="toast.stream_merge.syntax">
+        <source>Check both streams for missing commas, invalid subdivisions or syntax errors</source>
+        <translation>Check both streams for missing commas, invalid subdivisions or syntax errors</translation>
+    </message>
+    <message id="toast.stream_merge.short">
+        <source>The following main stream needs more beats to cover this note stream</source>
+        <translation>The following main stream needs more beats to cover this note stream</translation>
+    </message>
+    <message id="toast.stream_merge.grid">
+        <source>The common subdivision would exceed 3072</source>
+        <translation>The common subdivision would exceed 3072</translation>
+    </message>
+    <message id="toast.stream_merge.length">
+        <source>Merging would create more than 200,000 time slots</source>
+        <translation>Merging would create more than 200,000 time slots</translation>
+    </message>
+    <message id="toast.stream_merge.timing">
+        <source>Merging would change the timing of notes or commands. Check BPM changes and subdivisions</source>
+        <translation>Merging would change the timing of notes or commands. Check BPM changes and subdivisions</translation>
+    </message>
     <message id="toast.selection_required">
         <source>Select the chart text whose subdivision you want to adjust</source>
         <translation>Select the chart text whose subdivision you want to adjust</translation>

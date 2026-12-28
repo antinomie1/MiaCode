@@ -1,5 +1,6 @@
 #include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaSyntax.h"
+#include "core/chart/transform/NoteStreamMerge.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
 #include "app/ui/editor/EditorContextMenu.h"
 #include "editor/SimaiCompletionCatalog.h"
@@ -931,6 +932,15 @@ void ScintillaEditorBridge::exportSelectionGif()
 {
     if (syncController_ && documentSession_ && (selectionStart() != selectionEnd() || hasMarkedExportRange()))
         syncController_->requestSelectionRangeExport(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), selectionStart(), selectionEnd(), true);
+}
+bool ScintillaEditorBridge::selectionInNoteStream() const
+{
+    return miacode::chart_transform::selectionInNoteStream(document_.text(), selectionStart(), selectionEnd());
+}
+bool ScintillaEditorBridge::mergeNoteStream()
+{
+    if (!documentSession_ || send(SCI_GETREADONLY)) return false;
+    return applyEditorTransaction(documentSession_->mergeNoteStream(document_.text(), selectionStart(), selectionEnd()));
 }
 bool ScintillaEditorBridge::applyNormalization(const QVariantMap& options)
 {

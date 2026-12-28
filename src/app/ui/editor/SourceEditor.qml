@@ -283,6 +283,7 @@ Rectangle {
         property bool hasSelection: false
         property bool canTransform: false
         property bool canNormalize: false
+        property bool canMergeStream: false
 
         function prepareItems() {
             pendingOperation = ""
@@ -293,13 +294,15 @@ Rectangle {
             const selected = root.canCopy
             const transform = root.canTransform
             const normalize = root.canNormalize
+            const mergeStream = normalize && sourceArea.selectionInNoteStream()
             if (menuEntries.count > 0 && selected === hasSelection && marked === hasMarkedRange
-                    && transform === canTransform && normalize === canNormalize)
+                    && transform === canTransform && normalize === canNormalize && mergeStream === canMergeStream)
                 return
             hasMarkedRange = marked
             hasSelection = selected
             canTransform = transform
             canNormalize = normalize
+            canMergeStream = mergeStream
 
             const rows = []
             function action(labelKey, operation) {
@@ -332,6 +335,8 @@ Rectangle {
                         action(row.labelKey, row.id)
                 }
             }
+            if (mergeStream)
+                action("action.merge_note_streams", "merge_stream")
             if (normalize)
                 action("qml.normalize_whole_chart", "normalize")
             if (transform)
@@ -353,6 +358,7 @@ Rectangle {
             case "find": root.openFindReplace(); break
             case "export": root.exportSelectionRange(); break
             case "export_gif": root.exportSelectionGif(); break
+            case "merge_stream": sourceArea.mergeNoteStream(); break
             case "normalize": root.normalizeChartRequested(); break
             default: root.applyChartTransform(operation); break
             }

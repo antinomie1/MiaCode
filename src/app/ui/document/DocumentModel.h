@@ -224,6 +224,8 @@ public:
                                       const QString& canonicalName);
 
     // The editor applies DSL replacements through its native undo history.
+    miacode::editor::SimaiTextEditResult mergeNoteStream(
+        const QString& text, int anchor, int position) const;
     miacode::editor::SimaiTextEditResult normalizeChartSelection(
         const QString& text, int anchor, int position, const QVariantMap& options) const;
     miacode::editor::SimaiTextEditResult transformChartSelection(

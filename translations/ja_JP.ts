@@ -67,6 +67,34 @@
         <source>%1 partially failed: %2.</source>
         <translation>%1の一部に失敗しました。%2。</translation>
     </message>
+    <message id="action.merge_note_streams">
+        <source>Merge Note Streams</source>
+        <translation>ノーツストリームを統合</translation>
+    </message>
+    <message id="toast.stream_merge.selection">
+        <source>Place the cursor or selection inside one note stream</source>
+        <translation>カーソルまたは選択範囲を 1 つのノーツストリーム内に置いてください</translation>
+    </message>
+    <message id="toast.stream_merge.syntax">
+        <source>Check both streams for missing commas, invalid subdivisions or syntax errors</source>
+        <translation>両方のストリームのカンマ、分音、構文を確認してください</translation>
+    </message>
+    <message id="toast.stream_merge.short">
+        <source>The following main stream needs more beats to cover this note stream</source>
+        <translation>後続のメイン譜面の長さが足りません。先に時間枠を追加してください</translation>
+    </message>
+    <message id="toast.stream_merge.grid">
+        <source>The common subdivision would exceed 3072</source>
+        <translation>共通の分音が 3072 を超えます</translation>
+    </message>
+    <message id="toast.stream_merge.length">
+        <source>Merging would create more than 200,000 time slots</source>
+        <translation>統合後の時間枠が 200,000 個を超えます</translation>
+    </message>
+    <message id="toast.stream_merge.timing">
+        <source>Merging would change the timing of notes or commands. Check BPM changes and subdivisions</source>
+        <translation>統合するとノーツやコマンドの時刻が変わります。BPM と分音を確認してください</translation>
+    </message>
     <message id="toast.selection_required">
         <source>Select the chart text whose subdivision you want to adjust</source>
         <translation>分音を調整する譜面テキストを選択してください</translation>

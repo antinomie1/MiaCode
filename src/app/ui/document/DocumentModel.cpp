@@ -5,6 +5,7 @@
 #include "app/ui/document/ChartTransformCommands.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartNormalization.h"
+#include "core/chart/transform/NoteStreamMerge.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/preferences/LocaleService.h"
@@ -2135,6 +2136,38 @@ QVariantList DocumentModel::chartTransformMenu() const
 QString DocumentModel::chartTransformMoreLabel() const
 {
     return qtTrId("action.transform.more");
+}
+
+miacode::editor::SimaiTextEditResult DocumentModel::mergeNoteStream(
+    const QString& text, int anchor, int position) const
+{
+    using Failure = miacode::chart_transform::StreamMergeFailure;
+    const auto merge = miacode::chart_transform::mergeNoteStream(text, anchor, position);
+    miacode::editor::SimaiTextEditResult result;
+    const char* reason = nullptr;
+    switch (merge.failure) {
+    case Failure::None: break;
+    case Failure::OutsideStream: reason = "toast.stream_merge.selection"; break;
+    case Failure::InvalidSource: reason = "toast.stream_merge.syntax"; break;
+    case Failure::ShortMainStream: reason = "toast.stream_merge.short"; break;
+    case Failure::GridLimit: reason = "toast.stream_merge.grid"; break;
+    case Failure::TooManySlots: reason = "toast.stream_merge.length"; break;
+    case Failure::TimingConflict: reason = "toast.stream_merge.timing"; break;
+    }
+    if (reason) {
+        if (uiRequests_) uiRequests_->postToast(miacode::NoticeSeverity::Error,
+            miacode::localizedText("toast.operation_failed")
+                .arg(miacode::localizedText("action.merge_note_streams"), miacode::localizedText(reason)));
+        return result;
+    }
+    result.consumed = true;
+    auto& tx = result.transaction;
+    tx.hasEdit = true;
+    tx.replacementStart = merge.start;
+    tx.replacementEnd = merge.end;
+    tx.replacementText = merge.text;
+    tx.anchor = tx.position = merge.start + merge.text.size();
+    return result;
 }
 
 miacode::editor::SimaiTextEditResult DocumentModel::transformChartSelection(
