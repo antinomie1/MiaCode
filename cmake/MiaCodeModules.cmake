@@ -91,6 +91,8 @@ miacode_add_module(miacode_chart
         src/core/chart/alpha/AlphaInheritance.h
         src/core/chart/alpha/AlphaPath.cpp
         src/core/chart/alpha/AlphaPath.h
+        src/core/chart/alpha/AlphaAssets.h
+        src/core/chart/alpha/AlphaAssets.cpp
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
         src/core/chart/alpha/AlphaMedia.h

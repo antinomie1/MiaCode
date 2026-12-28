@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include "core/chart/alpha/AlphaAssets.h"
 #include "core/chart/ChartAssetPaths.h"
 #include "common/AtomicFileCopy.h"
 #include "common/DebugLog.h"
@@ -47,7 +48,10 @@ public:
         if (!staging_.isValid()) return false;
         const QString targetPath = target_.filePath(relativeName);
         for (const auto& file : files_) {
-            if (file.target == targetPath) return file.source == source;
+            if (file.target == targetPath) {
+                return file.source == source || (!source.isEmpty() && !file.source.isEmpty()
+                    && QFileInfo(file.source) == QFileInfo(source));
+            }
         }
         Entry file;
         file.source = source;
@@ -98,6 +102,28 @@ private:
     std::vector<Entry> files_;
     bool committed_ = false;
 };
+
+bool stageAlphaFiles(ProjectSaveTransaction& transaction, const QDir& source, const QDir& target,
+                     const SimaiDocument& saved, const SimaiDocument& current)
+{
+    auto files = alpha::projectAssets(saved, source);
+    // Saving one difficulty leaves other, possibly edited, difficulties open.
+    for (const int id : current.difficultyIds()) {
+        if (!saved.difficulty(id) || saved.difficulty(id)->chart != current.difficulty(id)->chart) {
+            files.insert(alpha::projectAssets(current, source));
+            break;
+        }
+    }
+    for (auto it = files.cbegin(); it != files.cend(); ++it) {
+        QString path = target.absolutePath();
+        for (const auto& component : it.key().split(u'/')) {
+            path = QDir(path).filePath(component);
+            if (QFileInfo(path).isSymLink()) return false;
+        }
+        if (!transaction.add(it.value(), it.key())) return false;
+    }
+    return true;
+}
 
 bool stageProjectFiles(ProjectSaveTransaction& transaction, const QDir& source,
                        const QDir& target)
@@ -282,6 +308,7 @@ ChartWorkspaceFileResult ChartWorkspaceFileService::writeToPath(
     if (copyProject) {
         transaction = std::make_unique<ProjectSaveTransaction>(targetDirectory);
         if (!stageProjectFiles(*transaction, sourceDirectory, targetDirectory)
+            || !stageAlphaFiles(*transaction, sourceDirectory, targetDirectory, savedDocument, workspace_->document())
             || !stageVideoFile(*transaction, sourceDirectory, savedDocument.videoPath)
             || !stageVideoFile(*transaction, sourceDirectory, currentVideoPath)
             || !transaction->publish()) {

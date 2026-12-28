@@ -229,6 +229,35 @@ bool verifyProjectSaveAs(QTextStream& out, miacode::ChartDocumentOrigin origin)
     return ok;
 }
 
+bool verifyAlphaSaveAs(QTextStream& out)
+{
+    QTemporaryDir directory;
+    const QDir source(directory.filePath(QStringLiteral("source")));
+    const QDir target(directory.filePath(QStringLiteral("target")));
+    const QString original = source.filePath(QStringLiteral("maidata.txt"));
+    const QString saved = target.filePath(QStringLiteral("copy.simai"));
+    if (!directory.isValid() || !QDir().mkpath(source.filePath(QStringLiteral("extra")))) return false;
+    const QByteArray chart = "&title=Copy\n&lv_4=10\n&inote_4=(120){4}< AUDIO*(True,\"extra/a 1.wav\")>1,E\n"
+        "&lv_5=12\n&inote_5=(120){4}<TEXT*(\"A\",font=extra/type.ttf)>2~[extra/star.png],"
+        "<PVOVERLAY*(True,extra/pv.mp4)>,|| <AUDIO*(True,extra/spare.wav)>\nE\n";
+    const QStringList names{QStringLiteral("extra/a 1.wav"), QStringLiteral("extra/type.ttf"),
+                            QStringLiteral("extra/star.png"), QStringLiteral("extra/pv.mp4")};
+    if (!writeBytes(original, chart) || !writeBytes(source.filePath(QStringLiteral("extra/spare.wav")), "x"))
+        return false;
+    for (const auto& name : names) {
+        if (!writeBytes(source.filePath(name), name.toUtf8())) return false;
+    }
+    miacode::ChartWorkspace workspace;
+    miacode::ChartWorkspaceFileService files(workspace);
+    if (!files.open(original).accepted || !files.saveAs(saved, 0).accepted) return false;
+    for (const auto& name : names) {
+        if (!expect(readBytes(target.filePath(name)) == name.toUtf8(),
+                    QStringLiteral("save as keeps Alpha asset %1").arg(name), out)) return false;
+    }
+    return expect(!QFileInfo::exists(target.filePath(QStringLiteral("extra/spare.wav"))),
+                  QStringLiteral("comments do not cause files to be copied"), out);
+}
+
 bool verifyExternalVideoSaveAs(QTextStream& out)
 {
     QTemporaryDir directory;
@@ -351,6 +380,7 @@ int main()
         || !verifyOpenFileTypes(out)
         || !verifyProjectSaveAs(out, miacode::ChartDocumentOrigin::Local)
         || !verifyProjectSaveAs(out, miacode::ChartDocumentOrigin::NetPreview)
+        || !verifyAlphaSaveAs(out)
         || !verifyExternalVideoSaveAs(out)
         || !verifyFailedProjectSaveAs(out)
         || !verifyFailedOpenRetainsWorkspace(out)) return 1;
