@@ -831,7 +831,15 @@ void miacode::runtime::PlaybackCoordinator::pauseQtPreviewPlaybackExact(
         state_.timeline_.stateBridge_->focusPlayhead(false);
         state_.timeline_.stateBridge_->setPlayheadUpperLimitSeconds(previewDurationSeconds());
     }
-    publishPreviewPlayhead();
+    // A manual pause can land between ticks. The last rendered frame still
+    // includes vsync lookahead, so resolve Alpha effects and PV at the same
+    // timestamp as a scrub to the captured pause position.
+    if (!deviceChangePause && (!state_.timeline_.latestAlphaEvents_.isEmpty()
+            || !state_.timeline_.lastTimelineParseResult_.alphaSource.isEmpty())) {
+        requestPausedPreviewSeek(state_.pauseSecond_, false, true, false);
+    } else {
+        publishPreviewPlayhead();
+    }
     // beta4 leak gauge (LOW-FREQUENCY — once per user pause, never per frame): sample
     // process resource counters so a monotonic climb across edit→play→pause cycles localises
     // the reported "改多了就掉帧" leak. Gated on runtime debug output so it only costs the
