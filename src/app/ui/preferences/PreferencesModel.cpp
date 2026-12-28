@@ -274,17 +274,27 @@ int PreferencesModel::editorFontSize() const
     return store() != nullptr ? store()->editorTextFontSize() : 0;
 }
 
+void PreferencesModel::applyEditorFontSize(int pointSize, bool persist)
+{
+    const int clamped = qBound(kEditorFontSizeMinimum, pointSize, kEditorFontSizeMaximum);
+    if (!store() || clamped == editorFontSize()) return;
+    store()->applyEditorTextFontSize(clamped, persist);
+    emit editorChanged();
+}
+
 void PreferencesModel::setEditorFontSize(int pointSize)
 {
-    if (store() == nullptr) {
-        return;
-    }
-    const int clamped = qBound(kEditorFontSizeMinimum, pointSize, kEditorFontSizeMaximum);
-    if (clamped == editorFontSize()) {
-        return;
-    }
-    store()->applyEditorTextFontSize(clamped, true);
-    emit editorChanged();
+    applyEditorFontSize(pointSize, true);
+}
+
+void PreferencesModel::previewEditorFontSize(int pointSize)
+{
+    applyEditorFontSize(pointSize, false);
+}
+
+void PreferencesModel::commitEditorFontSize()
+{
+    if (store()) store()->applyEditorTextFontSize(editorFontSize(), true);
 }
 
 QVariantList PreferencesModel::lineSpacingOptions() const

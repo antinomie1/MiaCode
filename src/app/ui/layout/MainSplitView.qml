@@ -634,6 +634,7 @@ Item {
                         viewState: root.viewState
                         documentSession: root.documentSession
                         commands: root.commands
+                        preferencesModel: root.preferencesModel
                         preferences: root.preferences
                         latency: root.latency
                         previewSession: root.previewSession

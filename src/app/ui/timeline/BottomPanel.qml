@@ -373,6 +373,13 @@ Item {
                 if (root.editorSync)
                     root.editorSync.requestVisualNote(String(lane), second)
             }
+            PinchZoom {
+                objectName: "timelinePinch"
+                currentValue: timelineItem.zoomScale
+                enabled: !!timelineItem.stateBridge
+                onScaled: value => timelineItem.stateBridge.previewZoom(value)
+                onFinished: if (timelineItem.stateBridge) timelineItem.stateBridge.commitZoom()
+            }
             headerLeftLimit: 0
             headerRightLimit: 0
             headerMarkerLeftLimit: 0

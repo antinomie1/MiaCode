@@ -464,7 +464,7 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
             &miacode::timeline::view::State::renderCadenceTick,
             this,
             &Session::onTimelineRenderCadenceTick);
-    connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::zoomScaleChanged, this, [this](double) {
+    connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::zoomCommitted, this, [this]() {
         savePortableState();
     });
     connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::waveformBrightnessChanged, this, [this](double) {

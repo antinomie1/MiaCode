@@ -12,6 +12,7 @@ Rectangle {
     required property var syncController
     required property var analysisSession
     property var preferences: null
+    property var preferencesModel: null
     property var previewSession: null
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
     property bool navigationVisible: false
@@ -480,6 +481,14 @@ Rectangle {
         font: Theme.codeFont
         HoverHandler {
             cursorShape: Qt.IBeamCursor
+        }
+        PinchZoom {
+            objectName: "editorPinch"
+            readonly property var settings: root.preferencesModel
+            enabled: root.navigationVisible && !!settings && !sourceArea.imeComposing
+            currentValue: settings ? settings.editorFontSize : 0
+            onScaled: value => settings.previewEditorFontSize(Math.round(value))
+            onFinished: if (settings) settings.commitEditorFontSize()
         }
         blockSpacing: root.preferences ? root.preferences.editorBlockSpacing : 0
         seekOnNavigate: root.navigationVisible && !!root.preferences && root.preferences.editorSeekOnNavigateEnabled

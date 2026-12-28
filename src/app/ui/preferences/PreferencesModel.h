@@ -111,6 +111,8 @@ public:
     QString editorFontFamily() const;
     void setEditorFontFamily(const QString& family);
     Q_INVOKABLE QVariantList editorFontOptions(const QString& filter = QString()) const;
+    Q_INVOKABLE void previewEditorFontSize(int pointSize);
+    Q_INVOKABLE void commitEditorFontSize();
     void setEditorFontSize(int pointSize);
     int editorFontSizeMinimum() const { return kEditorFontSizeMinimum; }
     int editorFontSizeMaximum() const { return kEditorFontSizeMaximum; }
@@ -174,6 +176,7 @@ private:
     {
         return storeSlot_ != nullptr ? *storeSlot_ : nullptr;
     }
+    void applyEditorFontSize(int pointSize, bool persist);
     void persistCompletionCandidates();
     void reloadCompletionCandidates();
     WorkbenchSettings* settings_ = nullptr;

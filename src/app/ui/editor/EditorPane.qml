@@ -13,6 +13,7 @@ Item {
     required property var editorSync
     required property var analysisSession
     required property var preferences
+    required property var preferencesModel
     required property var latency
     required property var previewSession
     required property var pages
@@ -426,6 +427,7 @@ Item {
         analysisSession: root.analysisSession
         previewSession: root.previewSession
         preferences: root.preferences
+        preferencesModel: root.preferencesModel
         onNormalizeChartRequested: root.pages.openNormalizeWholeChart()
         onCompletionSettingsRequested: function(group) { root.completionSettingsRequested(group) }
     }
