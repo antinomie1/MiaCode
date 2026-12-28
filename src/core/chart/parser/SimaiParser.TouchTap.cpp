@@ -37,6 +37,7 @@ void parseTouchToken(ParseState* state, const QString& token, int lineNumber, in
     bool hasMine = false;
     bool hasNonCanonicalHoldModifierPlacement = false;
     QString errorMessage;
+    int errorOffset = 0;
     if (!parseTouchSuffix(
             normalizedToken,
             &durationSignature,
@@ -45,8 +46,10 @@ void parseTouchToken(ParseState* state, const QString& token, int lineNumber, in
             &hasBreak,
             &hasMine,
             &hasNonCanonicalHoldModifierPlacement,
-            &errorMessage)) {
-        appendTokenError(state, lineNumber, column, errorMessage.isEmpty() ? QString("Invalid touch token: %1").arg(token) : errorMessage);
+            &errorMessage, errorOffset)) {
+        if (errorOffset > 0 && token.size() > normalizedToken.size()) ++errorOffset;  // C1 / C2 alias
+        appendTokenError(state, lineNumber, column + errorOffset,
+                         errorMessage.isEmpty() ? QString("Invalid touch token: %1").arg(token) : errorMessage);
         return;
     }
 
@@ -73,7 +76,8 @@ void parseTouchToken(ParseState* state, const QString& token, int lineNumber, in
             bool durationOk = false;
             durationSecond = parseHoldDurationSignature(durationSignature, state->bpm, &durationOk);
             if (!durationOk) {
-                appendTokenError(state, lineNumber, column, QString("Invalid touch-hold duration: %1").arg(token));
+                appendTokenError(state, lineNumber, column + token.indexOf(u'['),
+                                 QString("Invalid touch-hold duration: %1").arg(token), column + token.indexOf(u']'));
                 return;
             }
         }
@@ -156,8 +160,11 @@ void parseTapOrHoldToken(ParseState* state, const QString& token, int lineNumber
     }
 
     TapModifierState modifierState;
-    if (!parseTapModifierSequence(prefixModifiers, suffixModifiers, &modifierState)) {
-        appendTokenError(state, lineNumber, column, QString("Invalid hold modifier sequence: %1").arg(token));
+    int invalid = 0;
+    if (!parseTapModifierSequence(prefixModifiers, suffixModifiers, &modifierState, &invalid)) {
+        if (hasOpenBracket && invalid >= prefixModifiers.size()) invalid += closeBracket - openBracket + 1;
+        appendTokenError(state, lineNumber, column + modifierStart + invalid,
+                         QString("Invalid hold modifier sequence: %1").arg(token));
         return;
     }
 
@@ -184,7 +191,8 @@ void parseTapOrHoldToken(ParseState* state, const QString& token, int lineNumber
             durationSecond = parseHoldDurationSignature(tokenInsideBrackets(token), state->bpm, &durationOk);
         }
         if (!durationOk) {
-            appendTokenError(state, lineNumber, column, QString("Invalid hold duration: %1").arg(token));
+            appendTokenError(state, lineNumber, column + modifierStart + openBracket,
+                             QString("Invalid hold duration: %1").arg(token), column + modifierStart + closeBracket);
             return;
         }
 

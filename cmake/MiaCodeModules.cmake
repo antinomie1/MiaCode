@@ -76,6 +76,7 @@ miacode_add_module(miacode_chart
         src/core/chart/document/SimaiTimingMetadata.h
         src/core/chart/model/TimelineData.h
         src/core/chart/model/TimelineMarkerOffset.h
+        src/core/chart/parser/NoteDuration.h
         src/core/chart/parser/SimaiCommentScan.cpp
         src/core/chart/parser/SimaiCommentScan.h
         src/core/chart/alpha/AlphaNoiseInput.cpp

@@ -1,6 +1,7 @@
 #include "timeline/model/Model.h"
 
 #include "core/chart/alpha/AlphaSource.h"
+#include "core/chart/parser/NoteDuration.h"
 #include <QTextBlock>
 #include <QTextDocument>
 
@@ -259,166 +260,8 @@ QString tokenInsideBrackets(const QString& token)
     return token.mid(open + 1, close - open - 1);
 }
 
-double parseHoldDurationSignature(const QString& signature, double bpm, bool* ok)
-{
-    bool localOk = false;
-    auto* okOut = ok != nullptr ? ok : &localOk;
-    *okOut = false;
-
-    if (signature.isEmpty()) {
-        return 0.0;
-    }
-
-    // Mirror the authoritative SimaiParser hold-duration grammar so the Timeline
-    // shows the same hold length the renderer uses:
-    //   [beats:num]       beat fraction at the current BPM
-    //   [#seconds]        absolute seconds
-    //   [tempo#beats:num] beat fraction at a temporary BPM
-    //   [tempo#seconds]   absolute seconds (fallback when the tail is not a fraction)
-    const QStringList hashParts = signature.split(QLatin1Char('#'), Qt::KeepEmptyParts);
-    if (hashParts.size() > 2) {
-        return 0.0;
-    }
-
-    const auto parseBeatFraction = [](const QString& text, double useBpm, bool* fractionOk) -> double {
-        *fractionOk = false;
-        const int colon = text.indexOf(QLatin1Char(':'));
-        if (colon < 0) {
-            return 0.0;
-        }
-        bool beatsOk = false;
-        bool numOk = false;
-        const int beats = text.left(colon).toInt(&beatsOk);
-        const int num = text.mid(colon + 1).toInt(&numOk);
-        if (!beatsOk || !numOk || beats <= 0 || useBpm <= 0.0) {
-            return 0.0;
-        }
-        *fractionOk = true;
-        return 240.0 * static_cast<double>(num) / (useBpm * static_cast<double>(beats));
-    };
-
-    if (hashParts.size() == 2) {
-        if (hashParts.at(0).isEmpty()) {
-            bool secondsOk = false;
-            const double seconds = hashParts.at(1).toDouble(&secondsOk);
-            if (!secondsOk) {
-                return 0.0;
-            }
-            *okOut = true;
-            return qMax(0.0, seconds);
-        }
-
-        bool tempBpmOk = false;
-        const double tempBpm = hashParts.at(0).toDouble(&tempBpmOk);
-        if (!tempBpmOk) {
-            return 0.0;
-        }
-        bool fractionOk = false;
-        const double beatsDuration = parseBeatFraction(hashParts.at(1), tempBpm, &fractionOk);
-        if (fractionOk) {
-            *okOut = true;
-            return beatsDuration;
-        }
-        bool secondsOk = false;
-        const double seconds = hashParts.at(1).toDouble(&secondsOk);
-        if (!secondsOk) {
-            return 0.0;
-        }
-        *okOut = true;
-        return qMax(0.0, seconds);
-    }
-
-    bool fractionOk = false;
-    const double beatsDuration = parseBeatFraction(signature, bpm, &fractionOk);
-    if (fractionOk) {
-        *okOut = true;
-        return beatsDuration;
-    }
-    return 0.0;
-}
-
-bool parseSlideWaitAndDuration(const QString& signature, double bpm, double* waitSecond, double* durationSecond)
-{
-    if (waitSecond == nullptr || durationSecond == nullptr || signature.isEmpty()) {
-        return false;
-    }
-
-    *waitSecond = 0.0;
-    *durationSecond = 0.0;
-    const auto parseFraction = [](const QString& text, double useBpm, double* outSeconds) -> bool {
-        const int colon = text.indexOf(QLatin1Char(':'));
-        if (colon <= 0 || colon >= text.size() - 1) {
-            return false;
-        }
-        bool beatsOk = false;
-        bool numOk = false;
-        const int beats = text.left(colon).toInt(&beatsOk);
-        const int num = text.mid(colon + 1).toInt(&numOk);
-        if (!beatsOk || !numOk || beats <= 0 || useBpm <= 0.0) {
-            return false;
-        }
-        *outSeconds = 240.0 * static_cast<double>(num) / (useBpm * static_cast<double>(beats));
-        return true;
-    };
-
-    if (signature.contains(QStringLiteral("###")) || signature.count(QLatin1Char('#')) > 3) {
-        return false;
-    }
-
-    const int doubleHashIndex = signature.indexOf(QStringLiteral("##"));
-    if (doubleHashIndex >= 0) {
-        bool waitOk = false;
-        const double explicitWait = signature.left(doubleHashIndex).toDouble(&waitOk);
-        if (!waitOk) {
-            return false;
-        }
-        *waitSecond = std::max(0.0, explicitWait);
-        const QString tail = signature.mid(doubleHashIndex + 2);
-        const int hashIndex = tail.indexOf(QLatin1Char('#'));
-        if (hashIndex >= 0) {
-            bool bpmOk = false;
-            const double tempBpm = tail.left(hashIndex).toDouble(&bpmOk);
-            if (!bpmOk || tempBpm <= 0.0) {
-                return false;
-            }
-            return parseFraction(tail.mid(hashIndex + 1), tempBpm, durationSecond);
-        }
-        if (parseFraction(tail, bpm, durationSecond)) {
-            return true;
-        }
-        bool durationOk = false;
-        const double seconds = tail.toDouble(&durationOk);
-        if (!durationOk) {
-            return false;
-        }
-        *durationSecond = std::max(0.0, seconds);
-        return true;
-    }
-
-    const int hashIndex = signature.indexOf(QLatin1Char('#'));
-    if (hashIndex >= 0) {
-        bool bpmOk = false;
-        const double tempBpm = signature.left(hashIndex).toDouble(&bpmOk);
-        if (!bpmOk || tempBpm <= 0.0) {
-            return false;
-        }
-        *waitSecond = 60.0 / tempBpm;
-        const QString tail = signature.mid(hashIndex + 1);
-        if (parseFraction(tail, tempBpm, durationSecond)) {
-            return true;
-        }
-        bool durationOk = false;
-        const double seconds = tail.toDouble(&durationOk);
-        if (!durationOk) {
-            return false;
-        }
-        *durationSecond = std::max(0.0, seconds);
-        return true;
-    }
-
-    *waitSecond = 60.0 / std::max(1.0, bpm);
-    return parseFraction(signature, bpm, durationSecond);
-}
+using miacode::simai::parseHoldDurationSignature;
+using miacode::simai::parseSlideWaitAndDuration;
 
 bool extractSlideTiming(const QString& slideCore, double bpm, double* waitSecond, double* durationSecond)
 {
@@ -509,14 +352,18 @@ bool parseTouchSuffix(
     const auto parseModifierPart = [hasHold, hasFirework, hasBreak, hasMine](const QString& modifiers) -> bool {
         for (QChar ch : modifiers) {
             if (ch == QLatin1Char('h')) {
+                if (*hasHold) return false;
                 *hasHold = true;
             } else if (ch == QLatin1Char('f')) {
+                if (*hasFirework) return false;
                 *hasFirework = true;
             } else if (ch == QLatin1Char('b')) {
+                if (*hasBreak) return false;
                 *hasBreak = true;
             } else if (ch == QLatin1Char('m')) {
+                if (*hasMine) return false;
                 *hasMine = true;
-            } else if (ch == QLatin1Char('x') || ch.isSpace()) {
+            } else if (ch.isSpace()) {
                 continue;
             } else {
                 return false;
@@ -939,11 +786,11 @@ bool Model::parseNoteToken(
         return false;
     }
 
-    const bool slideLike = token.contains(QLatin1Char('['))
-        && (token.contains(QLatin1Char('-')) || token.contains(QLatin1Char('^')) || token.contains(QLatin1Char('v'))
-            || token.contains(QLatin1Char('<')) || token.contains(QLatin1Char('>')) || token.contains(QLatin1Char('V'))
-            || token.contains(QLatin1Char('p')) || token.contains(QLatin1Char('q')) || token.contains(QLatin1Char('s'))
-            || token.contains(QLatin1Char('z')) || token.contains(QLatin1Char('w')));
+    const int firstDuration = token.indexOf(u'[');
+    const auto head = firstDuration < 0 ? QStringView{} : QStringView(token).left(firstDuration);
+    const bool slideLike = std::any_of(head.cbegin(), head.cend(), [](QChar c) {
+        return QStringView(u"-^v<>Vpqszw").contains(c);
+    });
     if (slideLike) {
         int modifierCount = 0;
         SlideHeadModifierState modifierState;

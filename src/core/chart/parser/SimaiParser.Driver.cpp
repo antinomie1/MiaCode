@@ -291,6 +291,8 @@ const QHash<QString, QString>& zhExactMap()
         {QStringLiteral("A note head accepts only one m"), QStringLiteral("音符头的 Mine 标记 m 只能写一次")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("每个音符只能写一个烟花标记 f")},
+        {QStringLiteral("Write each Touch modifier only once"), QStringLiteral("每个 Touch 修饰符只能写一次")},
+        {QStringLiteral("Expected a lane from 1 to 8 after A, B, D or E"), QStringLiteral("A、B、D、E 区后须写 1 到 8 的位置编号")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("滑条的烟花标记 f 必须写在起点后，不能写在轨迹上")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("note未指定分音")},
         {kInvalidBeatValue(), QStringLiteral("分拍数值无效")},
@@ -355,6 +357,8 @@ const QHash<QString, QString>& jaExactMap()
         {QStringLiteral("A note head accepts only one m"), QStringLiteral("始点の Mine 記号 m は 1 回だけ書いてください")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("花火の f はノーツごとに 1 回だけ書いてください")},
+        {QStringLiteral("Write each Touch modifier only once"), QStringLiteral("タッチの各修飾子は 1 回だけ指定してください")},
+        {QStringLiteral("Expected a lane from 1 to 8 after A, B, D or E"), QStringLiteral("A、B、D、E エリアの後に 1～8 の番号を指定してください")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("花火の f はスライドの始点の直後に書いてください")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("ノートに分音が指定されていません")},
         {kInvalidBeatValue(), QStringLiteral("分音数の値が無効です")},
@@ -616,8 +620,12 @@ void parseNoiseZone(ParseState* state, const QString& token, int line, int colum
     const QString pad = token.mid(1, end - 1).toUpper();
     if (pad != u"C" && (pad.size() != 2 || !QStringView(u"ABDE").contains(pad.front())
                          || !isDigitLane(pad.back()))) {
-        const int bad = column + (pad.isEmpty() ? 0 :
-            (pad.size() >= 2 && QStringView(u"ABCDE").contains(pad.front()) ? 2 : 1));
+        int valid = 1;
+        if (!pad.isEmpty() && QStringView(u"ABCDE").contains(pad.front())) {
+            ++valid;
+            if (pad.front() != u'C' && pad.size() >= 2 && isDigitLane(pad.at(1))) ++valid;
+        }
+        const int bad = column + qMin(valid, end - 1);
         appendTokenError(state, line, bad, QStringLiteral("Expected A1-A8, B1-B8, C, D1-D8 or E1-E8 after X"),
                          qMax(bad, column + end - 1));
         return;
@@ -629,7 +637,7 @@ void parseNoiseZone(ParseState* state, const QString& token, int line, int colum
     if (bracket >= 0) {
         const auto length = token.mid(bracket + 1, token.size() - bracket - 2);
         bool ok = false;
-        if (token.endsWith(u']') && !length.contains(u'-'))
+        if (token.endsWith(u']'))
             duration = parseHoldDurationSignature(length, state->bpm, &ok);
         if (!ok || !std::isfinite(duration) || duration < 0) {
             appendTokenError(state, line, column + bracket,
@@ -661,8 +669,52 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
         return;
     }
 
+    // Image paths can contain m, f, full-width punctuation and slashes.
+    // Parse annotations before checking modifier runs on the base token.
+    if (token.startsWith(u'X')) {
+        parseNoiseZone(state, token, lineNumber, column);
+        return;
+    }
+    if (token.contains(u"~[")) {
+        const auto inheritance = miacode::alpha::parseInheritance(token, state->second, state->bpm,
+                                                                  parseSlideWaitAndDuration);
+        if (!inheritance.error.isEmpty()) {
+            const int start = column + inheritance.offset;
+            appendTokenError(state, lineNumber, start, inheritance.error, start + inheritance.length - 1);
+            return;
+        }
+        const int first = state->result.noteMarkers.size();
+        const int errors = state->result.errors.size();
+        const int warnings = state->result.warnings.size();
+        parseToken(state, inheritance.baseToken, lineNumber, column, groupIndices);
+        // Base parsing sees only the note. Translate any diagnostics back
+        // across the removed annotations in the original UTF-16 source.
+        const auto restoreColumns = [&](QVector<SimaiMessage>& messages, int begin) {
+            for (int i = begin; i < messages.size(); ++i) {
+                auto& message = messages[i];
+                message.col = column + inheritance.sourceOffset(message.col - column);
+                message.endCol = column + inheritance.sourceOffset(message.endCol - column);
+            }
+        };
+        restoreColumns(state->result.errors, errors);
+        restoreColumns(state->result.warnings, warnings);
+        int branch = 0;
+        for (int i = first; i < state->result.noteMarkers.size(); ++i) {
+            auto& marker = state->result.noteMarkers[i];
+            miacode::alpha::applyInheritance(marker, inheritance, branch);
+            if (marker.type == u"slide" || marker.type == u"wifi") ++branch;
+            state->result.durationSeconds = qMax(state->result.durationSeconds, marker.endSecond);
+        }
+        return;
+    }
+
     if (const QString fullwidthIssue = detectFullwidthSyntaxIssueMessage(token); !fullwidthIssue.isEmpty()) {
         appendTokenError(state, lineNumber, column, fullwidthIssue, column + token.size() - 1);
+        return;
+    }
+
+    if (miacode::alpha::isExtendedSlide(token)) {
+        parseAlphaSlide(state, token, lineNumber, column, groupIndices);
         return;
     }
 
@@ -693,33 +745,6 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
                 firework = true;
             }
         }
-    }
-
-    if (token.startsWith(u'X')) {
-        parseNoiseZone(state, token, lineNumber, column);
-        return;
-    }
-    if (token.contains(u"~[")) {
-        const auto inheritance = miacode::alpha::parseInheritance(token, state->second, state->bpm,
-                                                                  parseSlideWaitAndDuration);
-        if (!inheritance.error.isEmpty()) {
-            const int start = column + inheritance.offset;
-            appendTokenError(state, lineNumber, start, inheritance.error, start + inheritance.length - 1);
-            return;
-        }
-        const int first = state->result.noteMarkers.size();
-        parseToken(state, inheritance.baseToken, lineNumber, column, groupIndices);
-        for (int i = first; i < state->result.noteMarkers.size(); ++i) {
-            auto& marker = state->result.noteMarkers[i];
-            miacode::alpha::applyInheritance(marker, inheritance);
-            state->result.durationSeconds = qMax(state->result.durationSeconds, marker.endSecond);
-        }
-        return;
-    }
-
-    if (miacode::alpha::isExtendedSlide(token)) {
-        parseAlphaSlide(state, token, lineNumber, column, groupIndices);
-        return;
     }
 
     // Strict-only character-placement checks. Emit before dispatching so
@@ -757,6 +782,11 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
 
     if (isTouchPrefix(token)) {
         parseTouchToken(state, token, lineNumber, column, groupIndices);
+        return;
+    }
+    if (token != u"E" && QStringView(u"ABDE").contains(token.front())) {
+        appendTokenError(state, lineNumber, column + (token.size() > 1 ? 1 : 0),
+                         QStringLiteral("Expected a lane from 1 to 8 after A, B, D or E"));
         return;
     }
     if (isDigitLane(token.at(0))) {
@@ -1240,7 +1270,9 @@ SimaiParseResult parseInternal(
             if (ch == u'~') {
                 const int end = miacode::alpha::decorationEnd(line, i);
                 if (end >= 0) {
+                    if (token.isEmpty()) tokenColumn = i + 1;
                     token.append(line.mid(i, end - i + 1));
+                    if (strictMode) std::fill_n(lines[lineIndex].begin() + i, end - i + 1, u' ');
                     i = end;
                     continue;
                 }
@@ -1743,23 +1775,9 @@ QString validationSeverityPrefix(SimaiValidationSeverity severity, SimaiValidati
 
 bool SimaiParser::isValidHoldDurationSignature(const QString& signature)
 {
-    bool ok = false;
-    const double duration = parseHoldDurationSignature(signature, 120.0, &ok);
-    if (!ok || !std::isfinite(duration)) return false;
-    const QStringList parts = signature.split(QLatin1Char('#'));
-    if (parts.size() == 2) {
-        if (!parts.first().isEmpty()) {
-            bool bpmOk = false;
-            const double bpm = parts.first().toDouble(&bpmOk);
-            if (!bpmOk || !std::isfinite(bpm) || bpm <= 0.0) return false;
-        }
-        if (!parts.last().contains(QLatin1Char(':'))) {
-            bool secondsOk = false;
-            const double seconds = parts.last().toDouble(&secondsOk);
-            if (!secondsOk || !std::isfinite(seconds)) return false;
-        }
-    }
-    return true;
+    bool valid = false;
+    parseHoldDurationSignature(signature, 120., &valid);
+    return valid;
 }
 
 SimaiParseResult SimaiParser::parseForTimeline(

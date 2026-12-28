@@ -20,6 +20,7 @@ struct Message {
 
 constexpr Message invalid{"Expected ~[image], ~[distance] or ~[slide]", "应写成 ~[图片]、~[距离] 或 ~[滑条]", "~[画像]、~[距離] または ~[スライド] を指定してください"};
 constexpr Message image{"Expected a relative PNG/JPG/JPEG path without '..'", "图片需要相对路径，仅支持 PNG/JPG/JPEG，不能含 '..'", "画像は '..' を含まない PNG/JPG/JPEG の相対パスです"};
+constexpr Message cluster{"Decorate one note at a time, separating notes with /", "请用 / 分开音符，再分别指定 ~[]", "ノーツを / で区切り、それぞれに ~[] を指定してください"};
 constexpr Message duplicate{"Duplicate image for the same note", "同一音符不能重复指定图片", "同じノーツに画像を複数指定できません"};
 constexpr Message distance{"Touch distance must be between 0 and 10", "Touch 距离应为 0 到 10", "タッチ距離は 0～10 です"};
 constexpr Message directed{"Distance is only valid on A/B/D/E touches", "距离仅支持 A、B、D、E 区普通 Touch", "距離は A、B、D、E の通常タッチにのみ指定できます"};
@@ -164,12 +165,30 @@ QString transformCarrier(QStringView token, chart_transform::ChartTransformOp op
 
 }  // namespace
 
+int Inheritance::sourceOffset(int baseOffset) const
+{
+    int result = baseOffset;
+    for (const auto& [position, length] : annotations) {
+        if (position > baseOffset) break;
+        result += length;
+    }
+    return result;
+}
+
 Inheritance parseInheritance(QStringView token, double second, double bpm, SlideTimingParser parseTiming)
 {
     Inheritance result;
     QVector<Suffix> suffixes;
     if (!extract(token, result, suffixes)) return result;
+    if (!suffixes.isEmpty() && result.baseToken.size() > 1
+        && std::all_of(result.baseToken.cbegin(), result.baseToken.cend(),
+            [](QChar ch) { return ch >= u'1' && ch <= u'8'; })) {
+        result.error = QString::fromUtf8(cluster.en);
+        result.offset = suffixes.front().offset;
+        return result;
+    }
     for (const auto& suffix : std::as_const(suffixes)) {
+        result.annotations.append({suffix.baseOffset, int(suffix.body.size()) + 3});
         result.offset = suffix.offset + 2;
         result.length = int(suffix.body.size());
         if (suffix.trajectory()) {
@@ -193,24 +212,30 @@ Inheritance parseInheritance(QStringView token, double second, double bpm, Slide
             result.touchRadius = radius;
             continue;
         }
-        const bool track = slideShape(QStringView(result.baseToken).left(suffix.baseOffset));
-        auto& target = track ? result.trackImagePath : result.headImagePath;
+        // A same-head group shares a head, but each * branch has its own trail.
+        const auto preceding = QStringView(result.baseToken).left(suffix.baseOffset);
+        const int branch = slideShape(preceding) ? int(preceding.count(u'*')) : -1;
+        if (branch >= result.trackImages.size()) result.trackImages.resize(branch + 1);
+        auto& target = branch < 0 ? result.headImagePath : result.trackImages[branch];
         if (!target.isEmpty()) {
             result.error = QString::fromUtf8(duplicate.en);
             break;
         }
         if (!imagePath(suffix.body, target)) {
-            result.error = QString::fromUtf8(image.en);
+            const bool missingDuration = !suffix.body.contains(u'.') && slideShape(suffix.body)
+                && QStringView(u"12345678ABCDE").contains(suffix.body.front());
+            result.error = QString::fromUtf8(missingDuration ? pathOnly.en : image.en);
             break;
         }
     }
     return result;
 }
 
-void applyInheritance(TimelineNoteMarker& marker, const Inheritance& inheritance)
+void applyInheritance(TimelineNoteMarker& marker, const Inheritance& inheritance, int branch)
 {
     marker.headImagePath = inheritance.headImagePath;
-    marker.trackImagePath = inheritance.trackImagePath;
+    if (marker.type == u"slide" || marker.type == u"wifi")
+        marker.trackImagePath = inheritance.trackImages.value(branch);
     marker.touchRadius = inheritance.touchRadius;
     if (inheritance.trajectory.isEmpty()) return;
     marker.borrowedPath = true;
@@ -234,7 +259,7 @@ QPointF displayTouchPoint(const TimelineNoteMarker& marker)
 
 QString localizeInheritanceError(const QString& message, bool japanese)
 {
-    for (const auto* item : {&invalid, &image, &duplicate, &distance, &directed, &pathOnly, &route, &wifi})
+    for (const auto* item : {&invalid, &image, &cluster, &duplicate, &distance, &directed, &pathOnly, &route, &wifi})
         if (message == QLatin1StringView(item->en))
             return QString::fromUtf8(japanese ? item->ja : item->zh);
     return localizePathError(message, japanese);

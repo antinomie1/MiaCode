@@ -16,6 +16,9 @@ QString maskCommands(QString text)
         if (QStringView(source).mid(i, 2) == u"||") {
             i = text.indexOf(u'\n', i);
             if (i < 0) break;
+        } else if (text.at(i) == u'~') {
+            const int end = decorationEnd(source, i);
+            if (end >= 0) i = end;
         } else if (startsCommand(source, i)) {
             const int close = commandEnd(source, i);
             if (close < 0) continue;
@@ -70,6 +73,9 @@ int commandAt(QStringView text, int position)
             const int close = text.indexOf(u"*|", i + 2);
             if (close < 0) break;
             i = close + 1;
+        } else if (text.at(i) == u'~') {
+            const int end = decorationEnd(text, i);
+            if (end >= 0) i = end;
         } else if (startsCommand(text, i)) {
             const int close = commandEnd(text, i);
             const int end = close < 0 ? unfinishedCommandEnd(text, i) : close;
@@ -93,6 +99,9 @@ QStringList chartLines(const QString& text)
             lines.append(text.mid(start, i - start));
             start = i + 1;
             comment = false;
+        } else if (!comment && text.at(i) == u'~') {
+            const int end = decorationEnd(text, i);
+            if (end >= 0) i = end;
         } else if (!comment && startsCommand(text, i)) {
             const int close = commandEnd(text, i);
             if (close >= 0) i = close;

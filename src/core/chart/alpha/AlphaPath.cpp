@@ -3,6 +3,7 @@
 #include "core/chart/alpha/AlphaPathInternal.h"
 
 #include "common/TaskCancellation.h"
+#include "core/chart/parser/NoteDuration.h"
 
 #include <algorithm>
 #include <cmath>
@@ -92,7 +93,7 @@ public:
 
     bool read(PathResult& result)
     {
-        if (!position(head)) return reject(result, Error::Start, 0);
+        if (!position(head)) return reject(result, Error::Start, at_);
         const int headEnd = at_;
         while (isModifier(peek())) {
             const QChar c = peek();
@@ -297,6 +298,7 @@ bool timings(const Reader& reader, double bpm, SlideTimingParser parseTiming, bo
         fail(result, Error::MissingDuration, last.shapeOffset);
         return false;
     }
+    double end = marker.second;
     for (const Segment& segment : segments) {
         if (segment.durationOffset < 0) continue;
         if (touchGeometry && &segment != &last) {
@@ -313,7 +315,9 @@ bool timings(const Reader& reader, double bpm, SlideTimingParser parseTiming, bo
         } else if (parseTiming && !signature.startsWith(u'-')) {
             valid = parseTiming(signature, bpm, &wait, &duration);
         }
-        if (!valid || !std::isfinite(wait) || !std::isfinite(duration) || wait < 0 || duration <= 0) {
+        if (marker.slideSegmentDurations.isEmpty()) end += wait;
+        end += duration;
+        if (!valid || !simai::fitsJudgeClock(wait) || duration <= 0 || !simai::fitsJudgeClock(end)) {
             fail(result, Error::BadDuration, segment.durationOffset, int(segment.duration.size()) + 2);
             return false;
         }

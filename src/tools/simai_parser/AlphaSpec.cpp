@@ -60,6 +60,60 @@ int main(int argc, char** argv)
         expect(stats.hudStatsAt(1).judgments.miss == 1, "a simulated press in the mine window is a miss");
     }
 
+    {
+        const auto decorated = QStringLiteral(
+            "(120){4}1~[img/main.png],1m~[img/mine.png],1~[画像/夜（１）.jpg],1~[img/@{5}.jpg],"
+            "1~[img/head.png]-5~[img/alpha.png][8:1]*-7~[img/omega.png][8:1],E");
+        const auto rotated = transformChartText(decorated, ChartTransformOp::Rotate180);
+        expect(rotated.contains(u"5~[img/@{5}.jpg]") && rotated.contains(u"5m~[img/mine.png]"),
+               "image names cannot introduce modifiers or stream markers");
+        for (const auto& text : {decorated, rotated, normalizeChartText(decorated).text}) {
+            const auto result = SimaiParser::validateSyntax(text);
+            const auto& notes = result.noteMarkers;
+            expect(result.ok && notes.size() == 6 && notes[0].headImagePath == u"img/main.png"
+                       && notes[1].isMine && notes[1].headImagePath == u"img/mine.png"
+                       && notes[2].headImagePath == u"画像/夜（１）.jpg" && notes[3].headImagePath == u"img/@{5}.jpg",
+                   "preserve skin annotations through chart operations");
+            for (const auto& note : notes) {
+                if (note.type != u"slide") continue;
+                const bool first = note.endLane == 5 || note.endLane == 1;
+                expect(note.headImagePath == u"img/head.png"
+                           && note.trackImagePath == (first ? u"img/alpha.png" : u"img/omega.png"),
+                       "same-head branches own separate track images");
+            }
+        }
+        const auto mines = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}1mP35m[8:1],1mA3B5K7m[8:1],1dmQ05dm[8:1],E"));
+        expect(mines.ok && mines.noteMarkers.size() == 3, "independent head and trail mine modifiers");
+        for (const auto& note : mines.noteMarkers)
+            expect(note.headMine && note.trackMine, "both halves must remain mines");
+    }
+    {
+        for (const auto& token : {QStringLiteral("1~[星🌟.png]$$$"), QStringLiteral("1m~[img/mine.png]m"),
+                                 QStringLiteral("A1~[星🌟.png]x"), QStringLiteral("A1~[星🌟.png]-E9[8:1]")}) {
+            const auto line = QStringLiteral("2,") + token + QStringLiteral(",3,");
+            const int at = token.endsWith(u']') ? line.indexOf(u'9') : line.lastIndexOf(u',', line.size() - 2) - 1;
+            const auto bad = SimaiParser::validateSyntax(QStringLiteral("(120){4}\n") + line + QStringLiteral("\nE"));
+            expect(bad.errors.size() == 1 && bad.errors[0].line == 2 && bad.errors[0].col == at + 1
+                       && bad.errors[0].endCol == at + 1 && bad.noteMarkers.size() == 2,
+                   "map diagnostics back to the UTF-16 source after ~[] in " + line);
+        }
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}A1bb,B1hh[8:1],Cbh[8:1]b,XA1[#NaN],XB1[0#0.25],E1h[#inf],D1h[4:-1],"
+            "1dP35d[NaN##8:1],A1-A3[1e308##1e308],1~[img/tap.png]2,3,E"));
+        expect(bad.errors.size() == 10 && bad.noteMarkers.size() == 1 && bad.noteMarkers[0].second == 5.,
+               "invalid modifiers or lengths must not poison subsequent beats");
+        const auto legacy = SimaiParser::validateSyntax(QStringLiteral("(120){4}1-5[-0.1##8:1],E"));
+        expect(legacy.ok && legacy.noteMarkers.size() == 1 && legacy.noteMarkers[0].slideTraceSecond == 0.,
+               "legacy slides retain their negative wait clamp");
+        const auto lengths = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}B1h[0.2##4:1],XA1[#1e-3],1dh[0##180#4:1],1dh[#1e-3],E"));
+        const auto& notes = lengths.noteMarkers;
+        expect(lengths.ok && notes.size() == 4 && notes[0].endSecond == .5
+                   && qAbs(notes[1].endSecond - .501) < 1e-8 && qAbs(notes[2].endSecond - 4. / 3.) < 1e-8
+                   && qAbs(notes[3].endSecond - 1.501) < 1e-8, "shared Hold and X duration grammar");
+    }
+
     const auto fake = SimaiParser::validateSyntax(QStringLiteral(
         "(120){4}<FAKE*True>1/1/1/2h[4:1]/Chf[4:1]/3-7[4:1]/4w8[4:1],E"));
     expect(fake.ok && fake.noteMarkers.size() == 7, "FAKE must leave visual notes intact");

@@ -4,6 +4,7 @@
 #include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
+#include "core/chart/parser/NoteDuration.h"
 #include "common/TaskCancellation.h"
 
 #include "common/OperationLog.h"
@@ -38,7 +39,7 @@ constexpr double kTouchDistanceA = 540.0 * 400.0 / 1080.0;
 constexpr double kTouchDistanceB = kTouchDistanceA * 2.2 / 4.0;
 constexpr double kTouchDistanceD = kTouchDistanceA * 4.1 / 4.0;
 constexpr double kTouchDistanceE = kTouchDistanceA * 3.1 / 4.0;
-constexpr double kJudgeTps = 180.0;
+constexpr double kJudgeTps = miacode::simai::kJudgeTicksPerSecond;
 constexpr double kTapOnSlideThresholdSeconds = 1.0 / kJudgeTps;
 constexpr double kTouchOnSlideThresholdSeconds = 24.0 / kJudgeTps;
 constexpr double kTimelineEpsilon = 1e-6;
@@ -125,7 +126,10 @@ bool tokenContainsSlideShape(const QString& token)
     // missing, so slide diagnostics own those errors.
     for (int i = 1; i < token.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
-        if (isSlideShapeChar(token.at(i))) {
+        if (token.at(i) == u'[') {
+            const int close = token.indexOf(u']', i + 1);
+            if (close >= 0) i = close;
+        } else if (isSlideShapeChar(token.at(i))) {
             return true;
         }
     }
@@ -144,7 +148,8 @@ bool containsUppercaseTapBreakOrExModifier(const QString& modifiers)
 bool parseTapModifierSequence(
     const QString& prefixModifiers,
     const QString& suffixModifiers,
-    TapModifierState* state)
+    TapModifierState* state,
+    int* invalidOffset = nullptr)
 {
     if (state == nullptr) {
         return false;
@@ -156,9 +161,10 @@ bool parseTapModifierSequence(
         return false;
     }
 
-    const auto parsePart = [state](const QString& part) -> bool {
+    const auto parsePart = [state, invalidOffset](const QString& part, int offset) -> bool {
         for (int i = 0; i < part.size();) {
             miacode::task::CancellationScope::checkpoint();
+            if (invalidOffset) *invalidOffset = offset + i;
             const QChar ch = part.at(i);
             const QChar lower = ch.toLower();
             if (lower == QChar('b')) {
@@ -211,7 +217,7 @@ bool parseTapModifierSequence(
         return true;
     };
 
-    if (!parsePart(prefixModifiers) || !parsePart(suffixModifiers)) {
+    if (!parsePart(prefixModifiers, 0) || !parsePart(suffixModifiers, prefixModifiers.size())) {
         return false;
     }
     if (state->hasHold && state->tapUsesStarMaterial) {
@@ -416,7 +422,8 @@ bool parseTouchSuffix(
     bool* hasBreak,
     bool* hasMine,
     bool* hasNonCanonicalHoldModifierPlacement,
-    QString* errorMessage)
+    QString* errorMessage,
+    int& errorOffset)
 {
     if (durationSignature == nullptr
         || hasHold == nullptr
@@ -465,40 +472,39 @@ bool parseTouchSuffix(
         *durationSignature = suffix.mid(openBracket + 1, closeBracket - openBracket - 1);
     }
 
-    auto parseModifierPart = [token, hasHold, hasFirework, hasBreak, hasMine, errorMessage](const QString& modifierPart) {
-        for (QChar ch : modifierPart) {
+    auto parseModifierPart = [&](const QString& modifiers, int offset) {
+        for (int i = 0; i < modifiers.size(); ++i) {
             miacode::task::CancellationScope::checkpoint();
-            if (ch == QChar('h')) {
-                *hasHold = true;
-            } else if (ch == QChar('f')) {
-                *hasFirework = true;
-            } else if (ch == QChar('b')) {
-                *hasBreak = true;
-            } else if (ch == QChar('m')) {
-                *hasMine = true;
-            } else if (!ch.isSpace()) {
-                *errorMessage = QString("Invalid touch modifier: %1").arg(token);
+            const auto ch = modifiers.at(i);
+            if (ch.isSpace()) continue;
+            auto* flag = ch == u'h' ? hasHold : ch == u'f' ? hasFirework
+                : ch == u'b' ? hasBreak : ch == u'm' ? hasMine : nullptr;
+            if (!flag || *flag) {
+                errorOffset = offset + i;
+                *errorMessage = flag ? QStringLiteral("Write each Touch modifier only once")
+                                     : QString("Invalid touch modifier: %1").arg(token);
                 return false;
             }
+            *flag = true;
         }
         return true;
     };
 
-    if (!parseModifierPart(prefixModifierPart)) {
-        return false;
-    }
+    if (!parseModifierPart(prefixModifierPart, prefixLength)) return false;
     if (!suffixModifierPart.isEmpty()) {
         *hasNonCanonicalHoldModifierPlacement = true;
         if (suffixModifierPart.contains(QChar('h'), Qt::CaseInsensitive)) {
+            errorOffset = prefixLength + closeBracket + 1 + suffixModifierPart.indexOf(u'h', 0, Qt::CaseInsensitive);
             *errorMessage = QString("Invalid touch token: %1").arg(token);
             return false;
         }
     }
-    if (!parseModifierPart(suffixModifierPart)) {
+    if (!parseModifierPart(suffixModifierPart, prefixLength + closeBracket + 1)) {
         return false;
     }
 
     if (openBracket >= 0 && !*hasHold) {
+        errorOffset = prefixLength + openBracket;
         *errorMessage = QString("Touch duration requires 'h': %1").arg(token);
         return false;
     }
@@ -581,175 +587,8 @@ QPointF touchPointForToken(const QString& token)
     );
 }
 
-double parseHoldDurationSignature(const QString& signature, double bpm, bool* ok)
-{
-    *ok = false;
-    if (signature.isEmpty()) {
-        return 0.0;
-    }
-
-    const QStringList hashParts = signature.split('#');
-    if (hashParts.size() > 2) {
-        return 0.0;
-    }
-
-    const auto parseBeatFraction = [](const QString& text, double useBpm, bool* localOk) -> double {
-        *localOk = false;
-        const int colon = text.indexOf(':');
-        if (colon < 0) {
-            return 0.0;
-        }
-        bool beatsOk = false;
-        bool numOk = false;
-        const int beats = text.left(colon).toInt(&beatsOk);
-        const int num = text.mid(colon + 1).toInt(&numOk);
-        if (!beatsOk || !numOk || beats <= 0 || useBpm <= 0.0) {
-            return 0.0;
-        }
-        *localOk = true;
-        return 240.0 * static_cast<double>(num) / (useBpm * static_cast<double>(beats));
-    };
-
-    if (hashParts.size() == 2) {
-        if (hashParts.at(0).isEmpty()) {
-            bool secondsOk = false;
-            const double seconds = hashParts.at(1).toDouble(&secondsOk);
-            if (!secondsOk) {
-                return 0.0;
-            }
-            *ok = true;
-            return qMax(0.0, seconds);
-        }
-
-        bool tempBpmOk = false;
-        const double tempBpm = hashParts.at(0).toDouble(&tempBpmOk);
-        if (!tempBpmOk) {
-            return 0.0;
-        }
-
-        bool localOk = false;
-        const double beatsDuration = parseBeatFraction(hashParts.at(1), tempBpm, &localOk);
-        if (localOk) {
-            *ok = true;
-            return beatsDuration;
-        }
-
-        bool secondsOk = false;
-        const double seconds = hashParts.at(1).toDouble(&secondsOk);
-        if (!secondsOk) {
-            return 0.0;
-        }
-        *ok = true;
-        return qMax(0.0, seconds);
-    }
-
-    bool localOk = false;
-    const double beatsDuration = parseBeatFraction(signature, bpm, &localOk);
-    if (localOk) {
-        *ok = true;
-        return beatsDuration;
-    }
-    return 0.0;
-}
-
-bool parseSlideWaitAndDuration(const QString& signature, double bpm, double* waitSecond, double* durationSecond)
-{
-    if (waitSecond == nullptr || durationSecond == nullptr || signature.isEmpty()) {
-        return false;
-    }
-
-    *waitSecond = 0.0;
-    *durationSecond = 0.0;
-
-    const auto parseFraction = [](const QString& text, double useBpm, double* outSeconds) -> bool {
-        if (outSeconds == nullptr || useBpm <= 0.0) {
-            return false;
-        }
-        const int colon = text.indexOf(':');
-        if (colon < 0) {
-            return false;
-        }
-        bool beatsOk = false;
-        bool numOk = false;
-        const int beats = text.left(colon).toInt(&beatsOk);
-        const int num = text.mid(colon + 1).toInt(&numOk);
-        if (!beatsOk || !numOk || beats <= 0) {
-            return false;
-        }
-        *outSeconds = 240.0 * static_cast<double>(num) / (useBpm * static_cast<double>(beats));
-        return true;
-    };
-    const auto storePositiveDuration = [durationSecond](double seconds) -> bool {
-        if (durationSecond == nullptr || seconds <= 0.0) {
-            return false;
-        }
-        *durationSecond = seconds;
-        return true;
-    };
-    const auto parsePositiveFraction = [&parseFraction, &storePositiveDuration](const QString& text, double useBpm) -> bool {
-        double seconds = 0.0;
-        return parseFraction(text, useBpm, &seconds) && storePositiveDuration(seconds);
-    };
-
-    if (signature.contains("###") || signature.count('#') > 3) {
-        return false;
-    }
-
-    const int doubleHashIndex = signature.indexOf("##");
-    if (doubleHashIndex >= 0) {
-        bool waitOk = false;
-        const double explicitWait = signature.left(doubleHashIndex).toDouble(&waitOk);
-        if (!waitOk) {
-            return false;
-        }
-        *waitSecond = qMax(0.0, explicitWait);
-        const QString tail = signature.mid(doubleHashIndex + 2);
-        const int hashIndex = tail.indexOf('#');
-        if (hashIndex >= 0) {
-            bool tempBpmOk = false;
-            const double tempBpm = tail.left(hashIndex).toDouble(&tempBpmOk);
-            if (!tempBpmOk) {
-                return false;
-            }
-            if (parsePositiveFraction(tail.mid(hashIndex + 1), tempBpm)) {
-                return true;
-            }
-            return false;
-        }
-        if (parsePositiveFraction(tail, bpm)) {
-            return true;
-        }
-        bool durationOk = false;
-        const double seconds = tail.toDouble(&durationOk);
-        if (!durationOk) {
-            return false;
-        }
-        return storePositiveDuration(seconds);
-    }
-
-    const int hashIndex = signature.indexOf('#');
-    if (hashIndex >= 0) {
-        bool tempBpmOk = false;
-        const double tempBpm = signature.left(hashIndex).toDouble(&tempBpmOk);
-        if (!tempBpmOk || tempBpm <= 0.0) {
-            return false;
-        }
-        *waitSecond = 60.0 / tempBpm;
-        const QString tail = signature.mid(hashIndex + 1);
-        if (parsePositiveFraction(tail, tempBpm)) {
-            return true;
-        }
-        bool durationOk = false;
-        const double seconds = tail.toDouble(&durationOk);
-        if (!durationOk) {
-            return false;
-        }
-        return storePositiveDuration(seconds);
-    }
-
-    *waitSecond = 60.0 / qMax(1.0, bpm);
-    return parsePositiveFraction(signature, bpm);
-}
+using miacode::simai::parseHoldDurationSignature;
+using miacode::simai::parseSlideWaitAndDuration;
 
 void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices, bool mergingStreams = false)
 {

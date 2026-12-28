@@ -58,6 +58,13 @@ Source scanSource(const QString& text)
             i = end;
             continue;
         }
+        if (prefix == u"~[") {
+            const int end = decorationEnd(view, i);
+            if (end >= 0) {
+                i = end + 1;
+                continue;
+            }
+        }
         if (startsCommand(text, i)) {
             const int end = commandEnd(text, i);
             if (end >= 0) {
@@ -73,7 +80,10 @@ Source scanSource(const QString& text)
             int end = i + (block ? 2 : 1);
             const int start = end;
             for (; end < length; ++end) {
-                if (startsCommand(text, end)) {
+                if (view.mid(end, 2) == u"~[") {
+                    const int close = decorationEnd(view, end);
+                    if (close >= 0) end = close;
+                } else if (startsCommand(text, end)) {
                     const int close = commandEnd(text, end);
                     if (close >= 0) end = close;
                 } else if (!block && text.at(end) == u'\n') {
