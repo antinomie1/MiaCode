@@ -131,6 +131,12 @@ AppTabPages {
             currentValue: root.values.slideEarlierOnTop
             onPicked: function(value) { root.put("slideEarlierOnTop", value) }
         }
+        AppSwitch {
+            objectName: "previewSlideShrinkAnimationSwitch"
+            text: root.labels.slideShrinkAnimation || ""
+            checked: root.values.slideShrinkAnimation === true
+            onToggled: root.put("slideShrinkAnimation", checked)
+        }
         LabeledCombo {
             objectName: "previewCenterDisplayCombo"
             label: root.labels.centerDisplay || ""

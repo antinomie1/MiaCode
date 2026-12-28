@@ -512,6 +512,7 @@ QVariantMap Session::previewRenderSettings() const
         {QStringLiteral("judgeEffectBreak"), state_.muriRenderOptions_.showChartReviewBreakJudgeOverlay},
         {QStringLiteral("judgeEffectTouch"), state_.muriRenderOptions_.showChartReviewTouchJudgeOverlay},
         {QStringLiteral("slideEarlierOnTop"), previewAppearanceValues_.slideEarlierSecondAndTextOnTop},
+        {QStringLiteral("slideShrinkAnimation"), previewAppearanceValues_.slideShrinkAnimation},
         {QStringLiteral("centerDisplay"), static_cast<int>(previewAppearanceValues_.centerDisplayMode)},
         {QStringLiteral("tapJudgeTextDistance"), static_cast<int>(previewAppearanceValues_.tapJudgeTextDistance)},
     };
@@ -624,6 +625,10 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
         if (canvas != nullptr) {
             canvas->setSlideEarlierSecondAndTextOnTop(earlierOnTop);
         }
+    } else if (key == QLatin1String("slideShrinkAnimation")) {
+        const bool enabled = value.toBool();
+        if (!applicationServices_.previewAppearance().setSlideShrinkAnimation(enabled)) return;
+        if (canvas != nullptr) canvas->setSlideShrinkAnimation(enabled);
     } else if (key == QLatin1String("centerDisplay")) {
         const auto mode = static_cast<miacode::preview_gameplay::CenterDisplayMode>(value.toInt());
         if (previewAppearanceValues_.centerDisplayMode == mode) {

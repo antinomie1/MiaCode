@@ -8,6 +8,7 @@ Rectangle {
     id: root
 
     required property var previewSession
+    property var editorSync: null
     required property var preferences
     required property var exportSession
     property bool documentAvailable: true
@@ -79,6 +80,31 @@ Rectangle {
         title: qsTrId("dialog.render_settings.preview_group")
         sidebarTitle: true
 
+        IconButton {
+            id: clickAuthoringButton
+            objectName: "clickAuthoringButton"
+            visible: !!root.editorSync && !root.exportPageActive && !root.latencyActive
+            enabled: root.documentAvailable && !!root.editorSync && root.editorSync.editorAuthoringAvailable
+            active: !!root.editorSync && root.editorSync.clickAuthoringEnabled
+            iconSource: Qt.resolvedUrl("icons/add.svg")
+            label: authoringLabelMetrics.width + renderModeButton.implicitWidth + iconWidth
+                   + 2 * (Theme.chromePadding + Theme.chromeInsetX) + 40 <= heading.width
+                   ? qsTrId("qml.preview_click_authoring") : ""
+            tooltip: qsTrId("qml.preview_click_authoring_tip")
+            Accessible.name: qsTrId("qml.preview_click_authoring")
+            Accessible.checkable: true
+            Accessible.checked: active
+            onClicked: root.editorSync.clickAuthoringEnabled = !active
+
+            TextMetrics {
+                id: authoringLabelMetrics
+                font.family: Theme.uiFont
+                font.pixelSize: Theme.headingFontSize
+                font.weight: Font.DemiBold
+                text: heading.title + qsTrId("qml.preview_click_authoring")
+            }
+        }
+
         ChromeRow {
             id: renderModeButton
             enabled: root.documentAvailable
@@ -145,6 +171,8 @@ Rectangle {
             sourceComponent: Preview.PreviewSurface {
                 anchors.fill: parent
                 runtime: previewSurfaceLoader.presenting ? root.previewSession.runtime : null
+                clickAuthoringEnabled: previewSurfaceLoader.presenting && clickAuthoringButton.visible
+                    && clickAuthoringButton.enabled && clickAuthoringButton.active && !root.previewSession.playing
                 mediaHost: root.previewSession.mediaHost
                 logger: root.previewSession
                 surfaceRole: root.detached ? "detached" : "workspace"

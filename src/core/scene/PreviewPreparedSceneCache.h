@@ -22,6 +22,7 @@ struct PreviewPreparedSceneCacheKey {
     bool showJudgeMarkers = false;
     bool showTouchTrail = false;
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
+    bool slideShrinkAnimation = miacode::preview_gameplay::kDefaultSlideShrinkAnimation;
     PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     bool showChartReviewSlideJudgeOverlay = false;
     bool showChartReviewTapJudgeOverlay = false;
@@ -39,6 +40,7 @@ struct PreviewPreparedSceneCacheKey {
             && showTouchTrail == other.showTouchTrail
             && showSlideTracks == other.showSlideTracks
             && slideEarlierSecondAndTextOnTop == other.slideEarlierSecondAndTextOnTop
+            && slideShrinkAnimation == other.slideShrinkAnimation
             && tapJudgeTextDistance == other.tapJudgeTextDistance
             && showChartReviewSlideJudgeOverlay == other.showChartReviewSlideJudgeOverlay
             && showChartReviewTapJudgeOverlay == other.showChartReviewTapJudgeOverlay

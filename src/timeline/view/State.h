@@ -69,6 +69,9 @@ public:
     void setZoomScale(double scale);
     QVector<double> zoomPresets() const;
     QVariantList zoomPresetValues() const;
+    Q_INVOKABLE void previewZoom(double scale);
+    Q_INVOKABLE void commitZoom();
+    Q_INVOKABLE void stepZoom(int steps);
     Q_INVOKABLE void applyZoomPreset(double scale);
     // Arrow/wheel stepping through the zoom presets, anchored on the viewport
     // center like every other zoom entry point.
@@ -136,6 +139,7 @@ public:
 signals:
     void renderStateChanged();
     void playheadChanged(double second);
+    void zoomCommitted();
     void zoomScaleChanged(double scale);
     // Emitted once per timeline frame from TimelineItem's afterAnimating hook, on the
     // GUI thread, immediately before the render thread syncs that frame. Playback samples
@@ -158,6 +162,7 @@ private:
     QSize effectiveViewportSize() const;
     void refreshLayoutMetrics();
     int maxHorizontalScrollValue() const;
+    void changeZoom(double scale, double anchorSecond, bool center, bool persist);
     bool centerOnSecond(double second);
     void bumpAllRevisions();
     void bumpHeaderRevision();
@@ -175,7 +180,7 @@ private:
     QVector<double> zoomPresets_;
     QStringList zoomInWheelShortcuts_{QStringLiteral("Ctrl+WheelUp")};
     QStringList zoomOutWheelShortcuts_{QStringLiteral("Ctrl+WheelDown")};
-    int zoomPresetIndex_ = 1;
+    double zoomScale_ = 0.5;
     double horizontalScrollValue_ = 0.0;
     bool playbackCadenceActive_ = false;
     double contentScale_ = 1.0;

@@ -158,6 +158,7 @@ bool usesAlphaPreview(const RuntimeContext::State& state)
 bool showPausedJudgeArea(const RuntimeContext::State& state)
 {
     if (state.playing_ || state.exportPreviewActive_) return false;
+    if (state.scene_ && state.scene_->effectPreviewActive()) return false;
     // Inspecting a paused effect needs the same PV and outline as playback.
     // Alt inverts the preference for the active chart without saving it.
     const bool showLabels = usesAlphaPreview(state)

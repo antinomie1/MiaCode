@@ -167,6 +167,16 @@ public:
     void setRetainedVideoFallbackFrame(const QImage& frame);
     void setNoteMarkers(const QVector<TimelineNoteMarker>& notes,
                         const QVector<miacode::alpha::Event>& events = {}, const QString& chartPath = {});
+    struct EffectPreview {
+        QVector<TimelineNoteMarker> notes;
+        QVector<miacode::alpha::Event> events;
+        std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> stats;
+        bool hasDecorations = false;
+    };
+    bool effectPreviewActive() const { return bool(effectPreview_); }
+    void showEffectPreview(std::shared_ptr<const EffectPreview> preview, double second);
+    void setEffectPreviewTime(double second);
+    void clearEffectPreview();
     void setProgressStatsCache(std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> cache);
     void setMuriAnalysisReport(const MuriAnalysisReport& report);
     void setMuriRenderOptions(const MuriRenderOptions& options);
@@ -193,6 +203,7 @@ public:
     void setTouchFlowSpeed(double flowSpeed);
     void setNoteFlowSpeed(double flowSpeed);
     void setSlideEarlierSecondAndTextOnTop(bool enabled);
+    void setSlideShrinkAnimation(bool enabled);
     void setTapJudgeTextDistance(PreviewTapJudgeTextDistance distance);
     void setJudgeEffectStyle(PreviewJudgeEffectStyle style);
     void setHoveredTouchPad(const QString& pad);
@@ -278,11 +289,14 @@ signals:
     void frameStateChanged();
     void hudMetricsChanged();
     void framePresented();
+    void effectPreviewActiveChanged();
+    void effectPreviewTimeChanged(double second);
     void framePreparing();
     void visibleHostRefreshRateChanged();
     void introOverlayDataChanged();
     void introOverlayStateChanged();
     void touchPadAuthoringClicked(const QString& pad, QChar separator);
+    void visualNoteClicked(const QString& pad);
 
 private:
     void refreshWindowFrameRateRequest();
@@ -310,6 +324,8 @@ private:
     QMetaObject::Connection hostScreenConnection_;
     QMetaObject::Connection hostRefreshRateConnection_;
     QSize frameSize_;
+    std::shared_ptr<const EffectPreview> effectPreview_;
+    double effectSecond_ = 0;
     miacode::preview::scene::PreviewFrameState frameState_;
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedFrameState_;
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedSceneFrameState_;

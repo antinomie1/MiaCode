@@ -220,7 +220,7 @@ bool Session::applyTouchPadAuthoringPreviewAnchor(int difficultyId, int line, in
     return true;
 }
 
-bool Session::seekPreviewToEditorLocation(int difficultyId, int line, int column)
+bool Session::seekPreviewToEditorLocation(int difficultyId, int line, int column, bool preservePlayback)
 {
     if (!hasActiveDifficulty() || difficultyId != activeDifficultyId_) {
         return false;
@@ -228,6 +228,13 @@ bool Session::seekPreviewToEditorLocation(int difficultyId, int line, int column
     double second = 0.0;
     if (!resolveTimelineSecondForCursor(qMax(1, line), qMax(1, column), &second)) {
         return false;
+    }
+    if (preservePlayback && playing_) {
+        playback_->seekPreviewToSecond(second, true);
+        return true;
+    }
+    if (preservePlayback && (previewStartupSyncPending_ || previewLateVideoStartPending_)) {
+        return startQtPreviewPlayback(second, true);
     }
     // Park playback first so the seek lands on a stable clock, suppress the
     // timeline cursor feedback while seeking, then publish the new cursor.

@@ -241,6 +241,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
     session_.previewTapFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.tapFlowSpeed);
     session_.previewTouchFlowSpeed_ = miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.touchFlowSpeed);
     session_.previewSlideEarlierSecondAndTextOnTop_ = task.slideEarlierSecondAndTextOnTop;
+    session_.previewSlideShrinkAnimation_ = task.slideShrinkAnimation;
     session_.previewTapJudgeTextDistance_ = task.tapJudgeTextDistance;
     session_.previewJudgeEffectStyle_ = task.judgeEffectStyle;
 
@@ -268,6 +269,7 @@ void miacode::runtime::VideoExportHost::applySharedExportTaskSettings(const Vide
         session_.scene_->setTapFlowSpeed(session_.previewTapFlowSpeed_);
         session_.scene_->setTouchFlowSpeed(session_.previewTouchFlowSpeed_);
         session_.scene_->setSlideEarlierSecondAndTextOnTop(session_.previewSlideEarlierSecondAndTextOnTop_);
+        session_.scene_->setSlideShrinkAnimation(session_.previewSlideShrinkAnimation_);
         session_.scene_->setTapJudgeTextDistance(session_.previewTapJudgeTextDistance_);
         session_.scene_->setJudgeEffectStyle(session_.previewJudgeEffectStyle_);
         session_.scene_->update();
@@ -295,6 +297,7 @@ VideoExportTask miacode::runtime::VideoExportHost::buildVideoExportRenderTask() 
     task.tapFlowSpeed = session_.previewTapFlowSpeed_;
     task.touchFlowSpeed = session_.previewTouchFlowSpeed_;
     task.slideEarlierSecondAndTextOnTop = session_.previewSlideEarlierSecondAndTextOnTop_;
+    task.slideShrinkAnimation = session_.previewSlideShrinkAnimation_;
     task.tapJudgeTextDistance = session_.previewTapJudgeTextDistance_;
     task.judgeEffectStyle = session_.previewJudgeEffectStyle_;
     task.showTimestamp = session_.previewShowTimestamp_;

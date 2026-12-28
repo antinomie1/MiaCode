@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QString>
+#include <optional>
 
 namespace miacode::ui {
 
@@ -51,7 +52,8 @@ public:
     miacode::editor::SimaiTextEditResult renameBookmark(const QString& lineText, int offset, const QString& title) const;
     miacode::editor::SimaiTextEditResult deleteBookmark(const QString& lineText, int offset) const;
     miacode::editor::SimaiTextEditResult touchPadAuthoring(const QString& text, int anchor,
-                                                        int position, const QString& pad, QChar separator) const;
+                                                        int position, const QString& pad, QChar separator,
+                                                        std::optional<double> chartSecond = std::nullopt) const;
     void updateCompletion(const QString& text, int position);
     Q_INVOKABLE QString completionCaption(const QString& candidate) const;
     Q_INVOKABLE void moveCompletionSelection(int delta);

@@ -2,6 +2,7 @@
 
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include "app/ui/editor/EditorController.h"
+#include "app/ui/preview/PreviewModel.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/document/AnalysisModel.h"
 #include "app/services/EditorSyncController.h"
@@ -9,6 +10,8 @@
 #include <optional>
 
 namespace miacode::ui {
+class ScintillaPlaybackFill;
+
 struct ScintillaQuickForeign
 {
     Q_GADGET
@@ -24,11 +27,13 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(EditorController* controller READ controller WRITE setController NOTIFY bindingsChanged)
     Q_PROPERTY(miacode::EditorSyncController* syncController READ syncController WRITE setSyncController NOTIFY bindingsChanged)
     Q_PROPERTY(AnalysisModel* analysisSession READ analysisSession WRITE setAnalysisSession NOTIFY bindingsChanged)
+    Q_PROPERTY(PreviewModel* playbackFillSource READ playbackFillSource WRITE setPlaybackFillSource NOTIFY bindingsChanged)
     Q_PROPERTY(bool navigationVisible READ navigationVisible WRITE setNavigationVisible NOTIFY bindingsChanged)
     // The hosting QML surface owns the theme fill, including wallpaper opacity.
     Q_PROPERTY(QColor sceneBackgroundColor READ sceneBackgroundColor CONSTANT)
     Q_PROPERTY(QVariantMap editorColors READ editorColors WRITE setEditorColors NOTIFY editorColorsChanged)
     Q_PROPERTY(int blockSpacing READ blockSpacing WRITE setBlockSpacing NOTIFY appearanceChanged)
+    Q_PROPERTY(bool seekOnNavigate MEMBER seekOnNavigate_ NOTIFY seekOnNavigateChanged)
     Q_PROPERTY(bool autoWrap READ autoWrap WRITE setAutoWrap NOTIFY appearanceChanged)
     Q_PROPERTY(bool scrollPastEnd READ scrollPastEnd WRITE setScrollPastEnd NOTIFY appearanceChanged)
     Q_PROPERTY(QFont effectiveFont READ effectiveFont NOTIFY layoutChanged)
@@ -70,6 +75,8 @@ public:
     void setController(EditorController* value);
     void setSyncController(miacode::EditorSyncController* value);
     void setAnalysisSession(AnalysisModel* value);
+    PreviewModel* playbackFillSource() const;
+    void setPlaybackFillSource(PreviewModel* value);
     bool navigationVisible() const { return navigationVisible_; }
     void setNavigationVisible(bool value);
     QVariantMap editorColors() const { return palette_; }
@@ -132,6 +139,7 @@ public:
     Q_INVOKABLE void exportSelectionRange();
     Q_INVOKABLE void exportSelectionGif();
     Q_INVOKABLE bool selectionInNoteStream() const;
+    bool applyEffectEdit(const editor::SimaiTextEditResult& edit);
     Q_INVOKABLE bool mergeNoteStream();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);
     Q_INVOKABLE bool applyChartTransform(const QString& operation);
@@ -141,6 +149,7 @@ public:
 signals:
     void bindingsChanged();
     void editorColorsChanged();
+    void seekOnNavigateChanged();
     void appearanceChanged();
     void layoutChanged();
     void scenePositionChanged();
@@ -182,7 +191,7 @@ private:
     void publishLayout();
     void preserveViewport();
     void trackScenePosition();
-    void seekPreviewToCaret();
+    void seekPreviewToCaret(bool preservePlayback = false);
     QRectF positionToRectangle(int position) const;
     void synchronizeDocument();
     void textMutated();
@@ -196,10 +205,13 @@ private:
     void refreshSelection(bool userCaret);
     void revealPosition(int utf16, bool center);
     void navigate(qulonglong sequence, int difficulty, qulonglong revision, int start, int end, bool focus, bool reveal);
-    void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision, int anchor, int position);
-    void beginUserInteraction();
+    void touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision,
+                        int anchor, int position, std::optional<double> second = std::nullopt);
+    void beginUserInteraction(bool parkPlayback = true);
     void publishTouchUndoAnchor();
     void resetCaretTracking();
+    friend class ScintillaPlaybackFill;
+    ScintillaPlaybackFill* playbackFill_ = nullptr;
     ScintillaDocumentAdapter document_;
     ScintillaDslStyler styler_;
     QPointer<DocumentModel> documentSession_;
@@ -227,6 +239,8 @@ private:
     qreal overwriteCaretWidth_ = 8;
     bool overwriteMode_ = false;
     bool snapCaretPending_ = true;
+    bool seekOnNavigate_ = false;
+    std::optional<QPointF> seekPress_;
     bool mouseDragging_ = false;
     int caretResetRevision_ = 0;
     int lastFirstVisibleLine_ = -1;

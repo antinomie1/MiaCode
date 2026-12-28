@@ -3,6 +3,486 @@
 <TS version="2.1" language="en_US">
 <context>
     <name></name>
+    <message id="effect.open">
+        <source>Effects</source>
+        <translation>Effects</translation>
+    </message>
+    <message id="effect.insert">
+        <source>Add an effect</source>
+        <translation>Add an effect</translation>
+    </message>
+    <message id="effect.edit">
+        <source>Edit effect</source>
+        <translation>Edit effect</translation>
+    </message>
+    <message id="effect.add">
+        <source>Insert at beat</source>
+        <translation>Insert at beat</translation>
+    </message>
+    <message id="effect.apply">
+        <source>Update effect</source>
+        <translation>Update effect</translation>
+    </message>
+    <message id="effect.single_command">
+        <source>Enter one command enclosed in &lt; &gt;.</source>
+        <translation>Enter one command enclosed in &lt; &gt;.</translation>
+    </message>
+    <message id="effect.no_beat">
+        <source>Place the cursor on a beat in the chart.</source>
+        <translation>Place the cursor on a beat in the chart.</translation>
+    </message>
+    <message id="effect.command">
+        <source>Command</source>
+        <translation>Command</translation>
+    </message>
+    <message id="effect.category">
+        <source>Category</source>
+        <translation>Category</translation>
+    </message>
+    <message id="effect.effect">
+        <source>Effect</source>
+        <translation>Effect</translation>
+    </message>
+    <message id="effect.speed">
+        <source>Speed</source>
+        <translation>Speed</translation>
+    </message>
+    <message id="effect.color">
+        <source>Color</source>
+        <translation>Color</translation>
+    </message>
+    <message id="effect.light">
+        <source>Lighting</source>
+        <translation>Lighting</translation>
+    </message>
+    <message id="effect.camera">
+        <source>Camera</source>
+        <translation>Camera</translation>
+    </message>
+    <message id="effect.filters">
+        <source>Filters</source>
+        <translation>Filters</translation>
+    </message>
+    <message id="effect.captions">
+        <source>Captions and HUD</source>
+        <translation>Captions and HUD</translation>
+    </message>
+    <message id="effect.media">
+        <source>Media</source>
+        <translation>Media</translation>
+    </message>
+    <message id="effect.time">
+        <source>Preview offset</source>
+        <translation>Preview offset</translation>
+    </message>
+    <message id="effect.loop">
+        <source>Loop the preview around this beat</source>
+        <translation>Loop the preview around this beat</translation>
+    </message>
+    <message id="effect.return">
+        <source>Return to the current beat</source>
+        <translation>Return to the current beat</translation>
+    </message>
+    <message id="effect.beat">
+        <source>Beat at %1 s</source>
+        <translation>Beat at %1 s</translation>
+    </message>
+    <message id="effect.value">
+        <source>Value</source>
+        <translation>Value</translation>
+    </message>
+    <message id="effect.duration">
+        <source>Duration</source>
+        <translation>Duration</translation>
+    </message>
+    <message id="effect.from">
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message id="effect.to">
+        <source>End</source>
+        <translation>End</translation>
+    </message>
+    <message id="effect.curve">
+        <source>Easing</source>
+        <translation>Easing</translation>
+    </message>
+    <message id="effect.power">
+        <source>Exponent</source>
+        <translation>Exponent</translation>
+    </message>
+    <message id="effect.width">
+        <source>Width</source>
+        <translation>Width</translation>
+    </message>
+    <message id="effect.height">
+        <source>Height</source>
+        <translation>Height</translation>
+    </message>
+    <message id="effect.factor">
+        <source>Scale</source>
+        <translation>Scale</translation>
+    </message>
+    <message id="effect.opacity">
+        <source>Opacity</source>
+        <translation>Opacity</translation>
+    </message>
+    <message id="effect.angle">
+        <source>Angle</source>
+        <translation>Angle</translation>
+    </message>
+    <message id="effect.radius">
+        <source>Radius</source>
+        <translation>Radius</translation>
+    </message>
+    <message id="effect.caption">
+        <source>Caption</source>
+        <translation>Caption</translation>
+    </message>
+    <message id="effect.x">
+        <source>Horizontal</source>
+        <translation>Horizontal</translation>
+    </message>
+    <message id="effect.y">
+        <source>Vertical</source>
+        <translation>Vertical</translation>
+    </message>
+    <message id="effect.size">
+        <source>Font size</source>
+        <translation>Font size</translation>
+    </message>
+    <message id="effect.font">
+        <source>Font</source>
+        <translation>Font</translation>
+    </message>
+    <message id="effect.index">
+        <source>Channel</source>
+        <translation>Channel</translation>
+    </message>
+    <message id="effect.style">
+        <source>Style</source>
+        <translation>Style</translation>
+    </message>
+    <message id="effect.transition">
+        <source>Transition</source>
+        <translation>Transition</translation>
+    </message>
+    <message id="effect.origin">
+        <source>Origin</source>
+        <translation>Origin</translation>
+    </message>
+    <message id="effect.attack">
+        <source>Fade in</source>
+        <translation>Fade in</translation>
+    </message>
+    <message id="effect.release">
+        <source>Fade out</source>
+        <translation>Fade out</translation>
+    </message>
+    <message id="effect.mode">
+        <source>Mode</source>
+        <translation>Mode</translation>
+    </message>
+    <message id="effect.strength">
+        <source>Strength</source>
+        <translation>Strength</translation>
+    </message>
+    <message id="effect.frequency">
+        <source>Frequency</source>
+        <translation>Frequency</translation>
+    </message>
+    <message id="effect.soft">
+        <source>Gradient</source>
+        <translation>Gradient</translation>
+    </message>
+    <message id="effect.darkness">
+        <source>Darkness</source>
+        <translation>Darkness</translation>
+    </message>
+    <message id="effect.direction">
+        <source>Direction</source>
+        <translation>Direction</translation>
+    </message>
+    <message id="effect.path">
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message id="effect.target">
+        <source>Apply to</source>
+        <translation>Apply to</translation>
+    </message>
+    <message id="effect.global">
+        <source>All notes</source>
+        <translation>All notes</translation>
+    </message>
+    <message id="effect.constant">
+        <source>Constant</source>
+        <translation>Constant</translation>
+    </message>
+    <message id="effect.ramp">
+        <source>Transition</source>
+        <translation>Transition</translation>
+    </message>
+    <message id="effect.option.Instant">
+        <source>For a fixed duration</source>
+        <translation>For a fixed duration</translation>
+    </message>
+    <message id="effect.option.Rewind">
+        <source>Rewind with the chart</source>
+        <translation>Rewind with the chart</translation>
+    </message>
+    <message id="effect.option.Once">
+        <source>Spawn once</source>
+        <translation>Spawn once</translation>
+    </message>
+    <message id="effect.option.CW">
+        <source>Clockwise</source>
+        <translation>Clockwise</translation>
+    </message>
+    <message id="effect.option.CCW">
+        <source>Counterclockwise</source>
+        <translation>Counterclockwise</translation>
+    </message>
+    <message id="effect.option.Fade">
+        <source>Fade</source>
+        <translation>Fade</translation>
+    </message>
+    <message id="effect.option.Typewriter">
+        <source>Typewriter</source>
+        <translation>Typewriter</translation>
+    </message>
+    <message id="effect.option.NULL">
+        <source>Reset</source>
+        <translation>Reset</translation>
+    </message>
+    <message id="effect.SV">
+        <source>Scroll speed</source>
+        <translation>Scroll speed</translation>
+    </message>
+    <message id="effect.HS">
+        <source>Note speed</source>
+        <translation>Note speed</translation>
+    </message>
+    <message id="effect.SPAWN">
+        <source>Spawn radius</source>
+        <translation>Spawn radius</translation>
+    </message>
+    <message id="effect.SPAWNMODE">
+        <source>Spawn mode</source>
+        <translation>Spawn mode</translation>
+    </message>
+    <message id="effect.DESTROY">
+        <source>Removal radius</source>
+        <translation>Removal radius</translation>
+    </message>
+    <message id="effect.BOUNCE">
+        <source>Bounce</source>
+        <translation>Bounce</translation>
+    </message>
+    <message id="effect.FAKE">
+        <source>Visual only</source>
+        <translation>Visual only</translation>
+    </message>
+    <message id="effect.COLOR">
+        <source>Note color</source>
+        <translation>Note color</translation>
+    </message>
+    <message id="effect.COLORV">
+        <source>Live note color</source>
+        <translation>Live note color</translation>
+    </message>
+    <message id="effect.SIZE">
+        <source>Note size</source>
+        <translation>Note size</translation>
+    </message>
+    <message id="effect.SIZEV">
+        <source>Live note size</source>
+        <translation>Live note size</translation>
+    </message>
+    <message id="effect.ALPHA">
+        <source>Note opacity</source>
+        <translation>Note opacity</translation>
+    </message>
+    <message id="effect.ALPHAV">
+        <source>Live opacity</source>
+        <translation>Live opacity</translation>
+    </message>
+    <message id="effect.ANGLE">
+        <source>Note angle</source>
+        <translation>Note angle</translation>
+    </message>
+    <message id="effect.ANGLEV">
+        <source>Live angle</source>
+        <translation>Live angle</translation>
+    </message>
+    <message id="effect.JLINE">
+        <source>Ring color</source>
+        <translation>Ring color</translation>
+    </message>
+    <message id="effect.JUDGELINE">
+        <source>Ring style</source>
+        <translation>Ring style</translation>
+    </message>
+    <message id="effect.JUDGELINEEXPAND">
+        <source>Ring expansion</source>
+        <translation>Ring expansion</translation>
+    </message>
+    <message id="effect.SHOWJUDGETEXT">
+        <source>Judgment labels</source>
+        <translation>Judgment labels</translation>
+    </message>
+    <message id="effect.SHOWJUDGEINFO">
+        <source>Judgment details</source>
+        <translation>Judgment details</translation>
+    </message>
+    <message id="effect.SHOWCOMBOINFO">
+        <source>Combo information</source>
+        <translation>Combo information</translation>
+    </message>
+    <message id="effect.COMBODISPLAY">
+        <source>Center display</source>
+        <translation>Center display</translation>
+    </message>
+    <message id="effect.INNERBRIGHTNESS">
+        <source>Inner brightness</source>
+        <translation>Inner brightness</translation>
+    </message>
+    <message id="effect.OUTERBRIGHTNESS">
+        <source>Outer brightness</source>
+        <translation>Outer brightness</translation>
+    </message>
+    <message id="effect.TEXT">
+        <source>Caption</source>
+        <translation>Caption</translation>
+    </message>
+    <message id="effect.GAUSSIAN">
+        <source>Gaussian blur</source>
+        <translation>Gaussian blur</translation>
+    </message>
+    <message id="effect.NEON">
+        <source>Neon edges</source>
+        <translation>Neon edges</translation>
+    </message>
+    <message id="effect.TRAIL">
+        <source>Afterimage</source>
+        <translation>Afterimage</translation>
+    </message>
+    <message id="effect.FADE">
+        <source>Fade</source>
+        <translation>Fade</translation>
+    </message>
+    <message id="effect.FLASH">
+        <source>Flash</source>
+        <translation>Flash</translation>
+    </message>
+    <message id="effect.BRIGHTNESS">
+        <source>Brightness</source>
+        <translation>Brightness</translation>
+    </message>
+    <message id="effect.SATURATION">
+        <source>Saturation</source>
+        <translation>Saturation</translation>
+    </message>
+    <message id="effect.CONTRAST">
+        <source>Contrast</source>
+        <translation>Contrast</translation>
+    </message>
+    <message id="effect.RAINBOW">
+        <source>Rainbow</source>
+        <translation>Rainbow</translation>
+    </message>
+    <message id="effect.VIGNETTE">
+        <source>Vignette</source>
+        <translation>Vignette</translation>
+    </message>
+    <message id="effect.ZOOM">
+        <source>Zoom</source>
+        <translation>Zoom</translation>
+    </message>
+    <message id="effect.GLITCH">
+        <source>Glitch</source>
+        <translation>Glitch</translation>
+    </message>
+    <message id="effect.TVNOISE">
+        <source>TV noise</source>
+        <translation>TV noise</translation>
+    </message>
+    <message id="effect.SHATTER">
+        <source>Shatter</source>
+        <translation>Shatter</translation>
+    </message>
+    <message id="effect.RADIALBLUR">
+        <source>Radial blur</source>
+        <translation>Radial blur</translation>
+    </message>
+    <message id="effect.RIPPLE">
+        <source>Ripple</source>
+        <translation>Ripple</translation>
+    </message>
+    <message id="effect.PIXELATE">
+        <source>Pixelate</source>
+        <translation>Pixelate</translation>
+    </message>
+    <message id="effect.LENSDISTORT">
+        <source>Lens distortion</source>
+        <translation>Lens distortion</translation>
+    </message>
+    <message id="effect.SPLIT">
+        <source>Color split</source>
+        <translation>Color split</translation>
+    </message>
+    <message id="effect.KALEIDOSCOPE">
+        <source>Kaleidoscope</source>
+        <translation>Kaleidoscope</translation>
+    </message>
+    <message id="effect.BLOOM">
+        <source>Bloom</source>
+        <translation>Bloom</translation>
+    </message>
+    <message id="effect.INVERT">
+        <source>Invert</source>
+        <translation>Invert</translation>
+    </message>
+    <message id="effect.POSTERIZE">
+        <source>Posterize</source>
+        <translation>Posterize</translation>
+    </message>
+    <message id="effect.HUE">
+        <source>Hue</source>
+        <translation>Hue</translation>
+    </message>
+    <message id="effect.TINT">
+        <source>Tint</source>
+        <translation>Tint</translation>
+    </message>
+    <message id="effect.FLIP">
+        <source>Flip</source>
+        <translation>Flip</translation>
+    </message>
+    <message id="effect.MOVE">
+        <source>Pan</source>
+        <translation>Pan</translation>
+    </message>
+    <message id="effect.ROTATE">
+        <source>Rotate</source>
+        <translation>Rotate</translation>
+    </message>
+    <message id="effect.SHAKE">
+        <source>Shake</source>
+        <translation>Shake</translation>
+    </message>
+    <message id="effect.AUDIO">
+        <source>Audio</source>
+        <translation>Audio</translation>
+    </message>
+    <message id="effect.PVOVERLAY">
+        <source>Media overlay</source>
+        <translation>Media overlay</translation>
+    </message>
+    <message id="effect.progression">
+        <source>Change over time</source>
+        <translation>Change over time</translation>
+    </message>
     <message id="completion.alpha.note">
         <source>Note</source>
         <translation>Note</translation>
@@ -1656,6 +2136,10 @@ Failed: %2</translation>
     <message id="dialog.render_settings.gameplay.judge_line.point">
         <source>Point</source>
         <translation>Point</translation>
+    </message>
+    <message id="dialog.render_settings.gameplay.slide_shrink_animation">
+        <source>Shrink traced slide arrows</source>
+        <translation>Shrink traced slide arrows</translation>
     </message>
     <message id="dialog.render_settings.gameplay.slide_stack_order">
         <source>Slide Stack Order</source>
@@ -3449,6 +3933,14 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>Scroll to top of final line</translation>
     </message>
+    <message id="preferences.editor_playback_fill">
+        <source>Highlight notes as they play</source>
+        <translation>Highlight notes as they play</translation>
+    </message>
+    <message id="preferences.editor_seek_on_navigate">
+        <source>Seek on text clicks and arrow keys</source>
+        <translation>Seek on text clicks and arrow keys</translation>
+    </message>
     <message id="preferences.editor_selection_beat_display">
         <source>Show selection beat count</source>
         <translation>Show selection beat count</translation>
@@ -3920,6 +4412,14 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
     <message id="qml.open_playback_speed_presets">
         <source>Open playback-speed presets</source>
         <translation>Open playback-speed presets</translation>
+    </message>
+    <message id="qml.preview_click_authoring">
+        <source>Click input</source>
+        <translation>Click input</translation>
+    </message>
+    <message id="qml.preview_click_authoring_tip">
+        <source>While paused, click an outer key, a touch area or a waveform lane to write a note. Click again to change its type.</source>
+        <translation>While paused, click an outer key, a touch area or a waveform lane to write a note. Click again to change its type.</translation>
     </message>
     <message id="qml.preview_rendering_mode">
         <source>Preview rendering mode</source>

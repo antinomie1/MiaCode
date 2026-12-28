@@ -243,6 +243,7 @@ struct PreviewRenderState {
     double tapFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     double touchFlowSpeed = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     bool slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
+    bool slideShrinkAnimation = miacode::preview_gameplay::kDefaultSlideShrinkAnimation;
     PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     PreviewJudgeEffectStyle judgeEffectStyle = PreviewJudgeEffectStyle::Standard;
     bool showDebugInfo = false;
@@ -263,7 +264,11 @@ struct PreviewFrameState {
     bool hasNoteDecorations = false;
     void setDecorations(const QVector<TimelineNoteMarker>& markers)
     {
-        hasNoteDecorations = std::any_of(markers.cbegin(), markers.cend(), [](const auto& marker) {
+        hasNoteDecorations = containsDecorations(markers);
+    }
+    static bool containsDecorations(const QVector<TimelineNoteMarker>& markers)
+    {
+        return std::any_of(markers.cbegin(), markers.cend(), [](const auto& marker) {
             return marker.borrowedPath || marker.touchRadius >= 0
                 || !marker.headImagePath.isEmpty() || !marker.trackImagePath.isEmpty();
         });

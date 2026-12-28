@@ -9,10 +9,14 @@
 #include "core/scene/PreviewSceneMath.h"
 #include "core/scene/PreviewSkinSelectors.h"
 #include "core/scene/PreviewTrackShared.h"
+#include "core/scene/PreviewTrackShrink.h"
 
 #include <QHash>
+#include <QVarLengthArray>
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 namespace {
 
@@ -118,6 +122,9 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         ? PreviewSlideTrackTrimMode::EraseByArea
         : kPreviewSlideTrackTrimMode;
 
+    const bool animate = state.render.slideShrinkAnimation && trimMode != PreviewSlideTrackTrimMode::AreaImmediate;
+    const double tail = animate ? miacode::preview_gameplay::kSlideShrinkDurationSeconds : 0.;
+    std::optional<PreviewTrackShrink> shrink;
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
     MarkerMuriStateLookup slideFallbackStateByBaseKey;
     bool fallbackReady = false;
@@ -135,9 +142,11 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                                   qreal rotationDegrees,
                                   qreal opacity,
                                   PreviewAnimatedSpriteEffect effect,
-                                  bool cacheable
+                                  bool cacheable,
+                                  double scale,
+                                  bool wifi
                               ) {
-        if (image == nullptr || image->isNull() || opacity <= 0.0) {
+        if (image == nullptr || image->isNull() || opacity <= 0.0 || scale <= 0.0) {
             return;
         }
         PreviewSpriteDescriptor sprite;
@@ -154,6 +163,13 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         sprite.effect = effect;
         sprite.cacheable = cacheable;
         if (state.alphaScene) applyAlphaVisual(sprite, visual);
+        // SlideBase.Shrink: compress across the arrow's local direction.
+        // Angled Wi-Fi rows shrink to their centers on both axes.
+        if (scale < 1.) {
+            sprite.height *= scale;
+            if (wifi) sprite.width *= scale;
+            sprite.opacity *= std::sqrt(scale);
+        }
         layerState.sprites.append(sprite);
     };
 
@@ -205,15 +221,19 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
 
         const int startPointIndex = trimFromTail ? 0 : clampedCut;
         const int endPointIndex = trimFromTail ? points.size() - clampedCut : points.size();
+        const int first = shrink ? shrink->takeArea(points.size()) : 0;
         for (int pointIndex = startPointIndex; pointIndex < endPointIndex; ++pointIndex) {
-            appendSprite(image, points[pointIndex], -rotations.value(pointIndex), opacity, effect, cacheable);
+            const int ordinal = first + (trimFromTail ? int(points.size()) - 1 - pointIndex : pointIndex);
+            appendSprite(image, points[pointIndex], -rotations.value(pointIndex), opacity, effect, cacheable,
+                         shrink ? shrink->scale(ordinal) : 1., false);
         }
     };
 
     const auto appendWifiArea = [&](const TimelineNoteMarker& marker,
                                     int areaIndex,
                                     int localCut,
-                                    qreal opacity) {
+                                    qreal opacity,
+                                    bool wholeArea = false) {
         if (areaIndex < 0 || areaIndex >= marker.wifiTrackAreaPoints.size() || opacity <= 0.0) {
             return;
         }
@@ -229,6 +249,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         }
 
         const PreviewAnimatedSpriteEffect effect = breakFlashEffect(marker);
+        const int first = shrink && !wholeArea ? shrink->takeArea(points.size()) : 0;
         for (int pointIndex = clampedCut; pointIndex < points.size(); ++pointIndex) {
             const int imageIndex = imageIndices.value(pointIndex, pointIndex);
             const QImage* baseImage = selectWifiTrackImage(
@@ -237,7 +258,9 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 continue;
             }
 
-            appendSprite(baseImage, points[pointIndex], -rotations.value(pointIndex), opacity, effect, true);
+            const int ordinal = wholeArea ? areaIndex : first + pointIndex;
+            appendSprite(baseImage, points[pointIndex], -rotations.value(pointIndex), opacity, effect, true,
+                         shrink ? shrink->scale(ordinal) : 1., true);
         }
     };
 
@@ -250,6 +273,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             : markers.markerAt(markerViewIndex);
         if (marker.trackMine && mineHitBy(state, marker, state.playheadSeconds, true)) continue;
         const double slideSecond = alphaSlideSecond(state, marker);
+        if (animate) shrink.emplace(state, marker, slideSecond);
         custom = alphaImage(state, marker.trackImagePath);
         if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::Slide);
         if (marker.type == QLatin1String("slide")) {
@@ -261,7 +285,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             // visibility window determine whether it can be rendered.
             if (marker.slideTrackAreaPoints.isEmpty()
                 || slideSecond < marker.second - trackTiming.appearLeadInSeconds
-                || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond)) {
+                || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond + tail)) {
                 continue;
             }
 
@@ -294,34 +318,20 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                             const MuriSegmentState& segmentState = muriState->slideSegments.value(segmentIndex);
                             for (int areaIndex = areas.size() - 1; areaIndex >= 0; --areaIndex) {
                                 const QVector<MuriCheckpointState>& checkpoints = segmentState.areaCheckpoints.value(areaIndex);
-                                if (checkpoints.isEmpty()) {
-                                    if (segmentState.completedSecond >= 0.0
-                                        && slideSecond >= segmentState.completedSecond - 1e-6) {
-                                        continue;
+                                const int count = areas[areaIndex].size();
+                                const auto hiddenAt = [&](double second) {
+                                    if (checkpoints.isEmpty()) {
+                                        return segmentState.completedSecond >= 0.0
+                                            && second >= segmentState.completedSecond - 1e-6 ? count : 0;
                                     }
-                                    appendSlideArea(
-                                        marker,
-                                        segmentIndex,
-                                        areaIndex,
-                                        0,
-                                        renderImage,
-                                        areaOpacity,
-                                        effect,
-                                        false,
-                                        cacheable
-                                    );
-                                    continue;
-                                }
-
-                                const int passed = passedCheckpointCount(checkpoints, slideSecond);
-                                if (passed >= checkpoints.size()) {
-                                    continue;
-                                }
-                                const int localCut = slideAreaCutForPassedCount(
-                                    marker.slideTrackAreaCutIndices.value(segmentIndex).value(areaIndex),
-                                    passed,
-                                    areas[areaIndex].size()
-                                );
+                                    const int passed = passedCheckpointCount(checkpoints, second);
+                                    if (passed >= checkpoints.size()) return count;
+                                    return slideAreaCutForPassedCount(
+                                        marker.slideTrackAreaCutIndices.value(segmentIndex).value(areaIndex),
+                                        passed, count);
+                                };
+                                const int localCut = shrink ? shrink->trim(count, hiddenAt) : hiddenAt(slideSecond);
+                                if (localCut >= count) continue;
                                 appendSlideArea(
                                     marker,
                                     segmentIndex,
@@ -358,7 +368,9 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 if (opacity < 0.0) {
                     continue;
                 }
-            } else if (trimMode == PreviewSlideTrackTrimMode::AreaImmediate
+            }
+            if (slideSecond >= marker.slideTraceSecond && !marker.fakeTrack
+                       && trimMode == PreviewSlideTrackTrimMode::AreaImmediate
                        && !marker.slideSegmentShootSeconds.isEmpty()
                        && marker.slideSegmentShootSeconds.size() == marker.slideSegmentDurations.size()
                        && marker.slideTrackAreaPoints.size() == marker.slideSegmentDurations.size()) {
@@ -391,44 +403,41 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                         startProportion
                     );
                 }
-            } else if (trimMode == PreviewSlideTrackTrimMode::EraseByArea) {
-                int eraseSegment = 0;
-                qreal eraseSegmentProportion = 0.0;
-                previewSlideStarSegment(
-                    marker,
-                    slideSecond,
-                    marker.slideTrackAreaPoints.size(),
-                    &eraseSegment,
-                    &eraseSegmentProportion
-                );
-                removedArrowCount = previewSlideEraseByAreaHiddenArrowCount(
-                    buildPreviewSlideEraseByAreaData(marker),
-                    eraseSegment,
-                    eraseSegmentProportion
-                );
-            } else if (!marker.slideJudgeSequences.isEmpty()) {
-                // Generated bars are stored head first, at i / (count + 1).
-                // View clears them half a pitch before the star reaches them.
-                int segment = 0;
-                qreal progress = 0;
-                previewSlideStarSegment(marker, slideSecond, marker.slideTrackAreaPoints.size(), &segment, &progress);
-                for (int i = 0; i <= segment; ++i) {
-                    int count = 0;
-                    for (const auto& group : marker.slideTrackAreaPoints.at(i)) count += group.size();
-                    removedArrowCount += i < segment ? count : qMin(count, qFloor(progress * (count + 1) + .5));
+            } else if (slideSecond >= marker.slideTraceSecond && (!marker.fakeTrack || shrink)) {
+                const bool stepped = trimMode == PreviewSlideTrackTrimMode::EraseByArea;
+                const auto erase = stepped ? buildPreviewSlideEraseByAreaData(marker) : PreviewSlideEraseByAreaData{};
+                const bool generated = !marker.slideJudgeSequences.isEmpty();
+                QVarLengthArray<int, 8> offsets;
+                if (generated && !stepped) {
+                    offsets.append(0);
+                    for (const auto& segment : marker.slideTrackAreaPoints) {
+                        int total = offsets.back();
+                        for (const auto& area : segment) total += area.size();
+                        offsets.append(total);
+                    }
                 }
-            } else if (const auto hidden = state.alphaScene
-                           ? alphaHiddenArrows(state, marker, slideSecond) : std::nullopt) {
-                removedArrowCount = *hidden;
-            } else {
-                const qreal totalDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
-                const qreal totalProportion = qBound<qreal>(
-                    0.0,
-                    static_cast<qreal>((slideSecond - marker.slideTraceSecond) / totalDuration),
-                    1.0
-                );
-                const int totalArrowCount = totalSlideTrackArrowCount(marker.slideTrackAreaPoints);
-                removedArrowCount = qBound(0, qFloor(totalProportion * totalArrowCount), totalArrowCount);
+                const int count = stepped ? erase.totalArrowCount
+                    : generated ? offsets.back() : totalSlideTrackArrowCount(marker.slideTrackAreaPoints);
+                const auto hiddenAt = [&](double second) -> int {
+                    if (second < marker.slideTraceSecond || marker.fakeTrack) return 0;
+                    if (stepped || generated) {
+                        int segment = 0;
+                        qreal progress = 0;
+                        previewSlideStarSegment(marker, second, marker.slideTrackAreaPoints.size(), &segment, &progress);
+                        if (stepped) return previewSlideEraseByAreaHiddenArrowCount(erase, segment, progress);
+                        // Generated bars are head first. They clear half a pitch ahead of the star.
+                        const int bars = offsets.at(segment + 1) - offsets.at(segment);
+                        return offsets.at(segment) + qMin(bars, qFloor(progress * (bars + 1) + .5));
+                    }
+                    if (state.alphaScene) {
+                        if (const auto hidden = alphaHiddenArrows(state, marker, second)) return *hidden;
+                    }
+                    const double duration = qMax(.001, marker.endSecond - marker.slideTraceSecond);
+                    const double progress = qBound(0., (second - marker.slideTraceSecond) / duration, 1.);
+                    return qBound(0, qFloor(progress * count), count);
+                };
+                removedArrowCount = shrink ? shrink->trim(count, hiddenAt, !stepped && !generated)
+                                           : hiddenAt(slideSecond);
             }
 
             if (trimMode == PreviewSlideTrackTrimMode::AreaImmediate) {
@@ -494,7 +503,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                             renderImage,
                             opacity,
                             effect,
-                            false,
+                            marker.slideJudgeSequences.isEmpty(),
                             cacheable
                         );
                     }
@@ -511,7 +520,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                             renderImage,
                             opacity,
                             effect,
-                            areaIndex == trimArea && marker.slideJudgeSequences.isEmpty(),
+                            marker.slideJudgeSequences.isEmpty(),
                             cacheable
                         );
                     }
@@ -529,7 +538,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         const PreviewSlideTrackTiming trackTiming = alphaTrackTiming(state, marker);
         if (marker.wifiTrackAreaPoints.isEmpty()
             || slideSecond < marker.second - trackTiming.appearLeadInSeconds
-            || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond)) {
+            || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond + tail)) {
             continue;
         }
 
@@ -543,74 +552,76 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             if (opacity < 0.0) {
                 continue;
             }
-        } else {
-            const qreal totalDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
-            startProportion = qBound<qreal>(
-                0.0,
-                static_cast<qreal>((slideSecond - marker.slideTraceSecond) / totalDuration),
-                1.0
-            );
-            if (trimMode == PreviewSlideTrackTrimMode::AreaImmediate) {
-                startAreaIndex = currentAreaIndexForProportion(
-                    marker.wifiTrackAreaThresholds,
-                    startProportion,
-                    marker.wifiTrackAreaPoints.size()
-                );
-            } else if (trimMode == PreviewSlideTrackTrimMode::EraseByArea) {
-                QVector<int> areaRowCounts;
-                areaRowCounts.reserve(marker.wifiTrackAreaPoints.size());
-                for (const QVector<QPointF>& areaPoints : marker.wifiTrackAreaPoints) {
-                    areaRowCounts.append(areaPoints.size());
-                }
-                // Whole areas only, so the draw walk below never needs a partial cut.
-                removedArrowCount = previewWifiEraseByAreaHiddenRowCount(
-                    areaRowCounts,
-                    marker.wifiCriticalProportion,
-                    startProportion
-                );
-            } else if (const auto hidden = state.alphaScene
-                           ? alphaHiddenArrows(state, marker, slideSecond) : std::nullopt) {
-                removedArrowCount = *hidden;
-            } else {
-                const int totalArrowCount = totalWifiTrackArrowCount(marker.wifiTrackAreaPoints);
-                removedArrowCount = qBound(0, qFloor(startProportion * totalArrowCount), totalArrowCount);
-            }
         }
 
         if (state.muriRenderOptions.renderMode == RenderMode::MaimuriDxStyle
             && muriState != nullptr
             && (!muriState->wifiLaneProgressSeconds.isEmpty() || !muriState->wifiLaneAreas.isEmpty())) {
             const int totalAreaCount = marker.wifiTrackAreaPoints.size();
-            int startRuntimeAreaIndex = totalAreaCount;
-            const int laneCount = qMax(muriState->wifiLaneProgressSeconds.size(), muriState->wifiLaneAreas.size());
-            for (int laneIndex = 0; laneIndex < laneCount; ++laneIndex) {
-                startRuntimeAreaIndex = qMin(
-                    startRuntimeAreaIndex,
-                    qBound(
-                        0,
-                        currentWifiLaneAreaIndexAt(
-                            muriState->wifiLaneProgressSeconds.value(laneIndex),
-                            muriState->wifiLaneAreas.value(laneIndex),
-                            slideSecond
-                        ),
-                        totalAreaCount
-                    )
-                );
-            }
-            const bool padCPassed = !state.muriRenderOptions.wifiNeedC
-                || (muriState->wifiPadCSecond >= 0.0 && slideSecond >= muriState->wifiPadCSecond - 1e-6);
-            if (padCPassed
-                && muriState->wifiCompletedSecond >= 0.0
-                && slideSecond >= muriState->wifiCompletedSecond - 1e-6) {
-                startRuntimeAreaIndex = totalAreaCount;
-            }
-            if (!padCPassed && totalAreaCount > 0) {
-                startRuntimeAreaIndex = qMin(startRuntimeAreaIndex, totalAreaCount - 1);
-            }
-            for (int areaIndex = marker.wifiTrackAreaPoints.size() - 1; areaIndex >= startRuntimeAreaIndex; --areaIndex) {
-                appendWifiArea(marker, areaIndex, 0, opacity);
-            }
+            const auto hiddenAreasAt = [&](double second) {
+                int startRuntimeAreaIndex = totalAreaCount;
+                const int laneCount = qMax(muriState->wifiLaneProgressSeconds.size(), muriState->wifiLaneAreas.size());
+                for (int laneIndex = 0; laneIndex < laneCount; ++laneIndex) {
+                    startRuntimeAreaIndex = qMin(
+                        startRuntimeAreaIndex,
+                        qBound(
+                            0,
+                            currentWifiLaneAreaIndexAt(
+                                muriState->wifiLaneProgressSeconds.value(laneIndex),
+                                muriState->wifiLaneAreas.value(laneIndex),
+                                second
+                            ),
+                            totalAreaCount
+                        )
+                    );
+                }
+                const bool padCPassed = !state.muriRenderOptions.wifiNeedC
+                    || (muriState->wifiPadCSecond >= 0.0 && second >= muriState->wifiPadCSecond - 1e-6);
+                if (padCPassed
+                    && muriState->wifiCompletedSecond >= 0.0
+                    && second >= muriState->wifiCompletedSecond - 1e-6) {
+                    startRuntimeAreaIndex = totalAreaCount;
+                }
+                if (!padCPassed && totalAreaCount > 0) {
+                    startRuntimeAreaIndex = qMin(startRuntimeAreaIndex, totalAreaCount - 1);
+                }
+                return startRuntimeAreaIndex;
+            };
+            const int first = shrink ? shrink->trim(totalAreaCount, hiddenAreasAt) : hiddenAreasAt(slideSecond);
+            for (int areaIndex = totalAreaCount - 1; areaIndex >= first; --areaIndex)
+                appendWifiArea(marker, areaIndex, 0, opacity, true);
             continue;
+        }
+
+        if (slideSecond >= marker.slideTraceSecond && (!marker.fakeTrack || shrink)) {
+            const double duration = qMax(.001, marker.endSecond - marker.slideTraceSecond);
+            const auto progress = [&](double second) {
+                return qBound(0., (second - marker.slideTraceSecond) / duration, 1.);
+            };
+            if (trimMode == PreviewSlideTrackTrimMode::AreaImmediate) {
+                startProportion = progress(slideSecond);
+                startAreaIndex = currentAreaIndexForProportion(
+                    marker.wifiTrackAreaThresholds, startProportion, marker.wifiTrackAreaPoints.size());
+            } else {
+                const int count = totalWifiTrackArrowCount(marker.wifiTrackAreaPoints);
+                QVector<int> areaRowCounts;
+                if (trimMode == PreviewSlideTrackTrimMode::EraseByArea) {
+                    areaRowCounts.reserve(marker.wifiTrackAreaPoints.size());
+                    for (const auto& rows : marker.wifiTrackAreaPoints) areaRowCounts.append(rows.size());
+                }
+                const auto hiddenAt = [&](double second) -> int {
+                    if (second < marker.slideTraceSecond || marker.fakeTrack) return 0;
+                    if (!areaRowCounts.isEmpty())
+                        return previewWifiEraseByAreaHiddenRowCount(
+                            areaRowCounts, marker.wifiCriticalProportion, progress(second));
+                    if (state.alphaScene) {
+                        if (const auto hidden = alphaHiddenArrows(state, marker, second)) return *hidden;
+                    }
+                    return qBound(0, qFloor(progress(second) * count), count);
+                };
+                removedArrowCount = shrink ? shrink->trim(count, hiddenAt, areaRowCounts.isEmpty())
+                                           : hiddenAt(slideSecond);
+            }
         }
 
         const int clampedStartArea = qBound(0, startAreaIndex, marker.wifiTrackAreaPoints.size());

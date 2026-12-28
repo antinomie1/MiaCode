@@ -217,6 +217,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewTapFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     state_.previewTouchFlowSpeed_ = miacode::preview_gameplay::kPreviewTimingDefaultFlowSpeed;
     previewAppearanceValues_.slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
+    previewAppearanceValues_.slideShrinkAnimation = miacode::preview_gameplay::kDefaultSlideShrinkAnimation;
     previewAppearanceValues_.tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
     previewAppearanceValues_.skinVariant = PreviewSkinVariant::Standard;
     state_.previewCanvasFrameRateMode_ = PreviewCanvasFrameRateMode::DisplayRefresh;
@@ -383,6 +384,8 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
             preview.value("slide_earlier_second_and_text_on_top")
                 .toBool(previewAppearanceValues_.slideEarlierSecondAndTextOnTop);
     }
+    previewAppearanceValues_.slideShrinkAnimation = preview.value("slide_shrink_animation")
+        .toBool(previewAppearanceValues_.slideShrinkAnimation);
     previewAppearanceValues_.tapJudgeTextDistance = tapJudgeTextDistanceFromToken(
         preview.value(QStringLiteral("tap_judge_text_distance")).toString(
             QString::fromLatin1(tapJudgeTextDistanceToken(previewAppearanceValues_.tapJudgeTextDistance))));
@@ -607,6 +610,7 @@ void miacode::runtime::EditorHost::savePortableState() const
     preview.insert("tap_flow_speed", state_.previewTapFlowSpeed_);
     preview.insert("touch_flow_speed", state_.previewTouchFlowSpeed_);
     preview.insert("slide_earlier_second_and_text_on_top", previewAppearanceValues_.slideEarlierSecondAndTextOnTop);
+    preview.insert("slide_shrink_animation", previewAppearanceValues_.slideShrinkAnimation);
     preview.insert(
         "tap_judge_text_distance",
         QString::fromLatin1(tapJudgeTextDistanceToken(previewAppearanceValues_.tapJudgeTextDistance))

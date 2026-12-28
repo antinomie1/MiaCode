@@ -45,6 +45,11 @@ bool PreviewAppearanceState::setSlideEarlierSecondAndTextOnTop(bool value)
                   &PreviewAppearanceState::changed);
 }
 
+bool PreviewAppearanceState::setSlideShrinkAnimation(bool value)
+{
+    return assign(values_.slideShrinkAnimation, value, *this, &PreviewAppearanceState::changed);
+}
+
 bool PreviewAppearanceState::setTapJudgeTextDistance(PreviewTapJudgeTextDistance value)
 {
     return assign(values_.tapJudgeTextDistance, value, *this, &PreviewAppearanceState::changed);

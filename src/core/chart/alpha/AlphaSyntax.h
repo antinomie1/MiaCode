@@ -65,6 +65,8 @@ int unfinishedCommandEnd(QStringView line, int start);
 QString maskCommands(QString text);
 int commandAt(QStringView text, int position);
 QStringList chartLines(const QString& text);
+// Append trimmed arguments and return the unmatched bracket/quote or -1.
+int splitArguments(QStringView text, QVector<QStringView>& result);
 QStringList completions();
 
 enum class Kind {

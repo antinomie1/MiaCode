@@ -71,6 +71,7 @@ public:
     void setBackgroundColor(const QColor& color);
     QQuickItem* filterSource() const { return filterSource_; }
     void setFilterSource(QQuickItem* source);
+    Q_INVOKABLE void authorNoteAt(const QPointF& itemPoint);
     QPointF refreshFilters();
     void setApertureOffset(QPointF offset);
 
@@ -94,7 +95,7 @@ protected:
 
 private:
     QString instanceTag() const;
-    QString touchPadAtItemPoint(const QPointF& itemPoint) const;
+    QString touchPadAtItemPoint(QPointF itemPoint, bool visual = false) const;
     void updateHoveredTouchPadAtItemPoint(const QPointF& itemPoint);
     void clearPendingTextureStatsForPresentation();
     void enqueueTextureStatsForPresentation(const PreviewTextureStats& stats);

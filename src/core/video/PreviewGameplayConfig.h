@@ -174,6 +174,8 @@ inline constexpr double kSlideTrackFullBrightLeadInSeconds =
 inline constexpr double kSlideTrackAppearAlphaCap = 0.70;
 inline constexpr double kSlideTrackAppearAlphaEaseOutExponent = 2.7;
 inline constexpr bool kPreviewSlideEarlierSecondAndTextOnTop = true;
+inline constexpr bool kDefaultSlideShrinkAnimation = false;
+inline constexpr double kSlideShrinkDurationSeconds = 0.15;
 inline constexpr double kTapUnitsPerSecond =
     (kLogicalDistanceEdge - kLogicalDistanceTap) / kTapFlyDurationSeconds;
 

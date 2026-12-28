@@ -2,9 +2,11 @@
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/NoteStreamMerge.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
+#include "app/ui/editor/ScintillaPlaybackFill.h"
 #include "app/ui/editor/EditorContextMenu.h"
 #include "editor/AlphaCompletion.h"
 #include "editor/SimaiCompletionCatalog.h"
+#include "core/chart/model/TimelineMarkerOffset.h"
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
 #include <QClipboard>
@@ -103,6 +105,12 @@ ScintillaEditorBridge::ScintillaEditorBridge(QQuickItem* parent)
 }
 ScintillaEditorBridge::~ScintillaEditorBridge()
 {
+    // Authoring restores focus. QQuickItem can clear it after the document
+    // and Scintilla core have already been destroyed.
+    disconnect(this, &QQuickItem::activeFocusChanged, this, nullptr);
+    ready_ = false;
+    delete playbackFill_;
+    playbackFill_ = nullptr;
     if (syncController_) syncController_->setEditorReadiness(-1, 0, false);
 }
 void ScintillaEditorBridge::componentComplete()
@@ -150,6 +158,7 @@ void ScintillaEditorBridge::updatePolish()
     }
     captureFrame();
     publishLayout();
+    if (playbackFill_) playbackFill_->syncViewport();
     if (cursorRectangle_.top() >= 0 && cursorRectangle_.bottom() <= height()) {
         viewportAnchor_ = {int(send(SCI_GETCURRENTPOS)), cursorRectangle_.y()};
     } else {
@@ -318,7 +327,14 @@ void ScintillaEditorBridge::setSyncController(miacode::EditorSyncController* val
     if (value) {
         connect(value, &miacode::EditorSyncController::navigationRequested, this, &ScintillaEditorBridge::navigate);
         connect(value, &miacode::EditorSyncController::followChanged, this, [this] { applyFollow(true); });
-        connect(value, &miacode::EditorSyncController::touchPadAuthoringRequested, this, &ScintillaEditorBridge::touchAuthoring);
+        connect(value, &miacode::EditorSyncController::touchPadAuthoringRequested, this,
+                [this](const QString& pad, QChar separator, int id, qulonglong rev, int anchor, int position) {
+                    touchAuthoring(pad, separator, id, rev, anchor, position);
+                });
+        connect(value, &miacode::EditorSyncController::visualNoteAuthoringRequested, this,
+                [this](const QString& pad, double second, int id, qulonglong rev, int anchor, int position) {
+                    touchAuthoring(pad, u'/', id, rev, anchor, position, second);
+                });
     }
     publishContext(false);
     emit bindingsChanged();
@@ -330,6 +346,17 @@ void ScintillaEditorBridge::setAnalysisSession(AnalysisModel* value)
     analysisSession_ = value;
     if (value) connect(value, &AnalysisModel::changed, this, &ScintillaEditorBridge::refreshDiagnostics);
     refreshDiagnostics();
+    emit bindingsChanged();
+}
+PreviewModel* ScintillaEditorBridge::playbackFillSource() const
+{
+    return playbackFill_ ? playbackFill_->source() : nullptr;
+}
+void ScintillaEditorBridge::setPlaybackFillSource(PreviewModel* value)
+{
+    if (playbackFillSource() == value) return;
+    delete playbackFill_;
+    playbackFill_ = value ? new ScintillaPlaybackFill(*this, *value) : nullptr;
     emit bindingsChanged();
 }
 void ScintillaEditorBridge::resetCaretTracking()
@@ -449,6 +476,7 @@ void ScintillaEditorBridge::synchronizeDocument()
     const QString scope = QStringLiteral("difficulty:%1").arg(documentSession_->currentDifficultyId());
     const bool identityChanged = generation_ != generation || scope != document_.scope();
     if (!identityChanged && synchronizedRevision_ == documentSession_->documentRevision()) return;
+    if (playbackFill_) playbackFill_->reset();
     if (controller_ && (identityChanged || document_.text() != documentSession_->chartText()))
         controller_->closeCompletion();
     if (imeComposing_ && !identityChanged) { refreshDiagnostics(); return; }
@@ -490,6 +518,7 @@ void ScintillaEditorBridge::synchronizeDocument()
 }
 void ScintillaEditorBridge::textMutated()
 {
+    if (playbackFill_) playbackFill_->reset();
     if (!ready_ || synchronizing_ || handlingIme_) return;
     if (documentSession_) {
         QScopedValueRollback guard(synchronizing_, true);
@@ -791,12 +820,17 @@ void ScintillaEditorBridge::navigate(qulonglong sequence, int difficulty, qulong
         documentSession_->documentOpenGeneration(), start, end, focus, reveal};
     request_scene_graph_update(true, true, false);
 }
-void ScintillaEditorBridge::touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision, int anchor, int position)
+void ScintillaEditorBridge::touchAuthoring(const QString& pad, QChar separator, int difficulty, qulonglong revision,
+                                            int anchor, int position, std::optional<double> second)
 {
     if (!documentSession_ || !controller_ || imeComposing_ || difficulty != documentSession_->currentDifficultyId()
         || revision != documentSession_->documentRevision()) return;
+    if (second) {
+        if (!ready_ || !navigationVisible_ || handlingIme_ || send(SCI_GETREADONLY)) return;
+        *second -= miacode::timeline::offset::parsedFirstSeconds(documentSession_->currentDifficultyOffset());
+    }
     QScopedValueRollback guard(programmatic_, true);
-    const auto tx = controller_->touchPadAuthoring(document_.text(), anchor, position, pad, separator);
+    const auto tx = controller_->touchPadAuthoring(document_.text(), anchor, position, pad, separator, second);
     if (applyEditorTransaction(tx)) {
         forceActiveFocus();
         publishTouchAnchor(tx.transaction.touchTokenStart);
@@ -924,10 +958,14 @@ void ScintillaEditorBridge::configureSearch(const QString& query, const QString&
     setFindText(query); setReplacementText(replacement);
     setFindOptions((matchCase ? SCFIND_MATCHCASE : 0) | (wholeWord ? SCFIND_WHOLEWORD : 0));
 }
-void ScintillaEditorBridge::seekPreviewToCaret()
+void ScintillaEditorBridge::seekPreviewToCaret(bool preservePlayback)
 {
-    if (syncController_ && documentSession_ && selectionStart() == selectionEnd())
-        syncController_->seekPreviewToEditorLocation(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), cursorLine(), cursorColumn());
+    if (syncController_ && documentSession_ && selectionStart() == selectionEnd()
+        && !imeComposing_ && !handlingIme_) {
+        syncController_->seekPreviewToEditorLocation(
+            documentSession_->currentDifficultyId(), documentSession_->documentRevision(),
+            cursorLine(), cursorColumn(), preservePlayback);
+    }
 }
 bool ScintillaEditorBridge::hasMarkedExportRange() const
 {
@@ -950,6 +988,12 @@ bool ScintillaEditorBridge::selectionInNoteStream() const
 {
     return miacode::chart_transform::selectionInNoteStream(document_.text(), selectionStart(), selectionEnd());
 }
+bool ScintillaEditorBridge::applyEffectEdit(const editor::SimaiTextEditResult& edit)
+{
+    if (!ready_ || !documentSession_ || imeComposing_ || handlingIme_ || send(SCI_GETREADONLY)) return false;
+    return applyEditorTransaction(edit);
+}
+
 bool ScintillaEditorBridge::mergeNoteStream()
 {
     if (!documentSession_ || send(SCI_GETREADONLY)) return false;
@@ -984,7 +1028,7 @@ bool ScintillaEditorBridge::deleteBookmarkAtLine(int line)
     const int end = document_.utf16Position(send(SCI_GETLINEENDPOSITION, line - 1));
     return applyEditorTransaction(controller_->deleteBookmark(document_.text().mid(start, end - start), start));
 }
-void ScintillaEditorBridge::beginUserInteraction()
+void ScintillaEditorBridge::beginUserInteraction(bool parkPlayback)
 {
     viewportToRestore_.reset();
     if (pendingNavigation_) {
@@ -992,13 +1036,20 @@ void ScintillaEditorBridge::beginUserInteraction()
         pendingNavigation_.reset();
         syncController_->acknowledgeNavigation(sequence, false);
     }
-    if (syncController_ && documentSession_)
+    if (parkPlayback && syncController_ && documentSession_)
         syncController_->beginPointerInteraction(documentSession_->currentDifficultyId(), documentSession_->documentRevision());
 }
 void ScintillaEditorBridge::mousePressEvent(QMouseEvent* event)
 {
     mouseDragging_ = false;
-    beginUserInteraction();
+    seekPress_.reset();
+    if (seekOnNavigate_ && !imeComposing_ && event->button() == Qt::LeftButton
+        && event->modifiers() == Qt::NoModifier && event->position().x() >= textAreaLeft_) {
+        seekPress_ = event->position();
+    }
+    // A plain click can use the running audio clock. A drag still takes
+    // ownership of the selection and parks playback as before.
+    beginUserInteraction(!seekPress_);
     if (event->button() == Qt::RightButton) {
         int gutterWidth = 0;
         for (int margin = 0; margin < send(SCI_GETMARGINS); ++margin)
@@ -1024,8 +1075,14 @@ void ScintillaEditorBridge::mousePressEvent(QMouseEvent* event)
 }
 void ScintillaEditorBridge::mouseMoveEvent(QMouseEvent* event)
 {
-    if (event->buttons().testFlag(Qt::LeftButton))
+    if (event->buttons().testFlag(Qt::LeftButton)) {
         mouseDragging_ = true;
+        if (seekPress_ && (event->position() - *seekPress_).manhattanLength()
+                >= QGuiApplication::styleHints()->startDragDistance()) {
+            seekPress_.reset();
+            beginUserInteraction();
+        }
+    }
     ScintillaQuick_item::mouseMoveEvent(event);
 }
 void ScintillaEditorBridge::mouseReleaseEvent(QMouseEvent* event)
@@ -1033,7 +1090,11 @@ void ScintillaEditorBridge::mouseReleaseEvent(QMouseEvent* event)
     mouseDragging_ = false;
     ScintillaQuick_item::mouseReleaseEvent(event);
     refreshSelection(!programmatic_);
-    if (event->button() == Qt::LeftButton && (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier))) seekPreviewToCaret();
+    const bool navigate = seekOnNavigate_ && seekPress_.has_value() && contains(event->position());
+    seekPress_.reset();
+    if (event->button() != Qt::LeftButton) return;
+    if (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) seekPreviewToCaret();
+    else if (navigate && event->modifiers() == Qt::NoModifier) seekPreviewToCaret(true);
 }
 void ScintillaEditorBridge::wheelEvent(QWheelEvent* event)
 {

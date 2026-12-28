@@ -765,8 +765,40 @@ double alphaTrackOpacity(const PreviewFrameState& state, const TimelineNoteMarke
 
 double alphaSlideSecond(const PreviewFrameState& state, const TimelineNoteMarker& marker)
 {
+    return alphaSlideSecondAt(state, marker, state.playheadSeconds);
+}
+
+QVector<double> alphaSlideTimeBoundaries(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                                         double from, double to)
+{
+    QVector<double> times;
+    const auto* motion = motionOf(state, marker);
+    if (!motion || !motion->slide) return times;
+
+    // Scroll knots include stops and reversals. At a join a stationary
+    // segment can jump to its endpoint, so sample both sides of the jump.
+    const auto& knots = motion->slide->points;
+    auto knot = std::upper_bound(knots.cbegin(), knots.cend(), from,
+        [](double t, const Knot& p) { return t < p.time; });
+    for (; knot != knots.cend() && knot->time < to; ++knot) times.append(knot->time);
+    const auto appendJoin = [&](double time) {
+        if (time > from && time <= to) {
+            times.append(std::nextafter(time, from));
+            times.append(time);
+        }
+    };
+    const auto& starts = motion->segmentStarts;
+    for (auto it = std::upper_bound(starts.cbegin(), starts.cend(), from);
+         it != starts.cend() && *it <= to; ++it) appendJoin(*it);
+    appendJoin(marker.endSecond);
+    std::sort(times.begin(), times.end());
+    times.erase(std::unique(times.begin(), times.end()), times.end());
+    return times;
+}
+
+double alphaSlideSecondAt(const PreviewFrameState& state, const TimelineNoteMarker& marker, double now)
+{
     const auto* m = motionOf(state, marker);
-    const double now = state.playheadSeconds;
     double start = marker.slideTraceSecond;
     double end = marker.endSecond;
     if (!m || !m->slide || now <= start || now >= end) return now;

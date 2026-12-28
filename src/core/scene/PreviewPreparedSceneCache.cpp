@@ -198,6 +198,7 @@ bool PreviewPreparedSceneCache::sync(const PreviewFrameState& state)
     nextKey.showJudgeMarkers = state.muriRenderOptions.showJudgeMarkers;
     nextKey.showTouchTrail = state.muriRenderOptions.showTouchTrail;
     nextKey.slideEarlierSecondAndTextOnTop = state.render.slideEarlierSecondAndTextOnTop;
+    nextKey.slideShrinkAnimation = state.render.slideShrinkAnimation;
     nextKey.tapJudgeTextDistance = state.render.tapJudgeTextDistance;
     nextKey.showChartReviewSlideJudgeOverlay = state.muriRenderOptions.showChartReviewSlideJudgeOverlay;
     nextKey.showChartReviewTapJudgeOverlay = state.muriRenderOptions.showChartReviewTapJudgeOverlay;
@@ -386,6 +387,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                     markerIndex,
                     marker.second - trackTiming.appearLeadInSeconds,
                     qMax(marker.second, qMax(marker.endSecond, marker.slideTraceSecond))
+                        + (state.render.slideShrinkAnimation ? miacode::preview_gameplay::kSlideShrinkDurationSeconds : 0.)
                 );
                 appendPreparedMarkerEntry(
                     &judgeEffectLayer_,

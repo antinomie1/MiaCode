@@ -40,6 +40,7 @@ void EditorSyncController::setPlaybackActive(bool active)
         return;
     }
     follow_.playbackActive = active;
+    if (active) pendingTouchPadRequests_.clear();
     scheduleFollowDelivery();
 }
 
@@ -61,10 +62,28 @@ qulonglong EditorSyncController::requestNavigation(
     return pendingNavigation_.sequence;
 }
 
+void EditorSyncController::setClickAuthoringEnabled(bool enabled)
+{
+    if (clickAuthoringEnabled_ == enabled) return;
+    clickAuthoringEnabled_ = enabled;
+    emit clickAuthoringEnabledChanged();
+}
+
+bool EditorSyncController::requestVisualNote(const QString& pad, double second)
+{
+    if (!clickAuthoringEnabled_ || !editorContextActive() || follow_.playbackActive
+        || pendingTouchPadControlHold_ || pad.isEmpty() || !qIsFinite(second)) return false;
+    // A click commits at release. Stamp the current selection and dispatch
+    // directly so rapid clicks use the revision produced by the previous one.
+    emit visualNoteAuthoringRequested(pad, second, contextDifficultyId_, contextRevision_,
+                                      contextAnchor_, contextPosition_);
+    return true;
+}
+
 bool EditorSyncController::requestTouchPadAuthoring(
     const QString& pad, QChar separator)
 {
-    if (!editorContextActive() || pad.trimmed().isEmpty()) {
+    if (follow_.playbackActive || !editorContextActive() || pad.trimmed().isEmpty()) {
         return false;
     }
     pendingTouchPadRequests_.enqueue({
@@ -223,12 +242,13 @@ bool EditorSyncController::setTouchPadPreviewAnchor(
 }
 
 bool EditorSyncController::seekPreviewToEditorLocation(
-    int difficultyId, qulonglong revision, int line, int column)
+    int difficultyId, qulonglong revision, int line, int column, bool preservePlayback)
 {
     if (!readinessAccepts(difficultyId, revision)) {
         return false;
     }
     pendingPreviewSeek_ = {difficultyId, revision, qMax(1, line), qMax(1, column)};
+    pendingSeekPreservesPlayback_ = preservePlayback;
     previewSeekPending_ = true;
     schedulePreviewSeekDelivery();
     return true;
@@ -384,7 +404,8 @@ void EditorSyncController::schedulePreviewSeekDelivery()
         if (!readinessAccepts(request.difficultyId, request.revision)) {
             return;
         }
-        emit previewSeekPublished(request.difficultyId, request.line, request.column);
+        if (pendingSeekPreservesPlayback_ && (imeComposing_ || contextAnchor_ != contextPosition_)) return;
+        emit previewSeekPublished(request.difficultyId, request.line, request.column, pendingSeekPreservesPlayback_);
     }, Qt::QueuedConnection);
 }
 
@@ -453,8 +474,9 @@ void EditorSyncController::scheduleTouchPadDelivery()
     touchPadDeliveryQueued_ = true;
     QMetaObject::invokeMethod(this, [this] {
         touchPadDeliveryQueued_ = false;
+        if (pendingTouchPadRequests_.isEmpty()) return;
         const TouchPadRequest request = pendingTouchPadRequests_.dequeue();
-        if (readinessAccepts(request.difficultyId, request.revision) && !imeComposing_) {
+        if (!follow_.playbackActive && readinessAccepts(request.difficultyId, request.revision) && !imeComposing_) {
             emit touchPadAuthoringRequested(
                 request.pad, request.separator,
                 request.difficultyId, request.revision,

@@ -274,17 +274,27 @@ int PreferencesModel::editorFontSize() const
     return store() != nullptr ? store()->editorTextFontSize() : 0;
 }
 
+void PreferencesModel::applyEditorFontSize(int pointSize, bool persist)
+{
+    const int clamped = qBound(kEditorFontSizeMinimum, pointSize, kEditorFontSizeMaximum);
+    if (!store() || clamped == editorFontSize()) return;
+    store()->applyEditorTextFontSize(clamped, persist);
+    emit editorChanged();
+}
+
 void PreferencesModel::setEditorFontSize(int pointSize)
 {
-    if (store() == nullptr) {
-        return;
-    }
-    const int clamped = qBound(kEditorFontSizeMinimum, pointSize, kEditorFontSizeMaximum);
-    if (clamped == editorFontSize()) {
-        return;
-    }
-    store()->applyEditorTextFontSize(clamped, true);
-    emit editorChanged();
+    applyEditorFontSize(pointSize, true);
+}
+
+void PreferencesModel::previewEditorFontSize(int pointSize)
+{
+    applyEditorFontSize(pointSize, false);
+}
+
+void PreferencesModel::commitEditorFontSize()
+{
+    if (store()) store()->applyEditorTextFontSize(editorFontSize(), true);
 }
 
 QVariantList PreferencesModel::lineSpacingOptions() const
@@ -439,6 +449,26 @@ void PreferencesModel::setEditorScrollPastEnd(bool enabled)
     }
     settings_->setEditorScrollPastEnd(enabled);
     emit editorChanged();
+}
+
+bool PreferencesModel::editorPlaybackFillEnabled() const
+{
+    return settings_ && settings_->editorPlaybackFillEnabled();
+}
+
+void PreferencesModel::setEditorPlaybackFillEnabled(bool enabled)
+{
+    if (settings_) settings_->setEditorPlaybackFillEnabled(enabled);
+}
+
+bool PreferencesModel::editorSeekOnNavigateEnabled() const
+{
+    return settings_ && settings_->editorSeekOnNavigateEnabled();
+}
+
+void PreferencesModel::setEditorSeekOnNavigateEnabled(bool enabled)
+{
+    if (settings_) settings_->setEditorSeekOnNavigateEnabled(enabled);
 }
 
 bool PreferencesModel::editorSelectionBeatDisplay() const

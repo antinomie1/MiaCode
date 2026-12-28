@@ -24,27 +24,6 @@ QVector<double> makeTimelineZoomPresets()
     return {0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0};
 }
 
-int zoomPresetIndexForScale(const QVector<double>& zoomPresets, double scale, int fallbackIndex = 1)
-{
-    if (zoomPresets.isEmpty()) {
-        return 0;
-    }
-    if (!qIsFinite(scale) || scale <= 0.0) {
-        return qBound(0, fallbackIndex, zoomPresets.size() - 1);
-    }
-
-    int closestIndex = qBound(0, fallbackIndex, zoomPresets.size() - 1);
-    double closestDistance = qAbs(zoomPresets.at(closestIndex) - scale);
-    for (int index = 0; index < zoomPresets.size(); ++index) {
-        const double distance = qAbs(zoomPresets.at(index) - scale);
-        if (distance + 1e-9 < closestDistance) {
-            closestDistance = distance;
-            closestIndex = index;
-        }
-    }
-    return closestIndex;
-}
-
 SimaiValidationLocale timelineUiValidationLocale()
 {
     const QString token = miacode::preferences::resolvedLanguageToken();
@@ -378,7 +357,7 @@ void State::setHorizontalScrollValue(double value)
 
 double State::zoomScale() const
 {
-    return zoomPresets_.value(zoomPresetIndex_, 0.5);
+    return zoomScale_;
 }
 
 QVector<double> State::zoomPresets() const
@@ -504,66 +483,50 @@ void State::setMeasureLineBrightness(double brightness)
     emit renderStateChanged();
 }
 
+void State::changeZoom(double scale, double anchorSecond, bool center, bool persist)
+{
+    if (zoomPresets_.isEmpty() || !qIsFinite(scale) || scale <= 0.) return;
+    const double bounded = qBound(zoomPresets_.first(), scale, zoomPresets_.last());
+    if (qFuzzyCompare(zoomScale_, bounded)) return;
+    zoomScale_ = bounded;
+    refreshLayoutMetrics();
+    if (center) centerOnSecond(anchorSecond);
+    bumpAllRevisions();
+    emit zoomScaleChanged(zoomScale_);
+    emit renderStateChanged();
+    if (persist) commitZoom();
+}
+
 void State::setZoomScale(double scale)
 {
-    if (zoomPresets_.isEmpty()) {
-        return;
-    }
-    const int nextIndex = zoomPresetIndexForScale(zoomPresets_, scale, zoomPresetIndex_);
-    if (nextIndex == zoomPresetIndex_) {
-        return;
-    }
-    zoomPresetIndex_ = nextIndex;
-    refreshLayoutMetrics();
-    bumpAllRevisions();
-    emit zoomScaleChanged(zoomScale());
-    emit renderStateChanged();
+    changeZoom(scale, 0., false, true);
 }
 
 void State::setZoomScaleAnchored(double scale, double anchorSecond)
 {
-    if (zoomPresets_.isEmpty()) {
-        return;
-    }
-    const int nextIndex = zoomPresetIndexForScale(zoomPresets_, scale, zoomPresetIndex_);
-    if (nextIndex == zoomPresetIndex_) {
-        return;
-    }
-    zoomPresetIndex_ = nextIndex;
-    refreshLayoutMetrics();
-    centerOnSecond(anchorSecond);
-    bumpAllRevisions();
-    emit zoomScaleChanged(zoomScale());
-    emit renderStateChanged();
+    changeZoom(scale, anchorSecond, true, true);
+}
+
+void State::previewZoom(double scale)
+{
+    changeZoom(scale, viewportCenterSecond(), true, false);
+}
+
+void State::commitZoom()
+{
+    emit zoomCommitted();
+}
+
+void State::stepZoom(int steps)
+{
+    stepZoomPreset(steps, viewportCenterSecond());
 }
 
 void State::cycleZoomPreset(double anchorSecond)
 {
-    if (zoomPresets_.isEmpty()) {
-        return;
-    }
-    const double currentScale = zoomScale();
-    int nextIndex = 0;
-    bool foundHigherPreset = false;
-    for (int index = 0; index < zoomPresets_.size(); ++index) {
-        if (zoomPresets_.at(index) > currentScale + 1e-6) {
-            nextIndex = index;
-            foundHigherPreset = true;
-            break;
-        }
-    }
-    if (!foundHigherPreset) {
-        nextIndex = 0;
-    }
-    if (nextIndex == zoomPresetIndex_) {
-        return;
-    }
-    zoomPresetIndex_ = nextIndex;
-    refreshLayoutMetrics();
-    centerOnSecond(anchorSecond);
-    bumpAllRevisions();
-    emit zoomScaleChanged(zoomScale());
-    emit renderStateChanged();
+    if (zoomPresets_.isEmpty()) return;
+    const auto it = std::upper_bound(zoomPresets_.cbegin(), zoomPresets_.cend(), zoomScale_ + 1e-6);
+    setZoomScaleAnchored(it == zoomPresets_.cend() ? zoomPresets_.first() : *it, anchorSecond);
 }
 
 bool State::centerOnSecond(double second)
@@ -589,19 +552,15 @@ bool State::centerOnSecond(double second)
 
 void State::stepZoomPreset(int deltaSteps, double anchorSecond)
 {
-    if (zoomPresets_.isEmpty() || deltaSteps == 0) {
-        return;
-    }
-    const int nextIndex = qBound(0, zoomPresetIndex_ + deltaSteps, zoomPresets_.size() - 1);
-    if (nextIndex == zoomPresetIndex_) {
-        return;
-    }
-    zoomPresetIndex_ = nextIndex;
-    refreshLayoutMetrics();
-    centerOnSecond(anchorSecond);
-    bumpAllRevisions();
-    emit zoomScaleChanged(zoomScale());
-    emit renderStateChanged();
+    if (zoomPresets_.isEmpty() || deltaSteps == 0) return;
+    // A pinch can stop between presets. Wheel and arrow steps must always
+    // move in the requested direction from this intermediate scale.
+    const auto first = zoomPresets_.cbegin();
+    const auto last = zoomPresets_.cend();
+    const auto next = deltaSteps > 0
+        ? std::upper_bound(first, last, zoomScale_ + 1e-6) - first + deltaSteps - 1
+        : std::lower_bound(first, last, zoomScale_ - 1e-6) - first + deltaSteps;
+    setZoomScaleAnchored(zoomPresets_.at(qBound<qsizetype>(0, next, zoomPresets_.size() - 1)), anchorSecond);
 }
 
 void State::setPlaybackEntrySeconds(double second)

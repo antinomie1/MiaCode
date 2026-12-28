@@ -677,6 +677,7 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/components/LabeledCombo.qml
     src/app/ui/components/FontSamplePane.qml
     src/app/ui/components/LabeledFocusSlider.qml
+    src/app/ui/components/PinchZoom.qml
     src/app/ui/components/LabeledSlider.qml
     src/app/ui/components/SettingsSection.qml
     src/app/ui/components/JobProgressOverlay.qml
@@ -716,6 +717,7 @@ set(MIACODE_UI_QML_FILES
     src/app/ui/editor/ChartOverviewPage.qml
     src/app/ui/editor/MetadataDifficultyCard.qml
     src/app/ui/editor/EditorTabBar.qml
+    src/app/ui/editor/AlphaEffectDialog.qml
     src/app/ui/editor/SourceEditor.qml
     src/app/ui/editor/CompletionPopup.qml
     src/app/ui/editor/NormalizeOptionsDialog.qml
@@ -907,8 +909,12 @@ qt_add_qml_module(MiaCode
         src/app/ui/editor/EditorKeyInput.cpp
         src/app/ui/editor/EditorController.cpp
         src/app/ui/editor/EditorController.h
+        src/app/ui/editor/EffectDraft.cpp
+        src/app/ui/editor/EffectDraft.h
         src/app/ui/editor/ScintillaEditorBridge.cpp
         src/app/ui/editor/ScintillaEditorBridge.h
+        src/app/ui/editor/ScintillaPlaybackFill.cpp
+        src/app/ui/editor/ScintillaPlaybackFill.h
         src/app/ui/editor/ScintillaDocumentAdapter.cpp
         src/app/ui/editor/ScintillaDocumentAdapter.h
         src/app/ui/editor/ScintillaDslStyler.cpp

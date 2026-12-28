@@ -1,6 +1,8 @@
 #include "timeline/view/TimelineItem.h"
 
+#include <QGuiApplication>
 #include <QHoverEvent>
+#include <QStyleHints>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
@@ -41,7 +43,20 @@ void logInteraction(const QString& action, const QString& payload = QString())
     );
 }
 
+bool withinClickThreshold(QPointF press, QPointF position)
+{
+    return (position - press).manhattanLength() < QGuiApplication::styleHints()->startDragDistance();
+}
+
 }  // namespace
+
+void TimelineItem::setClickAuthoringEnabled(bool enabled)
+{
+    if (clickAuthoringEnabled_ == enabled) return;
+    clickAuthoringEnabled_ = enabled;
+    pendingNoteLane_ = 0;
+    emit clickAuthoringEnabledChanged();
+}
 
 void TimelineItem::mousePressEvent(QMouseEvent* event)
 {
@@ -49,7 +64,7 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
         QQuickItem::mousePressEvent(event);
         return;
     }
-    forceActiveFocus(Qt::MouseFocusReason);
+    pendingNoteLane_ = 0;
     const miacode::timeline::Scene state = currentSceneState();
     const double clickSecond = clampSceneSecond(
         miacode::timeline::SceneBuilder::sceneXToSecond(state, event->position().x()));
@@ -60,6 +75,21 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
         width() - state.timelineLeft,
         static_cast<qreal>(state.timelineTop));
     const QRectF bodyRect(state.timelineLeft, state.timelineTop, width() - state.timelineLeft, state.timelineHeight);
+    if (clickAuthoringEnabled_ && event->modifiers() == Qt::NoModifier
+        && bodyRect.contains(event->position()) && !headerRect.contains(event->position())
+        && state.laneHeight > 0 && stateBridge_ && !stateBridge_->playbackCadenceActive()) {
+        const int lane = 1 + int((event->position().y() - state.timelineTop) / state.laneHeight);
+        // Only the numbered rows represent keys. The unnumbered touch row
+        // remains a scroll surface. Defer focus/seek until this is a drag.
+        if (lane >= 1 && lane <= 8) {
+            pendingNoteLane_ = lane;
+            notePressPoint_ = event->position();
+            notePressSecond_ = clickSecond;
+            event->accept();
+            return;
+        }
+    }
+    forceActiveFocus(Qt::MouseFocusReason);
     if (headerRect.contains(event->position())) {
         emit timelineUserInteractionStarted();
         emit headerNavigateRequested(clickSecond);
@@ -77,6 +107,12 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
         return;
     }
 
+    beginTimelineDrag(event->position().x());
+    event->accept();
+}
+
+void TimelineItem::beginTimelineDrag(qreal pressX)
+{
     emit timelineUserInteractionStarted();
     if (followProgressEnabled() && !playheadCentered()) {
         const double centerSecond = scrollCenter(
@@ -84,7 +120,7 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
         emit centerNavigateRequested(centerSecond);
     }
     dragActive_ = true;
-    dragStartX_ = event->position().x();
+    dragStartX_ = pressX;
     dragStartScrollValue_ = stateBridge_ != nullptr ? stateBridge_->horizontalScrollValue() : 0.0;
     logInteraction(
         QStringLiteral("drag_begin"),
@@ -99,11 +135,19 @@ void TimelineItem::mousePressEvent(QMouseEvent* event)
     }
     emit timelineDragStarted();
     update();
-    event->accept();
 }
 
 void TimelineItem::mouseMoveEvent(QMouseEvent* event)
 {
+    if (event && pendingNoteLane_) {
+        if (withinClickThreshold(notePressPoint_, event->position())) {
+            event->accept();
+            return;
+        }
+        pendingNoteLane_ = 0;
+        forceActiveFocus(Qt::MouseFocusReason);
+        beginTimelineDrag(notePressPoint_.x());
+    }
     if (event == nullptr || !dragActive_ || stateBridge_ == nullptr) {
         QQuickItem::mouseMoveEvent(event);
         return;
@@ -161,8 +205,23 @@ void TimelineItem::updateHoverTooltip(const QString& text, const QPointF& positi
     emit hoverTooltipChanged();
 }
 
+void TimelineItem::mouseUngrabEvent()
+{
+    pendingNoteLane_ = 0;
+    QQuickItem::mouseUngrabEvent();
+}
+
 void TimelineItem::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (event && event->button() == Qt::LeftButton && pendingNoteLane_) {
+        const int lane = pendingNoteLane_;
+        pendingNoteLane_ = 0;
+        if (clickAuthoringEnabled_ && event->modifiers() == Qt::NoModifier && stateBridge_
+            && !stateBridge_->playbackCadenceActive() && withinClickThreshold(notePressPoint_, event->position()))
+            emit noteAuthoringRequested(lane, notePressSecond_);
+        event->accept();
+        return;
+    }
     if (event != nullptr && event->button() == Qt::LeftButton && dragActive_) {
         dragActive_ = false;
         const double centerSecond = scrollCenter(stateBridge_ != nullptr ? stateBridge_->horizontalScrollValue() : 0.0);
@@ -185,6 +244,7 @@ void TimelineItem::mouseReleaseEvent(QMouseEvent* event)
 
 void TimelineItem::wheelEvent(QWheelEvent* event)
 {
+    pendingNoteLane_ = 0;
     if (event == nullptr || stateBridge_ == nullptr) {
         QQuickItem::wheelEvent(event);
         return;

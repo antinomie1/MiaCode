@@ -129,6 +129,7 @@ QVariantMap PreviewSettingsModel::labels() const
         {QStringLiteral("touchFlowSpeed"), text("dialog.render_settings.video.touch_flow_speed")},
         {QStringLiteral("judgeEffect"), text("dialog.render_settings.gameplay.judge_effect")},
         {QStringLiteral("slideEarlierOnTop"), text("dialog.render_settings.gameplay.slide_stack_order")},
+        {QStringLiteral("slideShrinkAnimation"), text("dialog.render_settings.gameplay.slide_shrink_animation")},
         {QStringLiteral("centerDisplay"), text("dialog.render_settings.gameplay.center_display")},
         {QStringLiteral("tapJudgeTextDistance"),
          text("dialog.render_settings.gameplay.tap_judge_text_distance")},

@@ -90,7 +90,7 @@ QPointF touchPadLogicalPoint(const QString& padToken)
     return touchPadLogicalPoint(ring, lane);
 }
 
-QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
+static QString nearestTouchPad(const QPointF& logicalPoint, bool fillGaps)
 {
     const auto squaredDistanceTo = [logicalPoint](const QPointF& center) {
         const QPointF delta = logicalPoint - center;
@@ -98,7 +98,7 @@ QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
     };
 
     const qreal centerDistanceSquared = squaredDistanceTo(touchPadLogicalPoint(QChar('C'), 0));
-    QString bestPad = centerDistanceSquared <= kTouchPadCenterHitRadiusLogical * kTouchPadCenterHitRadiusLogical
+    QString bestPad = fillGaps || centerDistanceSquared <= kTouchPadCenterHitRadiusLogical * kTouchPadCenterHitRadiusLogical
         ? QStringLiteral("C")
         : QString();
     qreal bestDistanceSquared = bestPad.isEmpty()
@@ -110,7 +110,7 @@ QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
         const QChar ring = QChar::fromLatin1(ringChar);
         for (int lane = 1; lane <= 8; ++lane) {
             const qreal distanceSquared = squaredDistanceTo(touchPadLogicalPoint(ring, lane));
-            if (distanceSquared > kTouchPadHitRadiusLogical * kTouchPadHitRadiusLogical
+            if ((!fillGaps && distanceSquared > kTouchPadHitRadiusLogical * kTouchPadHitRadiusLogical)
                 || distanceSquared >= bestDistanceSquared) {
                 continue;
             }
@@ -120,6 +120,24 @@ QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
     }
 
     return bestPad;
+}
+
+QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
+{
+    return nearestTouchPad(logicalPoint, false);
+}
+
+QString visualNoteTokenAtLogicalPoint(const QPointF& logicalPoint)
+{
+    // The direct editor covers the whole sensor disk. Keep Ctrl+Touch's
+    // individual hit radii unchanged. Leave the square stage corners inert.
+    const QPointF offset = logicalPoint - QPointF(kLogicalCanvasCenter, kLogicalCanvasCenter);
+    const qreal r2 = QPointF::dotProduct(offset, offset);
+    if (!qIsFinite(r2) || r2 > kLogicalCanvasCenter * kLogicalCanvasCenter) return {};
+    constexpr qreal ringStart = (kTouchPadDistanceA + kLogicalDistanceEdge) / 2;
+    if (r2 < ringStart * ringStart) return nearestTouchPad(logicalPoint, true);
+    const auto angle = qRadiansToDegrees(qAtan2(offset.y(), offset.x()));
+    return QString::number(wrappedLane(1 + qRound((angle - kLaneUnitVectorBaseDegrees) / kLaneAngleStepDegrees)));
 }
 
 qreal laneRotationDegrees(int lane, bool dZone)

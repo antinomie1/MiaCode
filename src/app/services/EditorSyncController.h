@@ -33,6 +33,8 @@ struct EditorFollowState {
 class EditorSyncController final : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool clickAuthoringEnabled READ clickAuthoringEnabled WRITE setClickAuthoringEnabled NOTIFY clickAuthoringEnabledChanged)
+    Q_PROPERTY(bool editorAuthoringAvailable READ editorContextActive NOTIFY editorContextChanged)
     Q_PROPERTY(bool followActive READ followActive NOTIFY followChanged)
     Q_PROPERTY(int followDifficultyId READ followDifficultyId NOTIFY followChanged)
     Q_PROPERTY(qulonglong followRevision READ followRevision NOTIFY followChanged)
@@ -58,6 +60,9 @@ public:
     void setPlaybackActive(bool active);
     Q_INVOKABLE qulonglong requestNavigation(int difficultyId, qulonglong revision,
                                              int start, int end, bool focus, bool reveal);
+    bool clickAuthoringEnabled() const { return clickAuthoringEnabled_; }
+    void setClickAuthoringEnabled(bool enabled);
+    Q_INVOKABLE bool requestVisualNote(const QString& pad, double second);
     bool requestTouchPadAuthoring(const QString& pad, QChar separator);
     bool editorContextActive() const;
     EditorSelectionState editorSelection() const;
@@ -73,7 +78,7 @@ public:
     Q_INVOKABLE bool beginPointerInteraction(int difficultyId, qulonglong revision);
     bool setTouchPadPreviewAnchor(int difficultyId, qulonglong revision, int line, int column);
     Q_INVOKABLE bool seekPreviewToEditorLocation(int difficultyId, qulonglong revision,
-                                                  int line, int column);
+                                                  int line, int column, bool preservePlayback = false);
     Q_INVOKABLE bool requestSelectionRangeExport(int difficultyId, qulonglong revision,
                                                   int selectionStart, int selectionEnd,
                                                   bool asGif = false);
@@ -83,6 +88,9 @@ signals:
     void navigationRequested(qulonglong sequence, int difficultyId, qulonglong revision,
                              int start, int end, bool focus, bool reveal);
     void navigationFinished(qulonglong sequence, bool applied);
+    void clickAuthoringEnabledChanged();
+    void visualNoteAuthoringRequested(const QString& pad, double second,
+                                     int difficultyId, qulonglong revision, int anchor, int position);
     void touchPadAuthoringRequested(const QString& pad, QChar separator,
                                     int difficultyId, qulonglong revision,
                                     int anchor, int position);
@@ -90,7 +98,7 @@ signals:
     void pointerInteractionStarted(int difficultyId);
     void touchPadControlHoldChanged(bool active);
     void touchPadPreviewAnchorPublished(int difficultyId, int line, int column);
-    void previewSeekPublished(int difficultyId, int line, int column);
+    void previewSeekPublished(int difficultyId, int line, int column, bool preservePlayback);
     void selectionRangeExportRequested(int difficultyId, int selectionStart, int selectionEnd);
     void selectionRangeGifExportRequested(int difficultyId, int selectionStart, int selectionEnd);
     void editorContextChanged();
@@ -169,6 +177,7 @@ private:
     bool pointerInteractionPending_ = false;
     bool pointerInteractionDeliveryQueued_ = false;
 
+    bool clickAuthoringEnabled_ = true;
     bool pendingTouchPadControlHold_ = false;
     bool deliveredTouchPadControlHold_ = false;
     bool touchPadControlHoldDeliveryQueued_ = false;
@@ -178,6 +187,7 @@ private:
     bool touchPadPreviewAnchorDeliveryQueued_ = false;
 
     EditorLocationState pendingPreviewSeek_;
+    bool pendingSeekPreservesPlayback_ = false;
     bool previewSeekPending_ = false;
     bool previewSeekDeliveryQueued_ = false;
 

@@ -5,6 +5,16 @@ miacode_add_dev_tool(alpha_spec TEST
     INCLUDES src
 )
 
+if(TARGET miacode_export)
+    miacode_add_dev_tool(slide_shrink_spec TEST
+        SOURCES src/tools/preview/SlideShrinkSpec.cpp
+        LIBS miacode_export miacode_preview_quick miacode_preview_quickplugin
+            miacode_scene miacode_analysis miacode_chart Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
+        INCLUDES src
+    )
+    miacode_link_dev_audio(slide_shrink_spec)
+endif()
+
 miacode_add_dev_tool(simai_parser_spec TEST
     SOURCES
         src/tools/simai_parser/SimaiParserSpec.cpp
@@ -51,6 +61,17 @@ miacode_add_dev_tool(touch_pad_authoring_edit_spec TEST
         src/tools/editor/TouchPadAuthoringEditSpec.cpp
     LIBS miacode_editor_core Qt6::Core Qt6::Gui
     INCLUDES src
+)
+
+miacode_add_dev_tool(playback_fill_timeline_spec TEST
+    SOURCES src/tools/editor/PlaybackFillTimelineSpec.cpp
+    LIBS miacode_editor_core Qt6::Core
+    INCLUDES src
+)
+
+miacode_add_dev_tool(alpha_effect_edit_spec TEST
+    SOURCES src/tools/editor/AlphaEffectEditSpec.cpp
+    LIBS miacode_editor_core Qt6::Core
 )
 
 miacode_add_dev_tool(simai_text_edit_policy_spec TEST

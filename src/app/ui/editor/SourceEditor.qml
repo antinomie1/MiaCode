@@ -12,12 +12,15 @@ Rectangle {
     required property var syncController
     required property var analysisSession
     property var preferences: null
+    property var preferencesModel: null
+    property var previewSession: null
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
     property bool navigationVisible: false
     onNavigationVisibleChanged: {
         if (!navigationVisible) {
             editorContextMenu.close()
             bookmarkMenu.close()
+            effectLoader.dialog?.close()
         }
     }
     property int pendingBookmarkLine: -1
@@ -66,6 +69,22 @@ Rectangle {
 
     signal normalizeChartRequested()
     signal completionSettingsRequested(string group)
+    readonly property bool canOpenEffects: canNormalize && navigationVisible && !!previewSession && !sourceArea.imeComposing
+    function openEffects() {
+        if (!canOpenEffects) return
+        effectLoader.active = true
+        effectLoader.dialog?.begin(sourceArea, previewSession)
+    }
+
+    Loader {
+        id: effectLoader
+        readonly property AlphaEffectDialog dialog: item as AlphaEffectDialog
+        active: false
+        sourceComponent: AlphaEffectDialog {
+            editorArea: root
+            onClosed: if (root.navigationVisible) root.focusEditor()
+        }
+    }
     function focusEditor() { sourceArea.forceActiveFocus() }
     readonly property Item inputItem: sourceArea
     readonly property var bookmarks: sourceArea.bookmarks
@@ -338,6 +357,8 @@ Rectangle {
             if (mergeStream)
                 action("action.merge_note_streams", "merge_stream")
             if (normalize)
+                action("effect.open", "effect")
+            if (normalize)
                 action("qml.normalize_whole_chart", "normalize")
             if (transform)
                 rows.push({ kind: "submenu", labelKey: "action.transform.more", operation: "" })
@@ -359,6 +380,7 @@ Rectangle {
             case "export": root.exportSelectionRange(); break
             case "export_gif": root.exportSelectionGif(); break
             case "merge_stream": sourceArea.mergeNoteStream(); break
+            case "effect": root.openEffects(); break
             case "normalize": root.normalizeChartRequested(); break
             default: root.applyChartTransform(operation); break
             }
@@ -454,14 +476,26 @@ Rectangle {
         syncController: root.syncController
         analysisSession: root.analysisSession
         navigationVisible: root.navigationVisible
+        playbackFillSource: root.navigationVisible && root.preferences && root.preferences.editorPlaybackFillEnabled
+            ? root.previewSession : null
         font: Theme.codeFont
         HoverHandler {
             cursorShape: Qt.IBeamCursor
         }
+        PinchZoom {
+            objectName: "editorPinch"
+            readonly property var settings: root.preferencesModel
+            enabled: root.navigationVisible && !!settings && !sourceArea.imeComposing
+            currentValue: settings ? settings.editorFontSize : 0
+            onScaled: value => settings.previewEditorFontSize(Math.round(value))
+            onFinished: if (settings) settings.commitEditorFontSize()
+        }
         blockSpacing: root.preferences ? root.preferences.editorBlockSpacing : 0
+        seekOnNavigate: root.navigationVisible && !!root.preferences && root.preferences.editorSeekOnNavigateEnabled
         autoWrap: root.preferences ? root.preferences.editorAutoWrap : true
         scrollPastEnd: root.preferences ? root.preferences.editorScrollPastEnd : true
         editorColors: ({ text: Theme.colors.text.editor,
+                    dark: Theme.darkTheme,
                     background: Theme.surfaceColor(Theme.colors.background.surface),
                     lineNumber: Theme.colors.text.lineNumber, accent: Theme.colors.accent.primary,
                     bookmark: Theme.colors.accent.bookmark || Theme.colors.accent.primary,
@@ -923,6 +957,7 @@ Rectangle {
         function onDocumentReplaced() {
             editorContextMenu.close()
             bookmarkMenu.close()
+            effectLoader.dialog?.close()
         }
         function onDocumentStateChanged() {
             if (editorContextMenu.visible

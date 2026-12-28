@@ -298,9 +298,12 @@ miacode::editor::SimaiTextEditResult EditorController::deleteBookmark(const QStr
     return bookmarkEdit(lineText, offset, miacode::editor::removeBookmarkComment(lineText), false);
 }
 miacode::editor::SimaiTextEditResult EditorController::touchPadAuthoring(
-    const QString& text, int anchor, int position, const QString& pad, QChar separator) const
+    const QString& text, int anchor, int position, const QString& pad, QChar separator,
+    std::optional<double> chartSecond) const
 {
-    const auto plan = miacode::editor::planTouchPadAuthoringEdit(text, position, pad, separator);
+    const auto plan = chartSecond
+        ? miacode::editor::planVisualNoteAuthoringEdit(text, position, pad, *chartSecond)
+        : miacode::editor::planTouchPadAuthoringEdit(text, position, pad, separator);
     auto result = untouched(text, anchor, position);
     if (!plan.valid) return result;
     const int start = qBound(0, plan.insertionPosition, text.size());

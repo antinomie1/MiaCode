@@ -21,6 +21,8 @@
 #include "core/chart/transform/ChartNormalization.h"
 #include "core/scene/PreviewProgressStatsCache.h"
 #include "core/scene/PreviewSfxTimeline.h"
+#include "core/scene/PreviewSceneConstants.h"
+#include "core/scene/PreviewSceneMath.h"
 
 #include <QCoreApplication>
 #include <QTextStream>
@@ -36,6 +38,23 @@ int main(int argc, char** argv)
         QTextStream(stderr) << description << Qt::endl;
         ++failures;
     };
+
+    {
+        using namespace miacode::preview::scene;
+        const QPointF center(kLogicalCanvasCenter, kLogicalCanvasCenter);
+        expect(visualNoteTokenAtLogicalPoint(center) == u"C" && visualNoteTokenAtLogicalPoint({0, 0}).isEmpty(),
+               "center is C and the stage corners do not write notes");
+        for (int lane = 1; lane <= 8; ++lane) {
+            const auto outer = center + laneUnitVector(lane) * kLogicalDistanceEdge;
+            expect(visualNoteTokenAtLogicalPoint(outer) == QString::number(lane),
+                   "each sector picks its own key at the judgment line");
+            for (const auto ring : QStringView(u"ABDE")) {
+                const auto pad = padTokenForRing(ring, lane);
+                expect(visualNoteTokenAtLogicalPoint(touchPadLogicalPoint(pad)) == pad,
+                       "all touch sensor centers remain reachable");
+            }
+        }
+    }
 
     using namespace miacode::preview_sfx_timeline;
     using namespace miacode::chart_transform;

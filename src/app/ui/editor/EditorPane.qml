@@ -13,6 +13,7 @@ Item {
     required property var editorSync
     required property var analysisSession
     required property var preferences
+    required property var preferencesModel
     required property var latency
     required property var previewSession
     required property var pages
@@ -318,15 +319,15 @@ Item {
             anchors.leftMargin: Theme.panelPadding
             anchors.rightMargin: Theme.panelPadding
             readonly property real gap: 8
-            readonly property real normalizeButtonWidth: normalizeButton.implicitWidth
+            readonly property real actionWidth: normalizeButton.implicitWidth + gap + effectButton.implicitWidth
             readonly property real wideWidth:
                 levelField.implicitWidth + designerField.implicitWidth
-                + offsetField.implicitWidth + normalizeButtonWidth + 3 * gap
+                + offsetField.implicitWidth + actionWidth + 3 * gap
             readonly property real firstRowWidth:
                 levelField.implicitWidth + offsetField.implicitWidth + gap
             readonly property real twoRowWidth:
                 Math.max(firstRowWidth,
-                    designerField.implicitWidth + normalizeButtonWidth + gap)
+                    designerField.implicitWidth + actionWidth + gap)
             readonly property bool wide: width >= wideWidth
             readonly property bool twoRows: !wide && width >= twoRowWidth
 
@@ -355,15 +356,29 @@ Item {
                         : offsetField.y + offsetField.height + headerContent.gap
                 stacked: !headerContent.wide && !headerContent.twoRows
                     && headerContent.width < implicitWidth
-                // Leave roughly a third of the row for the normalize action.
+                // Leave room for both editor actions.
                 width: Math.max(0, Math.min(
                     Math.floor((headerContent.width - x) * 2 / 3),
-                    headerContent.width - x - headerContent.normalizeButtonWidth - headerContent.gap))
+                    headerContent.width - x - headerContent.actionWidth - headerContent.gap))
                 labelText: qsTrId("net.designer")
                 value: root.documentSession.currentDifficultyDesigner
-                editorWidth: 100
+                // The field expands into any spare space next to the actions.
+                editorWidth: 64
                 fillEditorWidth: true
                 onCommitted: value => root.documentSession.currentDifficultyDesigner = value
+            }
+
+            IconButton {
+                id: effectButton
+                objectName: "alphaEffectButton"
+                anchors.right: normalizeButton.left
+                anchors.rightMargin: headerContent.gap
+                y: normalizeButton.y
+                iconSource: Qt.resolvedUrl("icons/sliders-horizontal.svg")
+                label: headerContent.width > 386 ? qsTrId("effect.open") : ""
+                tooltip: qsTrId("effect.open")
+                enabled: sourceEditor.canOpenEffects
+                onClicked: sourceEditor.openEffects()
             }
 
             IconButton {
@@ -372,7 +387,7 @@ Item {
                 anchors.right: parent.right
                 y: designerField.y + Math.max(0, (designerField.height - height) / 2)
                 iconSource: Qt.resolvedUrl("icons/wand.svg")
-                label: qsTrId("qml.normalize_whole_chart")
+                label: headerContent.width > 260 ? qsTrId("qml.normalize_whole_chart") : ""
                 tooltip: qsTrId("qml.normalize_whole_chart")
                 enabled: root.normalizationAvailable
                 onClicked: root.pages.openNormalizeWholeChart()
@@ -410,7 +425,9 @@ Item {
         editorController: root.editorController
         syncController: root.editorSync
         analysisSession: root.analysisSession
+        previewSession: root.previewSession
         preferences: root.preferences
+        preferencesModel: root.preferencesModel
         onNormalizeChartRequested: root.pages.openNormalizeWholeChart()
         onCompletionSettingsRequested: function(group) { root.completionSettingsRequested(group) }
     }

@@ -79,6 +79,7 @@ public:
     int difficultyId() const;
     qulonglong revision() const;
     int markerCount() const;
+    const ParsedChartSnapshot& parsedChart() const { return analysisService_->parsedSnapshot(); }
     void refreshPreferences();
     Q_INVOKABLE void activateRow(const QVariantMap& row);
     Q_INVOKABLE bool completeRowActivation(

@@ -7,6 +7,7 @@ Item {
     id: root
 
     property var runtime: null
+    property bool clickAuthoringEnabled: false
     property var mediaHost: null
     property var logger: null
     property string surfaceRole: "unknown"
@@ -209,12 +210,21 @@ Item {
         // chart and HUD drop out by opacity for that phase; the animating intro
         // overlay keeps the frame dirty, so presents keep their cadence.
         PreviewQuickSceneRoot {
+            id: chartScene
             filterSource: chartComposition
             anchors.fill: parent
             z: 1
             opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
             runtime: root.runtime
             backgroundColor: root.backgroundColor
+
+            TapHandler {
+                enabled: root.clickAuthoringEnabled && !!root.runtime && !root.runtime.introOverlayActive
+                acceptedButtons: Qt.LeftButton
+                acceptedModifiers: Qt.NoModifier
+                gesturePolicy: TapHandler.DragThreshold
+                onTapped: point => chartScene.authorNoteAt(point.position)
+            }
         }
 
         PreviewQuickHudLayer {

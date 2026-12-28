@@ -176,14 +176,19 @@ miacode_add_module(miacode_editor_core
     SOURCES
         src/editor/BookmarkCommentSyntax.cpp
         src/editor/BookmarkCommentSyntax.h
+        src/editor/AlphaEffectEdit.cpp
+        src/editor/AlphaEffectEdit.h
         src/editor/AlphaCompletion.cpp
         src/editor/AlphaCompletion.h
+        src/editor/PlaybackFillTimeline.cpp
+        src/editor/PlaybackFillTimeline.h
         src/editor/SimaiCompletionCatalog.cpp
         src/editor/SimaiCompletionCatalog.h
         src/editor/SimaiTextEditPolicy.cpp
         src/editor/SimaiTextEditPolicy.h
         src/editor/TouchPadAuthoringEdit.cpp
         src/editor/TouchPadAuthoringEdit.h
+        src/editor/VisualNoteAuthoringEdit.cpp
     PUBLIC miacode_chart
 )
 endif()
@@ -268,6 +273,7 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewTrackLayerState.h
         src/core/scene/PreviewTrackShared.cpp
         src/core/scene/PreviewTrackShared.h
+        src/core/scene/PreviewTrackShrink.h
         src/core/scene/TouchPadAuthoringState.h
         src/core/video/AssetPaths.h
         src/core/video/LayoutRingConfig.h

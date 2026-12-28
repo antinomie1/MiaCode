@@ -17,6 +17,7 @@ QString padTokenForRing(QChar ring, int lane);
 QPointF touchPadLogicalPoint(QChar ring, int lane);
 QPointF touchPadLogicalPoint(const QString& padToken);
 QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint);
+QString visualNoteTokenAtLogicalPoint(const QPointF& logicalPoint);
 qreal laneRotationDegrees(int lane, bool dZone = false);
 qreal laneRotationDegreesForIndex(qreal laneIndex);
 quint64 touchPointKey(const QPointF& point);

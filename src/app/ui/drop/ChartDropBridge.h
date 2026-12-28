@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
+#include <QUrl>
 
 #include <functional>
 
@@ -67,6 +68,7 @@ private:
     Submit submit_;
     Completion completion_;
     QTimer* leaveTimer_ = nullptr;
+    QList<QUrl> dragUrls_;
     QStringList acceptedPaths_;
     quint64 nextRequestId_ = 0;
     quint64 activeRequestId_ = 0;

@@ -505,6 +505,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshot(
     built.tapFlowSpeed = requestedTask.tapFlowSpeed;
     built.touchFlowSpeed = requestedTask.touchFlowSpeed;
     built.slideEarlierSecondAndTextOnTop = requestedTask.slideEarlierSecondAndTextOnTop;
+    built.slideShrinkAnimation = requestedTask.slideShrinkAnimation;
     built.tapJudgeTextDistance = requestedTask.tapJudgeTextDistance;
     built.judgeEffectStyle = requestedTask.judgeEffectStyle;
     built.muriRenderOptions = requestedTask.muriRenderOptions;
@@ -714,6 +715,7 @@ bool miacode::runtime::VideoExportHost::buildVideoExportSnapshotForChartDirector
     built.tapFlowSpeed = requestedTask.tapFlowSpeed;
     built.touchFlowSpeed = requestedTask.touchFlowSpeed;
     built.slideEarlierSecondAndTextOnTop = requestedTask.slideEarlierSecondAndTextOnTop;
+    built.slideShrinkAnimation = requestedTask.slideShrinkAnimation;
     built.tapJudgeTextDistance = requestedTask.tapJudgeTextDistance;
     built.judgeEffectStyle = requestedTask.judgeEffectStyle;
     built.muriRenderOptions = requestedTask.muriRenderOptions;
@@ -936,6 +938,7 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     task.tapFlowSpeed = request.noteFlowSpeed;
     task.touchFlowSpeed = request.touchFlowSpeed;
     task.slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
+    task.slideShrinkAnimation = session_.previewSlideShrinkAnimation_;
     task.tapJudgeTextDistance = request.tapJudgeTextDistance;
     task.judgeEffectStyle = request.judgeEffectStyle;
     task.chartRangeStart = chartRange.start;

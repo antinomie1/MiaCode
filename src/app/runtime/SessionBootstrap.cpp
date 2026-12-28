@@ -216,10 +216,29 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("runtime_pages_ready");
 
     scene_ = new PreviewRuntime(this);
-    connect(scene_, &PreviewRuntime::touchPadAuthoringClicked, this, [this](const QString& pad, QChar separator) {
-        if (editorSyncController_ != nullptr) {
-            editorSyncController_->requestTouchPadAuthoring(pad, separator);
-        }
+    connect(scene_, &PreviewRuntime::effectPreviewActiveChanged, this, [this] {
+        stageMedia_->applyEffectivePreviewOutlineVariantToCanvas();
+        stageMedia_->applyPreviewStageMediaRouteVisualSettings();
+    });
+    connect(scene_, &PreviewRuntime::effectPreviewTimeChanged, this, [this](double second) {
+        // Use the same coalesced video seeks as the scrubber. The chart
+        // snapshot alone does not advance the separate QML VideoOutput.
+        if (!playing_ && previewStageMediaRouteHasVideo(state_))
+            requestPausedPreviewSeek(second, false, false, false);
+    });
+    const auto canAuthor = [this] {
+        return editorSyncController_ && playback_ && hasActiveDifficulty() && !playing_ && !scene_->effectPreviewActive()
+            && !previewStartupSyncPending_ && !previewLateVideoStartPending_ && !previewScrubDragging_
+            && !exportPreviewActive_ && !exportIntroRegionActive_ && !state_.latencySandboxAuditionActive_;
+    };
+    connect(scene_, &PreviewRuntime::touchPadAuthoringClicked, this, [this, canAuthor](const QString& pad, QChar separator) {
+        if (canAuthor()) editorSyncController_->requestTouchPadAuthoring(pad, separator);
+    });
+    connect(scene_, &PreviewRuntime::visualNoteClicked, this, [this, canAuthor](const QString& pad) {
+        if (!canAuthor()) return;
+        // After a click the canvas parks just before the note so it is still
+        // visible. Resolve that offset before choosing the next beat.
+        editorSyncController_->requestVisualNote(pad, playback_->touchPadAuthoringAnchoredSecond(pauseSecond_));
     });
     logStartupStage("preview_canvas_created");
     applyEffectivePreviewOutlineVariantToCanvas();
@@ -445,7 +464,7 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
             &miacode::timeline::view::State::renderCadenceTick,
             this,
             &Session::onTimelineRenderCadenceTick);
-    connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::zoomScaleChanged, this, [this](double) {
+    connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::zoomCommitted, this, [this]() {
         savePortableState();
     });
     connect(state_.timeline_.stateBridge_, &miacode::timeline::view::State::waveformBrightnessChanged, this, [this](double) {

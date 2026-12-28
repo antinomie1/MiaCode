@@ -14,6 +14,26 @@ struct SimaiMessage {
     QString message;
 };
 
+// UTF-16 source spans in one stream, on the chart clock (before &first).
+// The editor only asks for these on demand, never during normal playback.
+struct SimaiAuthoringSlot {
+    struct Item {
+        int start;
+        int length;
+        bool delayed;
+    };
+
+    int start = 0;
+    int end = 0;
+    int notePosition = -1;
+    int stream = 0;
+    double second = 0.0;
+    bool terminated = false;
+    QVector<Item> items;
+
+    bool valid() const { return notePosition >= 0; }
+};
+
 struct SimaiParseResult {
     bool ok = true;
     QVector<SimaiMessage> errors;
@@ -66,6 +86,7 @@ class SimaiParser
 public:
     // Shares the hold parser's duration grammar without parsing a chart.
     static bool isValidHoldDurationSignature(const QString& signature);
+    static QVector<SimaiAuthoringSlot> authoringSlots(const QString& text);
     static SimaiParseResult parseForTimeline(
         const QString& text,
         const miacode::simai::SimaiTimingMetadata& timingMetadata = miacode::simai::SimaiTimingMetadata());

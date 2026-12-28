@@ -906,12 +906,17 @@ SimaiParseResult parseInternal(
     const miacode::simai::SimaiTimingMetadata& timingMetadata,
     double startSecond = 0.0,
     double startBpm = kDefaultBpm,
-    int stream = 0)
+    int stream = 0,
+    QVector<SimaiAuthoringSlot>* authoring = nullptr,
+    int sourceBase = 0,
+    int contentStart = 0)
 {
     const auto source = miacode::alpha::scanSource(sourceText);
     const QString& text = source.mainText;
     int regionIndex = 0;
-    const bool stagger = stream != 0 || miacode::alpha::usesStaggeredNotes(sourceText);
+    // A click belongs to the first each subgroup. Keep backtick boundaries
+    // intact even on legacy charts that currently play all members together.
+    const bool stagger = authoring || stream != 0 || miacode::alpha::usesStaggeredNotes(sourceText);
     double staggerSeconds = 0.0;
     int streamCount = 0;
     ParseState state;
@@ -946,8 +951,37 @@ SimaiParseResult parseInternal(
         pendingLineEndNoteEndCol = -1;
     };
 
+    // Visual editing needs exactly the same clock, stream nesting, quoting and
+    // source offsets as playback, but no slide geometry or judgment analysis.
+    SimaiAuthoringSlot slot;
+    slot.start = sourceBase + contentStart;
+    int lineBase = sourceBase;
+    int trailingComment = -1;
+    bool incompleteSlot = false;
+    const auto captureSlot = [&](int end, bool terminated) {
+        slot.end = sourceBase + end;
+        slot.second = state.second;
+        slot.stream = stream;
+        slot.terminated = terminated;
+        if (!incompleteSlot) {
+            slot.notePosition = !slot.items.isEmpty() ? slot.items.first().start
+                : trailingComment >= 0 ? trailingComment : slot.end;
+        }
+        authoring->append(std::move(slot));
+        slot = {};
+        slot.start = sourceBase + end + 1;
+        incompleteSlot = false;
+        trailingComment = -1;
+    };
+
     const auto flushToken = [&](int lineNumber) {
         if (token.isEmpty()) {
+            return;
+        }
+        if (authoring) {
+            incompleteSlot |= token == u"<" || token.count(u'[') != token.count(u']');
+            slot.items.append({lineBase + tokenColumn - 1, int(token.size()), staggerSeconds > 0});
+            token.clear();
             return;
         }
         const int parsedTokenColumn = tokenColumn;
@@ -1054,6 +1088,7 @@ SimaiParseResult parseInternal(
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         miacode::task::CancellationScope::checkpoint();
         const int lineStart = nextLineStart;
+        lineBase = sourceBase + lineStart;
         nextLineStart += lines.at(lineIndex).size() + 1;
         if (lineStart < commandUntil) {
             auto& continuation = lines[lineIndex];
@@ -1066,7 +1101,7 @@ SimaiParseResult parseInternal(
         const int lineNumber = lineIndex + 1;
         // An overlay line starts at its own stream clock. These anchors
         // only navigate the editor, never the main waveform or metronome.
-        if (stream && lineIndex > 0)
+        if (!authoring && stream && lineIndex > 0)
             state.result.streamBeats.append({state.second, false, lineNumber, 1});
         // Each-groups never span a line break, so a separator's operands are
         // scoped to the current line.
@@ -1074,7 +1109,7 @@ SimaiParseResult parseInternal(
         pendingSeparatorCol = -1;
         clearPendingLineEndNote();
         lineSawComma = false;
-        if (isTerminalMarkerText(line) && source.regions.isEmpty()) {
+        if (!authoring && isTerminalMarkerText(line) && source.regions.isEmpty()) {
             warnMissingExplicitSubdivision(&state);
             continue;
         }
@@ -1092,6 +1127,15 @@ SimaiParseResult parseInternal(
             if (regionIndex < source.regions.size() && source.regions.at(regionIndex).start == position) {
                 const auto& region = source.regions.at(regionIndex++);
                 using miacode::alpha::RegionKind;
+                if (authoring) {
+                    flushToken(lineNumber);
+                    // An incomplete block or a standalone @ directive at EOF
+                    // has no safe insertion point on this line.
+                    incompleteSlot |= region.kind == RegionKind::Invalid
+                        || (region.end == text.size() && region.kind != RegionKind::Meter
+                            && !(region.kind == RegionKind::Stream && sourceText.endsWith(u"*@"))
+                            && !(region.kind == RegionKind::Comment && sourceText.endsWith(u"*|")));
+                }
                 if (region.kind == RegionKind::Invalid || (region.kind == RegionKind::Stream && stream != 0)
                     || (region.kind == RegionKind::Meter && slotHasNote)) {
                     appendTokenError(&state, lineNumber, i + 1, QStringLiteral("Invalid Alpha editor directive"),
@@ -1110,7 +1154,8 @@ SimaiParseResult parseInternal(
                     // all original columns without manufacturing any beat separators.
                     const QString body = QString(region.contentStart - lineStart, u' ')
                         + sourceText.mid(region.contentStart, region.contentEnd - region.contentStart);
-                    auto local = parseInternal(body, strictMode, timingMetadata, state.second, state.bpm, ++streamCount);
+                    auto local = parseInternal(body, strictMode, timingMetadata, state.second, state.bpm,
+                                               ++streamCount, authoring, lineBase, region.contentStart - lineStart);
                     for (auto& marker : local.noteMarkers) {
                         marker.stream = streamCount;
                         marker.sourceLine += lineIndex;
@@ -1135,6 +1180,7 @@ SimaiParseResult parseInternal(
 
             if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
                 flushToken(lineNumber);
+                if (authoring && lineIndex + 1 == lines.size()) trailingComment = lineBase + i;
                 int numerator = 0;
                 int denominator = 0;
                 if (miacode::simai::parseInlineTimeSignatureComment(
@@ -1160,6 +1206,7 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 int close = line.indexOf(')', i + 1);
                 if (close < 0) {
+                    incompleteSlot = true;
                     appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kUnterminatedBpmBlock());
                     break;
                 }
@@ -1186,6 +1233,7 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 int close = line.indexOf('}', i + 1);
                 if (close < 0) {
+                    incompleteSlot = true;
                     appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kUnterminatedBeatBlock());
                     clearPendingExplicitSubdivision(&state);
                     break;
@@ -1237,6 +1285,11 @@ SimaiParseResult parseInternal(
                 commandUntil = close >= 0 ? close + 1
                     : lineStart + miacode::alpha::unfinishedCommandEnd(line, i);
                 const auto raw = QStringView(text).mid(start, commandUntil - start);
+                if (authoring) {
+                    incompleteSlot |= close < 0;
+                    i = qMin(commandUntil - lineStart, line.size()) - 1;
+                    continue;
+                }
                 const auto command = miacode::alpha::parseCommand(raw, state.second, state.bpm, slotHasNote);
                 const int end = qMin(commandUntil - lineStart, line.size());
                 if (strictMode) std::fill_n(lines[lineIndex].begin() + i, end - i, u' ');
@@ -1346,6 +1399,12 @@ SimaiParseResult parseInternal(
                 flushToken(lineNumber);
                 clearPendingLineEndNote();
                 lineSawComma = true;
+                if (authoring) {
+                    captureSlot(position, true);
+                    staggerSeconds = 0;
+                    state.second += noteStepSeconds(state.bpm, state.beats);
+                    continue;
+                }
                 finalizeEachGroup(&state, currentGroup);
                 currentGroup.clear();
                 TimelineBeatMarker marker;
@@ -1366,6 +1425,10 @@ SimaiParseResult parseInternal(
                 && (ch == QChar('E') || ch == QChar('e'))
                 && lineTailIsTerminalMarker(line, i)) {
                 flushToken(lineNumber);
+                if (authoring) {
+                    captureSlot(position, false);
+                    return {};
+                }
                 warnMissingExplicitSubdivision(&state);
                 // Q2 — reset HS at chart-end so any post-terminal logic
                 // (or future re-emission) starts from a known baseline.
@@ -1398,6 +1461,10 @@ SimaiParseResult parseInternal(
         currentGroup.clear();
     }
 
+    if (authoring) {
+        captureSlot(text.size(), false);
+        return {};
+    }
     warnMissingExplicitSubdivision(&state);
 
     if (strictMode) {
@@ -1799,6 +1866,13 @@ bool SimaiParser::isValidHoldDurationSignature(const QString& signature)
     bool valid = false;
     parseHoldDurationSignature(signature, 120., &valid);
     return valid;
+}
+
+QVector<SimaiAuthoringSlot> SimaiParser::authoringSlots(const QString& text)
+{
+    QVector<SimaiAuthoringSlot> result;
+    parseInternal(text, false, {}, 0.0, kDefaultBpm, 0, &result);
+    return result;
 }
 
 SimaiParseResult SimaiParser::parseForTimeline(

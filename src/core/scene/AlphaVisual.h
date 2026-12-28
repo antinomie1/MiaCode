@@ -43,6 +43,9 @@ PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const T
 double alphaTrackOpacity(const PreviewFrameState& state, const TimelineNoteMarker& marker,
                          const PreviewSlideTrackTiming& timing);
 double alphaSlideSecond(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaSlideSecondAt(const PreviewFrameState& state, const TimelineNoteMarker& marker, double second);
+QVector<double> alphaSlideTimeBoundaries(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                                         double from, double to);
 AlphaVisual alphaVisual(const PreviewFrameState& state, const TimelineNoteMarker& marker,
                         alpha::Target component = alpha::Target::Global);
 void applyAlphaVisual(PreviewSpriteDescriptor& sprite, const AlphaVisual& visual);
