@@ -865,6 +865,8 @@ SimaiParseResult parseInternal(
     const auto source = miacode::alpha::scanSource(sourceText);
     const QString& text = source.mainText;
     int regionIndex = 0;
+    const bool stagger = stream != 0 || miacode::alpha::usesStaggeredNotes(sourceText);
+    double staggerSeconds = 0.0;
     int streamCount = 0;
     ParseState state;
     state.second = startSecond;
@@ -905,7 +907,10 @@ SimaiParseResult parseInternal(
         const int parsedTokenColumn = tokenColumn;
         const int parsedTokenEndCol = tokenColumn + token.size() - 1;
         const int noteCountBefore = state.result.noteMarkers.size();
+        const double slotSecond = state.second;
+        if (staggerSeconds > 0) state.second += staggerSeconds;
         parseToken(&state, token, lineNumber, tokenColumn, &currentGroup);
+        state.second = slotSecond;
         if (state.result.noteMarkers.size() > noteCountBefore) {
             warnMissingExplicitSubdivision(&state);
             pendingLineEndNoteCol = parsedTokenColumn;
@@ -1274,6 +1279,7 @@ SimaiParseResult parseInternal(
                     pendingSeparatorCol = i + 1;
                     eachOperandPending = false;
                 }
+                if (stagger) staggerSeconds += (runEnd - i) * noteStepSeconds(state.bpm, 128);
                 i = runEnd - 1;
                 continue;
             }
@@ -1294,6 +1300,7 @@ SimaiParseResult parseInternal(
                 finalizeEachGroup(&state, currentGroup);
                 currentGroup.clear();
                 TimelineBeatMarker marker;
+                staggerSeconds = 0;
                 marker.second = state.second;
                 marker.sourceLine = qMax(1, lineNumber);
                 marker.sourceCol = qMax(1, i + 1);

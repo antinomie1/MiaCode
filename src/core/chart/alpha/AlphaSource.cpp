@@ -121,6 +121,33 @@ Source scanSource(const QString& text)
     return source;
 }
 
+bool usesStaggeredNotes(const QString& text)
+{
+    if (!text.contains(u"`")) return false;
+    const auto source = scanSource(text);
+    for (const auto& region : source.regions)
+        if (region.kind == RegionKind::Stream) return true;
+    const QStringView line(source.mainText);
+    for (int i = 0; i < line.size(); ++i) {
+        if (line.mid(i, 2) == u"||") {
+            i = line.indexOf(u'\n', i);
+            if (i < 0) break;
+        } else if (line.mid(i, 2) == u"~[" || (line.at(i) == u'X' && i + 1 < line.size()
+                   && QStringView(u"ABCDE").contains(line.at(i + 1)))) {
+            return true;
+        } else if (startsCommand(line, i)) {
+            const int end = commandEnd(line, i);
+            if (end < 0) continue;
+            // Scalar HS existed before Alpha and keeps MiaCode's original grouping.
+            const auto command = line.mid(i + 1, end - i - 1);
+            if (!command.startsWith(u"HS*", Qt::CaseInsensitive) || command.contains(u'=')
+                || command.contains(u'(')) return true;
+            i = end;
+        }
+    }
+    return false;
+}
+
 QString rewriteNoteRegions(const QString& text, const std::function<QString(const QString&)>& rewrite)
 {
     const auto source = scanSource(text);

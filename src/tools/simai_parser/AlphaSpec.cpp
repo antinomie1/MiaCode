@@ -319,5 +319,16 @@ int main(int argc, char** argv)
         expect(full > 0 && qAbs(length(.5) - full) < 1e-5 && qAbs(length(1.0625) - full / 2) < 1e-5,
                "a bouncing Hold retains its authored length until the head lands");
     }
+    {
+        const auto alpha = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<SV*1>1`2/3`4,5``6,7,E"));
+        const auto plain = SimaiParser::parseForTimeline(QStringLiteral("(120){4}1`2,3,E"));
+        expect(alpha.ok && alpha.noteMarkers.size() == 7 && alpha.noteMarkers[1].second == 1./64
+                   && alpha.noteMarkers[2].second == 1./64 && alpha.noteMarkers[3].second == 2./64
+                   && alpha.noteMarkers[4].second == .5 && alpha.noteMarkers[5].second == .5 + 2./64
+                   && alpha.noteMarkers[6].second == 1., "Alpha backticks are local to one slot");
+        expect(plain.noteMarkers.size() == 3 && plain.noteMarkers[1].second == 0.
+                   && plain.noteMarkers[2].second == .5, "legacy Each separation is unchanged");
+    }
     return failures ? 1 : 0;
 }

@@ -31,7 +31,7 @@ bool needsNoteProjection(const QString& text)
     // endpoints through the full path parser.
     static const QRegularExpression extensions(QStringLiteral(
         R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
-    return text.contains(u"<BOUNCE*", Qt::CaseInsensitive)
+    return alpha::usesStaggeredNotes(text) || text.contains(u"<BOUNCE*", Qt::CaseInsensitive)
         || text.contains(u"~[") || text.contains(u'X') || text.contains(extensions);
 }
 

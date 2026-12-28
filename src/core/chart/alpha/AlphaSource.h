@@ -27,6 +27,7 @@ struct Source {
 
 QString rewriteNoteRegions(const QString& source, const std::function<QString(const QString&)>& rewrite);
 Source scanSource(const QString& text);
+bool usesStaggeredNotes(const QString& text);
 bool hasRegions(const QString& text);
 int backgroundColor(QStringView line);  // -1 reset, -2 not a colour directive
 bool readMeter(QStringView line, int* numerator, int* denominator);
