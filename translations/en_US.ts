@@ -3445,6 +3445,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>Scroll to top of final line</translation>
     </message>
+    <message id="preferences.editor_playback_fill">
+        <source>Highlight notes as they play</source>
+        <translation>Highlight notes as they play</translation>
+    </message>
     <message id="preferences.editor_selection_beat_display">
         <source>Show selection beat count</source>
         <translation>Show selection beat count</translation>

@@ -2,6 +2,7 @@
 
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include "app/ui/editor/EditorController.h"
+#include "app/ui/preview/PreviewModel.h"
 #include "app/ui/document/DocumentModel.h"
 #include "app/ui/document/AnalysisModel.h"
 #include "app/services/EditorSyncController.h"
@@ -9,6 +10,8 @@
 #include <optional>
 
 namespace miacode::ui {
+class ScintillaPlaybackFill;
+
 struct ScintillaQuickForeign
 {
     Q_GADGET
@@ -24,6 +27,7 @@ class ScintillaEditorBridge : public ScintillaQuick_item
     Q_PROPERTY(EditorController* controller READ controller WRITE setController NOTIFY bindingsChanged)
     Q_PROPERTY(miacode::EditorSyncController* syncController READ syncController WRITE setSyncController NOTIFY bindingsChanged)
     Q_PROPERTY(AnalysisModel* analysisSession READ analysisSession WRITE setAnalysisSession NOTIFY bindingsChanged)
+    Q_PROPERTY(PreviewModel* playbackFillSource READ playbackFillSource WRITE setPlaybackFillSource NOTIFY bindingsChanged)
     Q_PROPERTY(bool navigationVisible READ navigationVisible WRITE setNavigationVisible NOTIFY bindingsChanged)
     // The hosting QML surface owns the theme fill, including wallpaper opacity.
     Q_PROPERTY(QColor sceneBackgroundColor READ sceneBackgroundColor CONSTANT)
@@ -70,6 +74,8 @@ public:
     void setController(EditorController* value);
     void setSyncController(miacode::EditorSyncController* value);
     void setAnalysisSession(AnalysisModel* value);
+    PreviewModel* playbackFillSource() const;
+    void setPlaybackFillSource(PreviewModel* value);
     bool navigationVisible() const { return navigationVisible_; }
     void setNavigationVisible(bool value);
     QVariantMap editorColors() const { return palette_; }
@@ -200,6 +206,8 @@ private:
     void beginUserInteraction();
     void publishTouchUndoAnchor();
     void resetCaretTracking();
+    friend class ScintillaPlaybackFill;
+    ScintillaPlaybackFill* playbackFill_ = nullptr;
     ScintillaDocumentAdapter document_;
     ScintillaDslStyler styler_;
     QPointer<DocumentModel> documentSession_;

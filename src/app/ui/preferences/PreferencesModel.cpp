@@ -441,6 +441,16 @@ void PreferencesModel::setEditorScrollPastEnd(bool enabled)
     emit editorChanged();
 }
 
+bool PreferencesModel::editorPlaybackFillEnabled() const
+{
+    return settings_ && settings_->editorPlaybackFillEnabled();
+}
+
+void PreferencesModel::setEditorPlaybackFillEnabled(bool enabled)
+{
+    if (settings_) settings_->setEditorPlaybackFillEnabled(enabled);
+}
+
 bool PreferencesModel::editorSelectionBeatDisplay() const
 {
     return settings_ != nullptr && settings_->editorSelectionBeatDisplay();

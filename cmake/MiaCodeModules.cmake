@@ -178,6 +178,8 @@ miacode_add_module(miacode_editor_core
         src/editor/BookmarkCommentSyntax.h
         src/editor/AlphaCompletion.cpp
         src/editor/AlphaCompletion.h
+        src/editor/PlaybackFillTimeline.cpp
+        src/editor/PlaybackFillTimeline.h
         src/editor/SimaiCompletionCatalog.cpp
         src/editor/SimaiCompletionCatalog.h
         src/editor/SimaiTextEditPolicy.cpp

@@ -62,6 +62,10 @@ public:
     double lowerBoundSeconds() const;
     double rate() const;
     bool playing() const;
+    bool stopped() const
+    {
+        return !surface() || surface()->playbackTransportState() == PlaybackTransportState::Stopped;
+    }
     QString renderMode() const;
     QString renderModeLabel() const;
     bool muriCheckEnabled() const;

@@ -118,6 +118,15 @@ function(miacode_scintillaquick_surface_background)
     if (m_properties_sync_pending) syncQuickViewProperties();
 }
 
+// SCI_POINTXFROMPOSITION drops fractional glyph coordinates. At a soft wrap
+// the trailing edge is on the preceding row, unlike the editing caret.
+QPointF ScintillaQuick_item::textBaselinePoint(Scintilla::Position pos, bool trailing, QFont* font) const
+{
+    const auto point = m_core->LocationFromPosition(pos, trailing ? PointEnd::subLineEnd : PointEnd::start);
+    if (font) *font = m_core->style_attributes_for(STYLE_DEFAULT).font;
+    return {point.x, point.y + m_core->vs.maxAscent};
+}
+
 void ScintillaQuick_item::updatePolish()
 {
     prepareLayout();
@@ -131,7 +140,7 @@ void ScintillaQuick_item::captureFrame()
         "    if (!m_render_data->static_content_dirty" patched_code "${patched_code}")
     set(generated_include "${CMAKE_CURRENT_BINARY_DIR}/miacode_include")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/include/scintillaquick/scintillaquick_item.h" item_header)
-    string(REPLACE "    void updatePolish() override;" "    void prepareLayout();\n    void captureFrame();\n    void updatePolish() override;" item_header "${item_header}")
+    string(REPLACE "    void updatePolish() override;" "    void prepareLayout();\n    void captureFrame();\n    QPointF textBaselinePoint(Scintilla::Position pos, bool trailing, QFont* font = nullptr) const;\n    void updatePolish() override;" item_header "${item_header}")
     set(display_layout_signal "    void verticalRangeChanged(int max, int page);")
     string(REPLACE "${display_layout_signal}" "${display_layout_signal}\n    // Emitted after display layout synchronizes scroll ranges, including unchanged ranges.\n    void displayLayoutChanged();" item_header "${item_header}")
     set(display_layout_connection "    connect(m_core, SIGNAL(notifyChange()), this, SIGNAL(notifyChange()));")

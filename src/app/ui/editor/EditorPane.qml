@@ -410,6 +410,7 @@ Item {
         editorController: root.editorController
         syncController: root.editorSync
         analysisSession: root.analysisSession
+        previewSession: root.previewSession
         preferences: root.preferences
         onNormalizeChartRequested: root.pages.openNormalizeWholeChart()
         onCompletionSettingsRequested: function(group) { root.completionSettingsRequested(group) }

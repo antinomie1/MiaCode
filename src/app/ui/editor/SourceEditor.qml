@@ -12,6 +12,7 @@ Rectangle {
     required property var syncController
     required property var analysisSession
     property var preferences: null
+    property var previewSession: null
     readonly property bool overviewRulerEnabled: preferences ? preferences.editorOverviewRulerEnabled : false
     property bool navigationVisible: false
     onNavigationVisibleChanged: {
@@ -454,6 +455,8 @@ Rectangle {
         syncController: root.syncController
         analysisSession: root.analysisSession
         navigationVisible: root.navigationVisible
+        playbackFillSource: root.navigationVisible && root.preferences && root.preferences.editorPlaybackFillEnabled
+            ? root.previewSession : null
         font: Theme.codeFont
         HoverHandler {
             cursorShape: Qt.IBeamCursor
@@ -462,6 +465,7 @@ Rectangle {
         autoWrap: root.preferences ? root.preferences.editorAutoWrap : true
         scrollPastEnd: root.preferences ? root.preferences.editorScrollPastEnd : true
         editorColors: ({ text: Theme.colors.text.editor,
+                    dark: Theme.darkTheme,
                     background: Theme.surfaceColor(Theme.colors.background.surface),
                     lineNumber: Theme.colors.text.lineNumber, accent: Theme.colors.accent.primary,
                     bookmark: Theme.colors.accent.bookmark || Theme.colors.accent.primary,

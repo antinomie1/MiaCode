@@ -909,6 +909,8 @@ qt_add_qml_module(MiaCode
         src/app/ui/editor/EditorController.h
         src/app/ui/editor/ScintillaEditorBridge.cpp
         src/app/ui/editor/ScintillaEditorBridge.h
+        src/app/ui/editor/ScintillaPlaybackFill.cpp
+        src/app/ui/editor/ScintillaPlaybackFill.h
         src/app/ui/editor/ScintillaDocumentAdapter.cpp
         src/app/ui/editor/ScintillaDocumentAdapter.h
         src/app/ui/editor/ScintillaDslStyler.cpp

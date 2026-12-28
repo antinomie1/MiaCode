@@ -53,6 +53,12 @@ miacode_add_dev_tool(touch_pad_authoring_edit_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(playback_fill_timeline_spec TEST
+    SOURCES src/tools/editor/PlaybackFillTimelineSpec.cpp
+    LIBS miacode_editor_core Qt6::Core
+    INCLUDES src
+)
+
 miacode_add_dev_tool(simai_text_edit_policy_spec TEST
     SOURCES
         src/tools/editor/SimaiTextEditPolicySpec.cpp

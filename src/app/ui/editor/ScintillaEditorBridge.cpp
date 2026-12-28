@@ -2,6 +2,7 @@
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/NoteStreamMerge.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
+#include "app/ui/editor/ScintillaPlaybackFill.h"
 #include "app/ui/editor/EditorContextMenu.h"
 #include "editor/AlphaCompletion.h"
 #include "editor/SimaiCompletionCatalog.h"
@@ -150,6 +151,7 @@ void ScintillaEditorBridge::updatePolish()
     }
     captureFrame();
     publishLayout();
+    if (playbackFill_) playbackFill_->syncViewport();
     if (cursorRectangle_.top() >= 0 && cursorRectangle_.bottom() <= height()) {
         viewportAnchor_ = {int(send(SCI_GETCURRENTPOS)), cursorRectangle_.y()};
     } else {
@@ -332,6 +334,17 @@ void ScintillaEditorBridge::setAnalysisSession(AnalysisModel* value)
     refreshDiagnostics();
     emit bindingsChanged();
 }
+PreviewModel* ScintillaEditorBridge::playbackFillSource() const
+{
+    return playbackFill_ ? playbackFill_->source() : nullptr;
+}
+void ScintillaEditorBridge::setPlaybackFillSource(PreviewModel* value)
+{
+    if (playbackFillSource() == value) return;
+    delete playbackFill_;
+    playbackFill_ = value ? new ScintillaPlaybackFill(*this, *value) : nullptr;
+    emit bindingsChanged();
+}
 void ScintillaEditorBridge::resetCaretTracking()
 {
     snapCaretPending_ = true;
@@ -449,6 +462,7 @@ void ScintillaEditorBridge::synchronizeDocument()
     const QString scope = QStringLiteral("difficulty:%1").arg(documentSession_->currentDifficultyId());
     const bool identityChanged = generation_ != generation || scope != document_.scope();
     if (!identityChanged && synchronizedRevision_ == documentSession_->documentRevision()) return;
+    if (playbackFill_) playbackFill_->reset();
     if (controller_ && (identityChanged || document_.text() != documentSession_->chartText()))
         controller_->closeCompletion();
     if (imeComposing_ && !identityChanged) { refreshDiagnostics(); return; }
@@ -490,6 +504,7 @@ void ScintillaEditorBridge::synchronizeDocument()
 }
 void ScintillaEditorBridge::textMutated()
 {
+    if (playbackFill_) playbackFill_->reset();
     if (!ready_ || synchronizing_ || handlingIme_) return;
     if (documentSession_) {
         QScopedValueRollback guard(synchronizing_, true);

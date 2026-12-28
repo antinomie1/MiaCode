@@ -3445,6 +3445,10 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>允许滚动到末行顶部</translation>
     </message>
+    <message id="preferences.editor_playback_fill">
+        <source>Highlight notes as they play</source>
+        <translation>播放时为谱面音符填色</translation>
+    </message>
     <message id="preferences.editor_selection_beat_display">
         <source>Show selection beat count</source>
         <translation>显示选区拍数</translation>

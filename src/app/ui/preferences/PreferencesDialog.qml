@@ -839,6 +839,13 @@ AppDialog {
                             }
 
                             PreferenceSwitch {
+                                objectName: "preferencesPlaybackFillSwitch"
+                                text: qsTrId("preferences.editor_playback_fill")
+                                checked: root.preferencesModel.editorPlaybackFillEnabled
+                                onToggled: root.preferencesModel.editorPlaybackFillEnabled = checked
+                            }
+
+                            PreferenceSwitch {
                                 objectName: "preferencesSelectionBeatDisplaySwitch"
                                 text: qsTrId("preferences.editor_selection_beat_display")
                                 checked: root.preferencesModel.editorSelectionBeatDisplay
