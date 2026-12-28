@@ -1,3 +1,4 @@
+#include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/analysis/MuriAnalyzer.h"
@@ -75,5 +76,21 @@ int main(int argc, char** argv)
         state.playheadSeconds = .75;
         expect(alphaVisual(state, note).opacity == look.opacity, "seek is a function of chart time");
     }
+    {
+        const auto commands = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<FLASH*(True,1,1)><MOVE*(True,.3,-.2,2:1)><KALEIDOSCOPE*(True,0)>,"
+            "<FADE*(True,1,1)><RIPPLE*(Instant,.7,4:1)>,<FLASH*(False,4:1)>,<TRAIL*(True,.4)>,E"));
+        miacode::preview::scene::AlphaFilterTimeline filters;
+        filters.sync(commands.alphaEvents);
+        const auto after = filters.frameAt(1.25);
+        expect(commands.ok && qAbs(after.flash + .125) < 1e-6 && after.ripple == 0
+               && after.seedTrail && after.kaleidoscope == 1, "shared flash and fade channel, pre-roll and zero-angle kaleidoscope");
+        const auto before = filters.frameAt(.75);
+        expect(qAbs(before.flash - .125) < 1e-6 && qAbs(before.ripple - .7) < 1e-6
+               && qAbs(before.ripplePhase - .25) < 1e-6
+               && qAbs(before.movement.x() - .225) < 1e-6 && qAbs(before.movement.y() + .15) < 1e-6
+               && !before.seedTrail, "beat durations, instant envelopes and frame transforms after a seek");
+    }
+
     return failures ? 1 : 0;
 }

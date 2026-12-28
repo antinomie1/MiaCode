@@ -179,46 +179,52 @@ Item {
         }
     }
 
-    PreviewRuntimeQml.PreviewStageMediaItem {
-        id: previewStageMedia
+    Item {
+        id: chartComposition
         anchors.fill: parent
-        z: 0
-        surfaceActive: root.visible
-        mediaHost: root.mediaHost
-        // NOTE — keep visible:true. See the comment above
-        // PreviewQuickSceneRoot for why hiding QML items in this
-        // surface breaks Qt's lazy present cadence. The internal
-        // Image/VideoOutput children render against
-        // mediaHost.mediaVisible already.
-    }
 
-    // NOTE — keep these QQuickItems visible:true. Hiding them sounds
-    // like a perf win (skip the QSG scene graph walk) but it broke
-    // Qt's lazy present cadence: with the canvas's three big visual
-    // items all invisible, the QSG had nothing dirty to push and
-    // frameSwapped fired at ~28 Hz instead of 60 Hz. The runtime's
-    // tick is gated by frameSwapped (present-driven pacing), so the
-    // playhead stalled and chart sprites stopped advancing — the
-    // symptom was a "frozen" preview.
-    //
-    // The PV-preview intro hold shows the stage PV around the card, so the
-    // chart and HUD drop out by opacity for that phase; the animating intro
-    // overlay keeps the frame dirty, so presents keep their cadence.
-    PreviewQuickSceneRoot {
-        anchors.fill: parent
-        z: 1
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
-        runtime: root.runtime
-        backgroundColor: root.backgroundColor
-    }
+        PreviewRuntimeQml.PreviewStageMediaItem {
+            id: previewStageMedia
+            anchors.fill: parent
+            z: 0
+            surfaceActive: root.visible
+            mediaHost: root.mediaHost
+            // NOTE — keep visible:true. See the comment above
+            // PreviewQuickSceneRoot for why hiding QML items in this
+            // surface breaks Qt's lazy present cadence. The internal
+            // Image/VideoOutput children render against
+            // mediaHost.mediaVisible already.
+        }
 
-    PreviewQuickHudLayer {
-        anchors.fill: parent
-        z: 2
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
-        runtime: root.runtime
-        textColor: root.stageMediaVisible ? root.mediaHudTextColor : root.hudTextColor
-        shadowColor: root.stageMediaVisible ? root.mediaHudShadowColor : root.hudShadowColor
+        // NOTE — keep these QQuickItems visible:true. Hiding them sounds
+        // like a perf win (skip the QSG scene graph walk) but it broke
+        // Qt's lazy present cadence: with the canvas's three big visual
+        // items all invisible, the QSG had nothing dirty to push and
+        // frameSwapped fired at ~28 Hz instead of 60 Hz. The runtime's
+        // tick is gated by frameSwapped (present-driven pacing), so the
+        // playhead stalled and chart sprites stopped advancing — the
+        // symptom was a "frozen" preview.
+        //
+        // The PV-preview intro hold shows the stage PV around the card, so the
+        // chart and HUD drop out by opacity for that phase; the animating intro
+        // overlay keeps the frame dirty, so presents keep their cadence.
+        PreviewQuickSceneRoot {
+            filterSource: chartComposition
+            anchors.fill: parent
+            z: 1
+            opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+            runtime: root.runtime
+            backgroundColor: root.backgroundColor
+        }
+
+        PreviewQuickHudLayer {
+            anchors.fill: parent
+            z: 2
+            opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+            runtime: root.runtime
+            textColor: root.stageMediaVisible ? root.mediaHudTextColor : root.hudTextColor
+            shadowColor: root.stageMediaVisible ? root.mediaHudShadowColor : root.hudShadowColor
+        }
     }
 
     Item {

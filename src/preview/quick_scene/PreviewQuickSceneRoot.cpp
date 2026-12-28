@@ -7,6 +7,7 @@
 #include "common/Mmcss.h"
 #include "common/PixelGeometry.h"
 #include "preview/runtime/PreviewRuntime.h"
+#include "preview/quick_scene/PreviewAlphaFilters.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewHudState.h"
@@ -30,6 +31,7 @@
 #include <QQuickWindow>
 #include <QSGSimpleTextureNode>
 #include <QSGNode>
+#include <QSGTransformNode>
 #include <rhi/qrhi.h>
 
 #include <memory>
@@ -97,6 +99,53 @@ public:
         }
     }
 
+    void transformChart(const miacode::preview::scene::AlphaFilterFrame& frame, QSize size,
+                        int center, int backdrop, int firstHud)
+    {
+        const bool active = frame.mirrored || frame.rotation != 0.f || !frame.movement.isNull();
+        if (!active && !transformed_) return;
+        transformed_ = active;
+
+        // QSG coordinates grow down. Zoom is applied by the source viewport
+        // afterwards, so the MOVE offset must be divided by it here.
+        const float x = float(size.width()) * .5f;
+        const float y = float(size.height()) * .5f;
+        const float dx = float(size.width() * frame.movement.x() / frame.zoom);
+        const float dy = float(-size.height() * frame.movement.y() / frame.zoom);
+        QMatrix4x4 notes, display;
+        display.translate(dx, dy);
+        notes.translate(x, y);
+        if (frame.mirrored) {
+            notes.rotate(-2.f * frame.mirrorAngle, 0, 0, 1);
+            notes.scale(1, -1, 1);
+        }
+        notes.translate(dx, dy);
+        notes.rotate(-frame.rotation, 0, 0, 1);
+        notes.translate(-x, -y);
+
+        int index = 0;
+        for (auto* slot = firstChild(); slot; ++index) {
+            auto* next = slot->nextSibling();
+            // PV and its brightness mask are handled by the stage layer.
+            if (index > 0) {
+                if (slot->type() != QSGNode::TransformNodeType) {
+                    auto* transform = new QSGTransformNode;
+                    insertChildNodeBefore(transform, slot);
+                    while (auto* child = slot->firstChild()) {
+                        slot->removeChildNode(child);
+                        transform->appendChildNode(child);
+                    }
+                    removeChildNode(slot);
+                    delete slot;
+                    slot = transform;
+                }
+                const bool skipRotation = index == center || index == backdrop || index >= firstHud;
+                static_cast<QSGTransformNode*>(slot)->setMatrix(skipRotation ? display : notes);
+            }
+            slot = next;
+        }
+    }
+
     void resetTextureGeneration()
     {
         renderedFrame.reset();
@@ -124,6 +173,7 @@ private:
 
     QQuickWindow* window_ = nullptr;
     quint64 generation_ = 1;
+    bool transformed_ = false;
     PreviewTextureRepository textures_;
 };
 
@@ -402,6 +452,7 @@ void PreviewQuickSceneRoot::setRuntime(PreviewRuntime* runtime)
             if (runtime_ != nullptr && miacode::debug_options::runtimeDebugOutputEnabled()) {
                 runtime_->noteV2UiSceneRootFrameStateDispatch(isVisible());
             }
+            refreshFilters();
             update();
         });
         runtime_->setFrameSize(miacode::pixel_geometry::coveringSize(boundingRect().size()));
@@ -414,6 +465,7 @@ void PreviewQuickSceneRoot::setRuntime(PreviewRuntime* runtime)
             .arg(pointerHex(runtime_))
             .arg(pointerHex(frameState_))
     );
+    refreshFilters();
     emit runtimeChanged();
     update();
 }
@@ -576,6 +628,48 @@ void PreviewQuickSceneRoot::setLayerFlags(miacode::preview::scene::PreviewRender
         return;
     }
     layerFlags_ = layerFlags;
+    update();
+}
+
+void PreviewQuickSceneRoot::setFilterSource(QQuickItem* source)
+{
+    if (filterSource_ == source) return;
+    filters_.reset();
+    filterSource_ = source;
+    refreshFilters();
+    emit filterSourceChanged();
+}
+
+QPointF PreviewQuickSceneRoot::refreshFilters()
+{
+    if (!filterSource_) return {};
+    const auto* state = runtime_ ? &runtime_->frameState() : frameState_;
+    if (!state || state->alphaEvents.isEmpty()) {
+        if (filters_ || !filterTimeline_.empty()) {
+            filters_.reset();
+            filterTimeline_ = {};
+            filterFrame_ = {};
+            setApertureOffset({});
+        }
+        return {};
+    }
+    const bool changed = filterTimeline_.sync(state->alphaEvents);
+    filterFrame_ = filterTimeline_.frameAt(state->playheadSeconds);
+    if (filterFrame_.composite) {
+        if (!filters_) filters_ = std::make_unique<PreviewAlphaFilters>(filterSource_);
+        filters_->setFrame(filterFrame_, changed);
+    } else {
+        filters_.reset();
+    }
+    setApertureOffset({width() * filterFrame_.movement.x() / filterFrame_.zoom,
+                       -height() * filterFrame_.movement.y() / filterFrame_.zoom});
+    return apertureOffset_;
+}
+
+void PreviewQuickSceneRoot::setApertureOffset(QPointF offset)
+{
+    if (apertureOffset_ == offset) return;
+    apertureOffset_ = offset;
     update();
 }
 
@@ -1082,8 +1176,9 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         "stage_background",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
-            return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures, backgroundColor_);
+            return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures, backgroundColor_, apertureOffset_);
         });
+    const int centerSlot = slotIndex;
     updateCenterDisplaySlot(
         layerSlotAt(root, slotIndex++),
         *state,
@@ -1117,6 +1212,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         preparedCache_.judgeFireworkLayer().entries.size(),
         judgeFireworkCursor_.activePreparedIndices.size()
     );
+    const int backdropSlot = slotIndex;
     updateLayerSlotProfiled(
         layerSlotAt(root, slotIndex++),
         miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer),
@@ -1380,6 +1476,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         preparedCache_.maimuriDxJudgeLayer().entries.size(),
         maimuriDxJudgeCursor_.activePreparedIndices.size()
     );
+    const int firstHudSlot = slotIndex;
+    root->transformChart(filterFrame_, renderSize, centerSlot, backdropSlot, firstHudSlot);
     root->renderedFrame = frameKey;
     if (presentationBinding_) {
         presentationBinding_->previewFrameInSwap = true;
@@ -1663,6 +1761,7 @@ void PreviewQuickSceneRoot::geometryChange(const QRectF& newGeometry, const QRec
         if (runtime_ != nullptr) {
             runtime_->setFrameSize(miacode::pixel_geometry::coveringSize(newGeometry.size()));
         }
+        refreshFilters();
         ++geometryChangeCount_;
         appendQuickSceneLog(
             QStringLiteral("geometry_change"),

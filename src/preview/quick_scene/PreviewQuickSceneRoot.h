@@ -35,11 +35,13 @@
 #include "preview/quick_scene/PreviewQuickTouchHoverLayer.h"
 #include "preview/quick_scene/PreviewQuickTouchLayer.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
+#include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "core/scene/PreviewNoteLayerAnomaly.h"
 #include "core/scene/PreviewLayerOrder.h"
 
 class PreviewRuntime;
+class PreviewAlphaFilters;
 namespace miacode::preview::scene {
 struct PreviewFrameState;
 }
@@ -49,6 +51,7 @@ class PreviewQuickSceneRoot : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(QObject* runtime READ runtimeObject WRITE setRuntimeObject NOTIFY runtimeChanged)
+    Q_PROPERTY(QQuickItem* filterSource READ filterSource WRITE setFilterSource NOTIFY filterSourceChanged)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor WRITE setBackgroundColor NOTIFY backgroundColorChanged)
 
 public:
@@ -62,6 +65,10 @@ public:
     void setLayerFlags(miacode::preview::scene::PreviewRenderLayerFlags layerFlags);
     QColor backgroundColor() const { return backgroundColor_; }
     void setBackgroundColor(const QColor& color);
+    QQuickItem* filterSource() const { return filterSource_; }
+    void setFilterSource(QQuickItem* source);
+    QPointF refreshFilters();
+    void setApertureOffset(QPointF offset);
 
     void invalidateTextureCache();
     PreviewTextureStats textureStats() const;
@@ -69,6 +76,7 @@ public:
 signals:
     void runtimeChanged();
     void backgroundColorChanged();
+    void filterSourceChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* updatePaintNodeData) override;
@@ -134,6 +142,11 @@ private:
     };
     std::shared_ptr<PresentationBinding> presentationBinding_;
     std::atomic<bool> textureResetRequested_{false};
+    QPointer<QQuickItem> filterSource_;
+    miacode::preview::scene::AlphaFilterTimeline filterTimeline_;
+    miacode::preview::scene::AlphaFilterFrame filterFrame_;
+    std::unique_ptr<PreviewAlphaFilters> filters_;
+    QPointF apertureOffset_;
     PreviewQuickStageBackgroundLayer stageBackgroundLayer_;
     PreviewQuickBackdropLayer backdropLayer_;
     PreviewQuickMuriPadLayer muriPadLayer_;

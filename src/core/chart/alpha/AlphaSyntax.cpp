@@ -567,7 +567,7 @@ void Reader::read()
         event.bpm = bpm;
         for (auto argument : args) event.arguments.append(argument.toString());
         result.events.append(event);
-        result.warning = unsupported.en + QStringLiteral(" — ") + name;
+        if (event.kind != Kind::Filter) result.warning = unsupported.en + QStringLiteral(" — ") + name;
     }
 }
 

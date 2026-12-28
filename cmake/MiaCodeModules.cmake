@@ -185,6 +185,8 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewGuideLayerState.h
         src/core/scene/AlphaVisual.cpp
         src/core/scene/AlphaVisual.h
+        src/core/scene/AlphaFilterTimeline.cpp
+        src/core/scene/AlphaFilterTimeline.h
         src/core/scene/PreviewHeadLayerState.cpp
         src/core/scene/PreviewHeadLayerState.h
         src/core/scene/PreviewHudState.cpp
@@ -457,6 +459,10 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewQuickSlideMotionLayer.cpp
         src/preview/quick_scene/PreviewQuickSlideMotionLayer.h
         src/preview/quick_scene/PreviewQuickSpriteBatchPolicy.h
+        src/preview/quick_scene/PreviewAlphaFilters.cpp
+        src/preview/quick_scene/PreviewAlphaFilters.h
+        src/preview/quick_scene/PreviewAlphaGlass.cpp
+        src/preview/quick_scene/PreviewAlphaGlass.h
         src/preview/quick_scene/PreviewQuickSpriteNodes.cpp
         src/preview/quick_scene/PreviewQuickSpriteNodes.h
         src/preview/quick_scene/PreviewQuickStageBackgroundLayer.cpp
@@ -500,6 +506,10 @@ qt_add_shaders(miacode_preview_quick "preview_sprite_shaders"
     GLSL "100es,300es,120,150,330"
     PREFIX "/"
     FILES
+        src/preview/quick_scene/shaders/AlphaGlass.vert
+        src/preview/quick_scene/shaders/AlphaGlass.frag
+        src/preview/quick_scene/shaders/AlphaScreen.vert
+        src/preview/quick_scene/shaders/AlphaScreen.frag
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.vert
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.frag
         src/preview/quick_scene/shaders/PreviewSpriteRepeatMaterial.vert

@@ -10,22 +10,28 @@ Rectangle {
     implicitWidth: 480
     implicitHeight: 480
 
-    PreviewQuickSceneRoot {
-        id: previewQuickSceneRoot
-        objectName: "previewQuickSceneRoot"
+    Item {
+        id: chartComposition
         anchors.fill: parent
-        z: 1
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
-        runtime: root.runtime
-    }
 
-    PreviewQuickHudLayer {
-        id: previewQuickHudLayer
-        objectName: "previewQuickHudLayer"
-        anchors.fill: parent
-        z: 2
-        opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
-        runtime: root.runtime
+        PreviewQuickSceneRoot {
+            filterSource: chartComposition
+            id: previewQuickSceneRoot
+            objectName: "previewQuickSceneRoot"
+            anchors.fill: parent
+            z: 1
+            opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+            runtime: root.runtime
+        }
+
+        PreviewQuickHudLayer {
+            id: previewQuickHudLayer
+            objectName: "previewQuickHudLayer"
+            anchors.fill: parent
+            z: 2
+            opacity: root.runtime && root.runtime.introHidesChart ? 0 : 1
+            runtime: root.runtime
+        }
     }
 
     Item {

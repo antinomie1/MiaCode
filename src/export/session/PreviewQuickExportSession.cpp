@@ -237,6 +237,7 @@ bool PreviewQuickExportSession::initialize(
     backgroundItem_->setVisible(backgroundEnabled_);
     sceneRoot_ = new PreviewQuickSceneRoot(rootItem_);
     sceneRoot_->setZ(0.0);
+    sceneRoot_->setFilterSource(rootItem_);
 
     hudLayer_ = new PreviewQuickHudLayer(rootItem_);
     hudLayer_->setZ(1.0);
@@ -1494,6 +1495,8 @@ void PreviewQuickExportSession::applyLayerFlagsIfNeeded()
 void PreviewQuickExportSession::requestFrameRefresh()
 {
     if (sceneRoot_ != nullptr) {
+        const auto offset = sceneRoot_->refreshFilters();
+        if (backgroundItem_) backgroundItem_->setApertureOffset(offset);
         sceneRoot_->update();
     }
     if (hudLayer_ != nullptr) {

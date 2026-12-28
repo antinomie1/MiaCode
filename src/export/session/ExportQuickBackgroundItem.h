@@ -10,6 +10,7 @@ class ExportQuickBackgroundItem final : public QQuickItem
 {
 public:
     explicit ExportQuickBackgroundItem(QQuickItem* parent);
+    void setApertureOffset(QPointF offset);
     void setFrameState(const miacode::preview::scene::PreviewFrameState& state,
                        bool fullFrame, qreal brightness);
 

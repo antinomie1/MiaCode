@@ -376,7 +376,8 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
     const QSize& renderSize,
     QQuickWindow* window,
     PreviewTextureRepository* textures,
-    const QColor& backgroundColor
+    const QColor& backgroundColor,
+    const QPointF& apertureOffset
 ) const
 {
     Q_UNUSED(window);
@@ -501,7 +502,7 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
         dimUpdateTimer.start();
         auto* dimNode = ensureDimNode(root);
         StageDimParams params;
-        params.stageRect = stageRect;
+        params.stageRect = stageRect.translated(apertureOffset);
         params.renderSize = renderSize;
         params.outerDarkAlpha = static_cast<float>(outerDarkAlpha);
         params.innerDarkAlpha = static_cast<float>(innerDarkAlpha);

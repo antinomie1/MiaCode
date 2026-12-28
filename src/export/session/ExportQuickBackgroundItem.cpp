@@ -11,6 +11,11 @@ ExportQuickBackgroundItem::ExportQuickBackgroundItem(QQuickItem* parent)
     stage_->setFrameState(&state_);
 }
 
+void ExportQuickBackgroundItem::setApertureOffset(QPointF offset)
+{
+    stage_->setApertureOffset(offset);
+}
+
 void ExportQuickBackgroundItem::setFrameState(
     const miacode::preview::scene::PreviewFrameState& state, bool fullFrame, qreal brightness)
 {
