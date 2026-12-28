@@ -1,6 +1,7 @@
 #include "app/ui/editor/ScintillaEditorBridge.h"
 
 
+#include "core/chart/alpha/AlphaSyntax.h"
 #include <QKeyEvent>
 
 namespace miacode::ui {
@@ -82,12 +83,15 @@ void ScintillaEditorBridge::keyPressEvent(QKeyEvent* event)
         // Only DSL pairing, completion and half-width conversion intercept
         // typing. Scintilla executes ordinary editing and clipboard commands.
         const bool smartGlyph = controller_->autoCompletionEnabled() &&
-            (QStringLiteral("(){}[]h").contains(input) && input.size() == 1);
+            (QStringLiteral("(){}[]h<").contains(input) && input.size() == 1);
         const bool convert = controller_->halfWidthInputEnabled() && normalizeSimaiInput(input) != input;
         const bool completionKey = controller_->completionActive() &&
             (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down || event->key() == Qt::Key_Escape
              || event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Tab);
-        if (completionKey || smartGlyph || convert || event->key() == Qt::Key_Backspace) {
+        const bool alphaParameter = controller_->autoCompletionEnabled() && !controller_->overwriteMode()
+            && (event->key() == Qt::Key_Tab || input == u",")
+            && miacode::alpha::commandAt(document_.text(), cursorPosition()) >= 0;
+        if (completionKey || alphaParameter || smartGlyph || convert || event->key() == Qt::Key_Backspace) {
             const auto tx = controller_->processKey(document_.text(), document_.utf16Position(send(SCI_GETANCHOR)), cursorPosition(), input, event->key(), int(event->modifiers()));
             if (applyEditorTransaction(tx) || tx.suppressFallbackInsert) { event->accept(); return; }
         }

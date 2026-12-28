@@ -1,6 +1,7 @@
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "editor/SimaiTextEditPolicy.h"
 
+#include "editor/AlphaCompletion.h"
 #include "editor/SimaiCompletionCatalog.h"
 
 #include <QtGlobal>
@@ -155,6 +156,14 @@ SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request
     // empty-pair special case above declines the event, the owning text
     // control must perform its native selection/character/word deletion.
     if (request.key == Qt::Key_Backspace || request.key == Qt::Key_Delete) return result;
+
+
+    if (smartEnabled && !selected && !hasCommandModifier(request.modifiers)
+        && (request.key == Qt::Key_Tab || input == u",")
+        && completeAlphaParameter(request.text, input, request.key, result.transaction)) {
+        result.consumed = true;
+        return result;
+    }
 
     // Scintilla owns character replacement in overwrite mode.
     if (request.overwriteMode) return result;

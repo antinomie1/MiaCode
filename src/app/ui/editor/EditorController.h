@@ -53,6 +53,7 @@ public:
     miacode::editor::SimaiTextEditResult touchPadAuthoring(const QString& text, int anchor,
                                                         int position, const QString& pad, QChar separator) const;
     void updateCompletion(const QString& text, int position);
+    Q_INVOKABLE QString completionCaption(const QString& candidate) const;
     Q_INVOKABLE void moveCompletionSelection(int delta);
     Q_INVOKABLE void selectCompletionIndex(int index);
     Q_INVOKABLE void closeCompletion();

@@ -300,6 +300,27 @@ int main(int argc, char** argv)
         if (!ok) ++failed;
     }
 
+    {
+        using namespace miacode::editor;
+        SimaiTextEditRequest request;
+        request.input = "<";
+        const auto popup = applySimaiTextEditPolicy(request).completion;
+        expect(popup.active && popup.startPosition == 1 && popup.candidates.size() == 56
+                   && popup.candidates.contains(QStringLiteral("SV*1>"))
+                   && popup.candidates.contains(QStringLiteral("PVOVERLAY*(True,media/cutin.png)>")),
+               "open complete Alpha catalog", out, &failed);
+        request.input = "\t";
+        request.key = Qt::Key_Tab;
+        request.text = QStringLiteral("<GLITCH*(True,0.5,8:1)>");
+        request.anchor = request.position = 13;
+        const auto mode = applySimaiTextEditPolicy(request).transaction;
+        expect(mode.hasEdit && mode.replacementStart == 9 && mode.replacementEnd == 13
+                   && mode.replacementText == u"False", "cycle filter mode", out, &failed);
+        request.anchor = request.position = request.text.indexOf(u')');
+        const auto length = applySimaiTextEditPolicy(request).transaction;
+        expect(length.hasEdit && length.replacementText == u"16:1", "cycle beat length", out, &failed);
+    }
+
     if (failed != 0) {
         out << "SimaiTextEditPolicy spec failed: " << failed << '\n';
         return 1;

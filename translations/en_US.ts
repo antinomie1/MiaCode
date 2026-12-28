@@ -3,6 +3,22 @@
 <TS version="2.1" language="en_US">
 <context>
     <name></name>
+    <message id="completion.alpha.note">
+        <source>Note</source>
+        <translation>Note</translation>
+    </message>
+    <message id="completion.alpha.display">
+        <source>Display</source>
+        <translation>Display</translation>
+    </message>
+    <message id="completion.alpha.filter">
+        <source>Filter</source>
+        <translation>Filter</translation>
+    </message>
+    <message id="completion.alpha.media">
+        <source>Media</source>
+        <translation>Media</translation>
+    </message>
     <message id="job_progress.busy">
         <source>Please wait for the current task to finish.</source>
         <translation>Please wait for the current task to finish.</translation>

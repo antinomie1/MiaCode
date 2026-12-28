@@ -3,6 +3,22 @@
 <TS version="2.1" language="zh_CN">
 <context>
     <name></name>
+    <message id="completion.alpha.note">
+        <source>Note</source>
+        <translation>音符</translation>
+    </message>
+    <message id="completion.alpha.display">
+        <source>Display</source>
+        <translation>显示</translation>
+    </message>
+    <message id="completion.alpha.filter">
+        <source>Filter</source>
+        <translation>滤镜</translation>
+    </message>
+    <message id="completion.alpha.media">
+        <source>Media</source>
+        <translation>媒体</translation>
+    </message>
     <message id="job_progress.busy">
         <source>Please wait for the current task to finish.</source>
         <translation>请等待当前任务结束。</translation>

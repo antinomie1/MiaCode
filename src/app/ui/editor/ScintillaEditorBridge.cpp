@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
 #include "app/ui/editor/EditorContextMenu.h"
 #include "editor/SimaiCompletionCatalog.h"
@@ -1046,7 +1047,8 @@ void ScintillaEditorBridge::inputMethodEvent(QInputMethodEvent* event)
         if (controller_ && committed && commit.size() == 1 && controller_->autoCompletionEnabled()
             && !controller_->overwriteMode() && !controller_->completionActive()) {
             const QChar glyph = commit.front();
-            const QChar closing = miacode::editor::closingBracketFor(glyph);
+            const QChar closing = miacode::alpha::commandAt(document_.text(), cursorPosition() - 1) >= 0
+                ? QChar() : miacode::editor::closingBracketFor(glyph);
             bool closingPresent = false;
             if (!closing.isNull()) {
                 const int caret = cursorPosition();

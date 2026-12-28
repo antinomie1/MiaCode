@@ -89,6 +89,7 @@ miacode_add_module(miacode_chart
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
         src/core/chart/alpha/AlphaMedia.h
+        src/core/chart/alpha/AlphaCommandCatalog.h
         src/core/chart/alpha/AlphaSyntax.cpp
         src/core/chart/alpha/AlphaSyntax.h
         src/core/chart/parser/SimaiParser.Driver.cpp
@@ -165,6 +166,8 @@ miacode_add_module(miacode_editor_core
     SOURCES
         src/editor/BookmarkCommentSyntax.cpp
         src/editor/BookmarkCommentSyntax.h
+        src/editor/AlphaCompletion.cpp
+        src/editor/AlphaCompletion.h
         src/editor/SimaiCompletionCatalog.cpp
         src/editor/SimaiCompletionCatalog.h
         src/editor/SimaiTextEditPolicy.cpp

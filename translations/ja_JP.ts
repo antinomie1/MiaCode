@@ -3,6 +3,22 @@
 <TS version="2.1" language="ja_JP">
 <context>
     <name></name>
+    <message id="completion.alpha.note">
+        <source>Note</source>
+        <translation>ノーツ</translation>
+    </message>
+    <message id="completion.alpha.display">
+        <source>Display</source>
+        <translation>表示</translation>
+    </message>
+    <message id="completion.alpha.filter">
+        <source>Filter</source>
+        <translation>フィルター</translation>
+    </message>
+    <message id="completion.alpha.media">
+        <source>Media</source>
+        <translation>メディア</translation>
+    </message>
     <message id="job_progress.busy">
         <source>Please wait for the current task to finish.</source>
         <translation>現在の処理が完了するまでお待ちください。</translation>

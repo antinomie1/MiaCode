@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaCommandCatalog.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 
 #include <QSet>
@@ -538,15 +539,14 @@ void Reader::read()
     }
     const auto key = token.sliced(1, star - 1);
     name = key.toString().toUpper();
-    const auto def = std::find_if(std::begin(definitions), std::end(definitions),
-        [&](const Definition& entry) { return name == QLatin1StringView(entry.name); });
-    if (def == std::end(definitions)) {
+    const auto kind = commandKind(name);
+    if (!kind) {
         fail(key, unknown);
         return;
     }
     const auto body = token.sliced(star + 1, token.size() - star - 2).trimmed();
-    if (def->kind <= Kind::AngleV) {
-        notes(def->kind, body);
+    if (*kind <= Kind::AngleV) {
+        notes(*kind, body);
         return;
     }
     if (!body.startsWith(u'(') || !body.endsWith(u')')) {
@@ -557,7 +557,7 @@ void Reader::read()
     if (!split(body.sliced(1, body.size() - 2), args)) return;
     Event event;
     event.second = second;
-    event.kind = def->kind;
+    event.kind = *kind;
     if (event.kind == Kind::Media) media(args);
     else if (event.kind == Kind::Filter) filter(args);
     else if (display(args, event) && event.kind < Kind::Toggle) result.events.append(event);
@@ -570,6 +570,15 @@ void Reader::read()
 }
 
 }  // namespace
+
+std::optional<Kind> commandKind(QStringView name)
+{
+    for (const auto& entry : definitions) {
+        if (name.compare(QLatin1StringView(entry.name), Qt::CaseInsensitive) == 0)
+            return entry.kind;
+    }
+    return std::nullopt;
+}
 
 QStringList completions()
 {

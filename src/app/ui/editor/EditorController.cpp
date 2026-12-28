@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaCommandCatalog.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/EditorController.h"
 
@@ -67,6 +68,20 @@ QString EditorController::completionGroup() const
     if (completion_.opening == QLatin1Char('[')) return QStringLiteral("duration");
     if (completion_.opening == QLatin1Char('{')) return QStringLiteral("division");
     return {};
+}
+
+QString EditorController::completionCaption(const QString& candidate) const
+{
+    using miacode::alpha::Kind;
+    const auto star = candidate.indexOf(u'*');
+    if (star < 0 || !candidate.endsWith(u'>')) return candidate;
+    const auto kind = miacode::alpha::commandKind(QStringView(candidate).first(star));
+    if (!kind) return candidate;
+    const auto category = *kind <= Kind::AngleV ? qtTrId("completion.alpha.note")
+        : *kind == Kind::Filter ? qtTrId("completion.alpha.filter")
+        : *kind == Kind::Media ? qtTrId("completion.alpha.media")
+        : qtTrId("completion.alpha.display");
+    return category + QStringLiteral("  ·  <") + candidate;
 }
 
 void EditorController::setCompletionConfig(const miacode::editor::SimaiCompletionConfig& config)
@@ -164,7 +179,7 @@ void EditorController::triggerCompletion(QChar glyph, const QString& text, int p
 {
     if (!autoCompletionEnabled_ || overwriteMode_ || completion_.active) return;
     miacode::editor::SimaiCompletionSession completion;
-    if (glyph == u'<') {
+    if (glyph == u'<' && miacode::alpha::commandAt(text, position - 1) < 0) {
         completion.opening = glyph;
         completion.candidates = miacode::alpha::completions();
     } else if (miacode::alpha::commandAt(text, position) >= 0) {

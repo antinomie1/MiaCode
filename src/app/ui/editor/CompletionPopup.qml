@@ -36,7 +36,7 @@ AppDropdownPanel {
         const candidates = root.controller.completionCandidates
         let widest = 0
         for (let i = 0; i < candidates.length; ++i) {
-            candidateMetrics.text = candidates[i]
+            candidateMetrics.text = root.controller.completionCaption(candidates[i])
             widest = Math.max(widest, candidateMetrics.advanceWidth)
         }
         root.candidatesWidth = widest
@@ -138,7 +138,7 @@ AppDropdownPanel {
                 width: candidateList.width
                 implicitHeight: root.candidateRowHeight
                 highlighted: candidateRow.index === root.controller.completionIndex
-                text: candidateRow.modelData
+                text: root.controller.completionCaption(candidateRow.modelData)
                 labelFont: root.editor.effectiveFont
                 onClicked: {
                     root.controller.selectCompletionIndex(candidateRow.index)
