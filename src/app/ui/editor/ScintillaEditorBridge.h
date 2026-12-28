@@ -126,6 +126,7 @@ public:
     Q_INVOKABLE void acceptCompletionFromPopup();
     Q_INVOKABLE void dropDocument(const QString& key);
     Q_INVOKABLE void configureSearch(const QString& query, const QString& replacement, bool matchCase, bool wholeWord);
+    Q_INVOKABLE bool hasMarkedExportRange() const;
     Q_INVOKABLE void exportSelectionRange();
     Q_INVOKABLE void exportSelectionGif();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);

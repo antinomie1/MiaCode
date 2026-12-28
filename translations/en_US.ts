@@ -23,6 +23,14 @@
         <source>Please wait for the current task to finish.</source>
         <translation>Please wait for the current task to finish.</translation>
     </message>
+    <message id="export.marked.video">
+        <source>Export @start to @end</source>
+        <translation>Export @start to @end</translation>
+    </message>
+    <message id="export.marked.gif">
+        <source>Export @start to @end as GIF</source>
+        <translation>Export @start to @end as GIF</translation>
+    </message>
     <message id="export.gif.action">
         <source>Export selected range as GIF</source>
         <translation>Export selected range as GIF</translation>

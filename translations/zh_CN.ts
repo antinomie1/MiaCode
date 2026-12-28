@@ -23,6 +23,14 @@
         <source>Please wait for the current task to finish.</source>
         <translation>请等待当前任务结束。</translation>
     </message>
+    <message id="export.marked.video">
+        <source>Export @start to @end</source>
+        <translation>导出 @start 到 @end</translation>
+    </message>
+    <message id="export.marked.gif">
+        <source>Export @start to @end as GIF</source>
+        <translation>将 @start 到 @end 导出为 GIF</translation>
+    </message>
     <message id="export.gif.action">
         <source>Export selected range as GIF</source>
         <translation>导出所选区间为 GIF</translation>

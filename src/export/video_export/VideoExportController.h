@@ -234,6 +234,7 @@ struct VideoExportTask {
     PreviewJudgeEffectStyle judgeEffectStyle = PreviewJudgeEffectStyle::Standard;
     double chartRangeStart = -1;
     double chartRangeEnd = -1;
+    bool hasChartRange() const { return chartRangeStart >= 0 && chartRangeEnd > chartRangeStart; }
     double exportStartSeconds = 0.0;
     double contentDurationSeconds = 0.0;
     int outputWidth = 1080;

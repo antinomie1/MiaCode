@@ -222,7 +222,7 @@ VideoExportTiming videoExportTiming(const VideoExportTask& task)
     // (music + clock_count). So the intro does NOT replace the lead-in.
     timing.leadInSeconds = task.fullRangeExport
         ? miacode::video_export::kLeadInSeconds
-        : miacode::video_export::kPartialRangePreloadSeconds;
+        : task.hasChartRange() ? 0.0 : miacode::video_export::kPartialRangePreloadSeconds;
     // Pre-roll maimai track-start intro: extra padding in FRONT of the lead-in
     // (full-range exports only). The chart timeline origin, total duration and
     // frame count all absorb it, so the existing linear frame->chart-second

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/ScintillaEditorBridge.h"
 #include "app/ui/editor/EditorContextMenu.h"
@@ -914,14 +915,21 @@ void ScintillaEditorBridge::seekPreviewToCaret()
     if (syncController_ && documentSession_ && selectionStart() == selectionEnd())
         syncController_->seekPreviewToEditorLocation(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), cursorLine(), cursorColumn());
 }
+bool ScintillaEditorBridge::hasMarkedExportRange() const
+{
+    const auto& text = document_.text();
+    if (!text.contains(u"@start", Qt::CaseInsensitive) || !text.contains(u"@end", Qt::CaseInsensitive))
+        return false;
+    return miacode::alpha::exportRange(SimaiParser::parseForTimeline(text), 0).valid();
+}
 void ScintillaEditorBridge::exportSelectionRange()
 {
-    if (syncController_ && documentSession_ && selectionStart() != selectionEnd())
+    if (syncController_ && documentSession_ && (selectionStart() != selectionEnd() || hasMarkedExportRange()))
         syncController_->requestSelectionRangeExport(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), selectionStart(), selectionEnd());
 }
 void ScintillaEditorBridge::exportSelectionGif()
 {
-    if (syncController_ && documentSession_ && selectionStart() != selectionEnd())
+    if (syncController_ && documentSession_ && (selectionStart() != selectionEnd() || hasMarkedExportRange()))
         syncController_->requestSelectionRangeExport(documentSession_->currentDifficultyId(), documentSession_->documentRevision(), selectionStart(), selectionEnd(), true);
 }
 bool ScintillaEditorBridge::applyNormalization(const QVariantMap& options)

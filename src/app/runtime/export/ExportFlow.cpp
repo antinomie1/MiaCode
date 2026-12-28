@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/Shared.h"
@@ -358,10 +359,9 @@ VideoExportTask assembleSeedTask(
     task.contentDurationSeconds = unifiedExportEndSecond;
     const double first = miacode::timeline::offset::parsedFirstSeconds(document.first);
     task.alphaEvents = miacode::alpha::shiftedEvents(parsed.alphaEvents, first);
-    if (parsed.exportStart >= 0 && parsed.exportEnd > parsed.exportStart) {
-        task.chartRangeStart = qMax(0.0, parsed.exportStart + first);
-        task.chartRangeEnd = parsed.exportEnd + first;
-    }
+    const auto range = miacode::alpha::exportRange(parsed, first);
+    task.chartRangeStart = range.start;
+    task.chartRangeEnd = range.end;
 
     const QString chartTitle = document.title;
     const QString chartDesigner = document.effectiveDesignerForSlot(difficultyId);

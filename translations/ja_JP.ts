@@ -23,6 +23,14 @@
         <source>Please wait for the current task to finish.</source>
         <translation>現在の処理が完了するまでお待ちください。</translation>
     </message>
+    <message id="export.marked.video">
+        <source>Export @start to @end</source>
+        <translation>@start から @end まで書き出す</translation>
+    </message>
+    <message id="export.marked.gif">
+        <source>Export @start to @end as GIF</source>
+        <translation>@start から @end まで GIF で書き出す</translation>
+    </message>
     <message id="export.gif.action">
         <source>Export selected range as GIF</source>
         <translation>選択範囲をGIFとして出力</translation>

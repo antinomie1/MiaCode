@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaPath.h"
 #include "timeline/model/Model.h"
 
@@ -411,6 +412,13 @@ ExportRange Model::resolveExportRangeForSelection(
     double touchFlowSpeed) const
 {
     ExportRange result;
+    if (selectionStart == selectionEnd && text.contains(u"@start", Qt::CaseInsensitive)) {
+        const auto marked = alpha::exportRange(SimaiParser::parseForTimeline(text, timingMetadata_), firstSeconds_);
+        result.resolved = marked.valid();
+        result.startSecond = marked.start;
+        result.endSecond = marked.end;
+        return result;
+    }
     if (selectionEnd <= selectionStart || lines_.isEmpty()) {
         return result;
     }

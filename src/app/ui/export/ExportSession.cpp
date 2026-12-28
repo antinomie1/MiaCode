@@ -133,6 +133,11 @@ void ExportSession::setRangePlaybackEnabled(bool enabled)
         return;
     }
     rangePlaybackEnabled_ = enabled;
+    if (task_.hasChartRange()) {
+        task_.fullRangeExport = !enabled;
+        emit introChanged();
+        emit estimateChanged();
+    }
     emit playbackRangeRequested(enabled, enabled ? exportStartSeconds() : 0.0,
                                 enabled ? exportEndSeconds() : 0.0);
     emit rangePlaybackStateChanged();
@@ -771,8 +776,8 @@ void ExportSession::applySeedTask(int difficultyId, VideoExportTask seededTask)
     task_.exportStartSeconds = 0.0;
     task_.contentDurationSeconds = chartDurationSeconds_;
     task_.fullRangeExport = true;
-    if (!hasPendingSelectionRangeExport_ && task_.chartRangeStart >= 0
-        && task_.chartRangeEnd > task_.chartRangeStart && task_.chartRangeStart < chartDurationSeconds_) {
+    if (!hasPendingSelectionRangeExport_ && task_.hasChartRange()
+        && task_.chartRangeStart < chartDurationSeconds_) {
         pendingRangeStartSeconds_ = task_.chartRangeStart;
         pendingRangeEndSeconds_ = qMin(chartDurationSeconds_, task_.chartRangeEnd);
         hasPendingSelectionRangeExport_ = true;
@@ -891,7 +896,17 @@ VideoExportTask ExportSession::requestedTaskSettings() const
     VideoExportTask task = task_;
     task.outputWidth = kResolutionPresets[qBound(0, resolutionIndex_, static_cast<int>(std::size(kResolutionPresets)) - 1)].width;
     task.outputHeight = kResolutionPresets[qBound(0, resolutionIndex_, static_cast<int>(std::size(kResolutionPresets)) - 1)].height;
-    task.fullRangeExport = miacode::video_export::isFullRangeVideoExport(task.exportStartSeconds);
+    if (task.hasChartRange()) {
+        // A range starting at chart zero is still a clip. Preserve the
+        // editable endpoints when the author switches to full playback.
+        task.fullRangeExport = !rangePlaybackEnabled_ && !hasPendingSelectionRangeExport_;
+        if (task.fullRangeExport) {
+            task.exportStartSeconds = 0;
+            task.contentDurationSeconds = chartDurationSeconds_;
+        }
+    } else {
+        task.fullRangeExport = miacode::video_export::isFullRangeVideoExport(task.exportStartSeconds);
+    }
     task.intro.enabled = task.intro.enabled && task.fullRangeExport;
     return task;
 }
@@ -1310,7 +1325,10 @@ void ExportSession::setExportRangeSeconds(double start, double end)
     const bool previousFullRangeExport = task_.fullRangeExport;
     task_.exportStartSeconds = boundedStart;
     task_.contentDurationSeconds = qMax(0.0, boundedEnd - boundedStart);
-    task_.fullRangeExport = miacode::video_export::isFullRangeVideoExport(task_.exportStartSeconds);
+    task_.fullRangeExport = task_.hasChartRange() ? false
+        : miacode::video_export::isFullRangeVideoExport(task_.exportStartSeconds);
+    if (task_.hasChartRange() && !hasPendingSelectionRangeExport_ && !rangePlaybackEnabled_)
+        setRangePlaybackEnabled(true);
     if (task_.intro.enabled && previousFullRangeExport != task_.fullRangeExport && engine() != nullptr) {
         engine()->refreshIntroState();
     }

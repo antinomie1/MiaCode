@@ -279,6 +279,7 @@ Rectangle {
 
         readonly property var transformRows: root.documentSession.chartTransformMenu()
         // 每次打开时确定操作列表，条目与几何在关闭动画期间保持一致。
+        property bool hasMarkedRange: false
         property bool hasSelection: false
         property bool canTransform: false
         property bool canNormalize: false
@@ -288,12 +289,14 @@ Rectangle {
             contextDifficulty = root.documentSession.currentDifficultyId
             contextRevision = root.documentSession.documentRevision
             contextGeneration = root.documentSession.documentOpenGeneration
+            const marked = !root.canCopy && sourceArea.hasMarkedExportRange()
             const selected = root.canCopy
             const transform = root.canTransform
             const normalize = root.canNormalize
-            if (menuEntries.count > 0 && selected === hasSelection
+            if (menuEntries.count > 0 && selected === hasSelection && marked === hasMarkedRange
                     && transform === canTransform && normalize === canNormalize)
                 return
+            hasMarkedRange = marked
             hasSelection = selected
             canTransform = transform
             canNormalize = normalize
@@ -311,11 +314,14 @@ Rectangle {
             separator()
             action("net.select_all", "select_all")
             action("qml.find_and_replace", "find")
-            if (selected || normalize)
+            if (selected || marked || normalize)
                 separator()
             if (selected) {
                 action("qml.export_selection", "export")
                 action("export.gif.action", "export_gif")
+            } else if (marked) {
+                action("export.marked.video", "export")
+                action("export.marked.gif", "export_gif")
             }
             if (transform) {
                 separator()

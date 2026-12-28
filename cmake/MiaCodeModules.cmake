@@ -93,6 +93,7 @@ miacode_add_module(miacode_chart
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
         src/core/chart/alpha/AlphaMedia.h
+        src/core/chart/alpha/AlphaExportRange.h
         src/core/chart/alpha/AlphaCommandCatalog.h
         src/core/chart/alpha/AlphaSyntax.cpp
         src/core/chart/alpha/AlphaSyntax.h

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "app/runtime/export/VideoExportHost.h"
 #include "app/runtime/Shared.h"
@@ -874,7 +875,13 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
         }
     }
 
-    const double exportStartSeconds = qMax(0.0, request.exportStartSeconds);
+    bool offsetOk = false;
+    const double offset = parsedDocumentFirstSeconds(session_.applicationServices_.workspace().document().first,
+                                                      &offsetOk);
+    const auto chartRange = miacode::alpha::exportRange(
+        session_.state_.timeline_.lastTimelineParseResult_, offsetOk ? offset : 0.0);
+    const bool markedClip = request.useChartRange && chartRange.valid();
+    const double exportStartSeconds = markedClip ? chartRange.start : qMax(0.0, request.exportStartSeconds);
     const auto previewMarkerEndSecond = [](const TimelineNoteMarker& marker) {
         double markerEnd = qMax(marker.second, marker.endSecond);
         markerEnd = qMax(markerEnd, marker.slideTraceSecond);
@@ -893,13 +900,11 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     const double unifiedExportEndSecond = miacode::content_duration::totalContentDurationSeconds(
         lastMarkerEndSecond, session_.previewTrackDurationSeconds_);
     const double maxDuration = qMax(0.0, unifiedExportEndSecond - exportStartSeconds);
-    const double contentDurationSeconds = request.contentDurationSeconds > 0.0
-        ? request.contentDurationSeconds
-        : maxDuration;
-    // Mirrors the export page's classification: any range starting at
-    // chart 0 is treated as full-range (count-down lead-in, no frozen
-    // preload / pause glyph), even when it ends before the chart does.
-    const bool fullRangeExport = exportStartSeconds <= 1e-6;
+    const double contentDurationSeconds = markedClip ? chartRange.end - chartRange.start
+        : request.contentDurationSeconds > 0.0 ? request.contentDurationSeconds : maxDuration;
+    // Explicit CLI endpoints override the author, but keep the same
+    // unpadded clip semantics as the editable range on the export page.
+    const bool fullRangeExport = !chartRange.valid() && exportStartSeconds <= 1e-6;
     if (contentDurationSeconds <= 0.0) {
         return fail(
             qtTrId("cli.export.duration_invalid"),
@@ -934,6 +939,8 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     task.slideEarlierSecondAndTextOnTop = miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
     task.tapJudgeTextDistance = request.tapJudgeTextDistance;
     task.judgeEffectStyle = request.judgeEffectStyle;
+    task.chartRangeStart = chartRange.start;
+    task.chartRangeEnd = chartRange.end;
     task.exportStartSeconds = exportStartSeconds;
     task.contentDurationSeconds = contentDurationSeconds;
     task.fullRangeExport = fullRangeExport;

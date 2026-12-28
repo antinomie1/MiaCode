@@ -343,6 +343,7 @@ int runCliVideoExport(QGuiApplication& app, QString* errorMessage)
     request.outputWidth = outputWidth;
     request.outputHeight = outputHeight;
     request.fps = fps;
+    request.useChartRange = !parser.isSet(QStringLiteral("start")) && !parser.isSet(QStringLiteral("duration"));
     request.exportStartSeconds = startSeconds;
     request.contentDurationSeconds = durationSeconds;
     request.showTimestamp = !parser.isSet(QStringLiteral("hide-timestamp"));

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaExportRange.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "export/video_export/VideoExportSnapshot.h"
 
@@ -468,6 +469,9 @@ bool buildVideoExportTaskFromSnapshot(
     );
     built.trackPath = snapshot.trackPath;
     built.skinDirectory = snapshot.skinDirectory;
+    const auto range = miacode::alpha::exportRange(nativeResult, firstSeconds);
+    built.chartRangeStart = range.start;
+    built.chartRangeEnd = range.end;
     built.alphaEvents = miacode::alpha::shiftedEvents(nativeResult.alphaEvents, firstSeconds);
     built.noteMarkers =
         shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);

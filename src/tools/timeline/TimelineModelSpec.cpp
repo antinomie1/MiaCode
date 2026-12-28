@@ -2243,6 +2243,23 @@ int main(int argc, char** argv)
     }
 
     {
+        miacode::timeline::model::Model model;
+        const auto chart = QStringLiteral("(120){4},,\n@START\n@{2}1,2,3,\n1,2,3,\n@end\n4,E");
+        model.rebuildFromText(chart, .75);
+        const auto range = model.resolveExportRangeForSelection(chart, 0, 0);
+        expect(range.resolved && nearlyEqual(range.startSecond, 1.75) && nearlyEqual(range.endSecond, 3.25),
+               QStringLiteral("an empty selection uses the main clock's markers and document offset"));
+        const auto picked = chart.indexOf(QStringLiteral("4,E"));
+        const auto manual = model.resolveExportRangeForSelection(chart, picked, picked + 1);
+        expect(manual.resolved && manual.endSecond > range.endSecond,
+               QStringLiteral("an explicit selection overrides @start and @end"));
+        const auto unmatched = QStringLiteral("(120){4}\n@start\n1,E");
+        model.rebuildFromText(unmatched, 0.);
+        expect(!model.resolveExportRangeForSelection(unmatched, 0, 0).resolved,
+               QStringLiteral("a single range marker has no effect"));
+    }
+
+    {
         const auto chart = QStringLiteral("(120){4}<BOUNCE*8:1><SV*1>,,<SV*-1>,<SV*1>,3,E");
         miacode::timeline::model::Model model;
         model.rebuildFromText(chart, .25);
