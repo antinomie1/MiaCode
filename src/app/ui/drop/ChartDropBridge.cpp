@@ -2,6 +2,7 @@
 
 #include "core/chart/ChartAssetPaths.h"
 
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDragLeaveEvent>
 #include <QDragMoveEvent>
@@ -22,6 +23,23 @@ namespace miacode::ui {
 namespace {
 
 constexpr int kDragLeaveDelayMs = 160;
+
+QString chartFromFolder(const QString& path)
+{
+    const QDir folder(path);
+    const QString primary = folder.absoluteFilePath(QStringLiteral("maidata.txt"));
+    const QFileInfo entry(primary);
+    if (entry.isFile() && entry.isReadable()) return primary;
+
+    // Keep the one-document drop contract. A readme is not a chart, and
+    // choosing the first of two independent .simai files would be ambiguous.
+    const auto candidates = folder.entryList({QStringLiteral("maidata.txt"), QStringLiteral("*.simai")},
+                                              QDir::Files | QDir::Readable, QDir::NoSort);
+    for (const auto& name : candidates) {
+        if (name.compare(u"maidata.txt", Qt::CaseInsensitive) == 0) return folder.absoluteFilePath(name);
+    }
+    return candidates.size() == 1 ? folder.absoluteFilePath(candidates.front()) : QString();
+}
 
 }
 
@@ -69,7 +87,9 @@ QStringList ChartDropBridge::supportedPaths(const QMimeData* mimeData) const
         if (!url.isLocalFile()) {
             continue;
         }
-        const QString path = QFileInfo(url.toLocalFile()).absoluteFilePath();
+        const QFileInfo input(url.toLocalFile());
+        const QString path = input.isDir() ? chartFromFolder(input.absoluteFilePath()) : input.absoluteFilePath();
+        if (path.isEmpty()) continue;
         if (!miacode::chart_assets::isChartDocumentPath(path)
             && !miacode::chart_assets::isSupportedTrackFilePath(path)) {
             continue;
@@ -90,6 +110,7 @@ void ChartDropBridge::setDragState(bool active, const QStringList& paths)
     const bool activeChanged = dragActive_ != active;
     dragActive_ = active;
     acceptedPaths_ = paths;
+    if (!active) dragUrls_.clear();
     if (pathsChanged) {
         emit acceptedPathsChanged();
     }
@@ -172,12 +193,21 @@ bool ChartDropBridge::eventFilter(QObject* watched, QEvent* event)
     case QEvent::DragEnter:
     case QEvent::DragMove: {
         const auto* dropEvent = static_cast<const QDropEvent*>(event);
+        // A drag may generate many move events per second. Look up the
+        // folder on entry and revalidate it on drop, not at each pixel.
+        const auto urls = dropEvent->mimeData() ? dropEvent->mimeData()->urls() : QList<QUrl>();
+        if (event->type() == QEvent::DragMove && dragActive_ && urls == dragUrls_) {
+            clearDragLeaveTimer();
+            static_cast<QDropEvent*>(event)->acceptProposedAction();
+            return true;
+        }
         const QStringList paths = supportedPaths(dropEvent->mimeData());
         if (paths.isEmpty()) {
             scheduleDragLeave();
             return false;
         }
         clearDragLeaveTimer();
+        dragUrls_ = urls;
         setDragState(true, paths);
         static_cast<QDropEvent*>(event)->acceptProposedAction();
         return true;
