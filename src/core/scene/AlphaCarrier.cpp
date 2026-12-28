@@ -91,8 +91,9 @@ struct Painter {
             : marker.tapUsesStarMaterial ? QColor(111, 182, 255) : QColor(255, 159, 214);
         const double mix = hold ? 0.85 : 0.82;
         const double lighten = hold ? 0.20 : 0.18;
-        if (cache) return cache->composedImage(*image, overlay, tint, mix, lighten);
-        return own(composeOverlayImage(*image, overlay, mix, lighten, &tint));
+        const bool overlayOnly = hold && image == alphaImage(state, marker.headImagePath);
+        if (cache) return cache->composedImage(*image, overlay, tint, mix, lighten, overlayOnly);
+        return own(composeOverlayImage(*image, overlay, mix, lighten, &tint, overlayOnly));
     }
 
     void guide(QPointF point)
@@ -141,19 +142,28 @@ struct Painter {
         if (!image || image->isNull()) return;
         const double length = alphaHoldLength(state, marker);
         const double width = kHoldTargetWidth + 0.5;
-        const int w = image->width();
-        const int h = image->height();
-        const int cap = std::max(1, std::min(h / 2, qRound(double(h) * preview_skin::kHoldCapSliceRatioNumerator
-                                                          / preview_skin::kHoldCapSliceRatioDenominator)));
-        const double capHeight = cap * width / w;
         const QPointF axis = rotate(tangent, -visual.angle) * (scale * visual.sizeY);
         const double angle = facing(tangent);
         const bool reusable = !marker.isEx || cache;
         const QPointF tail = head - axis * length;
-        if (length > 0)
-            sprite(image, (head + tail) / 2, width, length, angle, QRectF(0, h / 2, w, 1), reusable);
-        sprite(image, head + axis * (capHeight / 2), width, capHeight, angle, QRectF(0, 0, w, cap), reusable);
-        sprite(image, tail - axis * (capHeight / 2), width, capHeight, angle, QRectF(0, h - cap, w, cap), reusable);
+        const auto center = (head + tail) / 2;
+        const auto emitSlices = [&](const QImage* layerImage) {
+            const int w = layerImage->width();
+            const int h = layerImage->height();
+            const int cap = std::max(1, std::min(h / 2, qRound(double(h) * preview_skin::kHoldCapSliceRatioNumerator
+                                                              / preview_skin::kHoldCapSliceRatioDenominator)));
+            const double total = custom ? length + kAlphaHoldEndsHeight : length + 2 * cap * width / w;
+            const double capHeight = std::min(total / 2, cap * width / w);
+            const double body = total - 2 * capHeight;
+            const auto ends = axis * ((body + capHeight) / 2);
+            if (body > 0)
+                sprite(layerImage, center, width, body, angle,
+                       custom && h > 2 * cap ? QRectF(0, cap, w, h - 2 * cap) : QRectF(0, h / 2, w, 1), reusable);
+            sprite(layerImage, center + ends, width, capHeight, angle, QRectF(0, 0, w, cap), reusable);
+            sprite(layerImage, center - ends, width, capHeight, angle, QRectF(0, h - cap, w, cap), reusable);
+        };
+        if (custom && image != custom) emitSlices(custom);
+        emitSlices(image);
         if (length > 0.05) {
             const auto* end = selectHoldEndNoteGuideImage(state.skin, marker, state.render.useMineSkin);
             if (end) sprite(end, tail, end->width(), end->height(), angle);
@@ -182,8 +192,10 @@ struct Painter {
             auto offset = rotate({0, -radius}, angle);
             offset.rx() *= visual.sizeX;
             offset.ry() *= visual.sizeY;
-            sprite(image, head + rotate(offset, -visual.angle) * scale,
-                   base->width() * kTouchAssetScale, base->height() * kTouchAssetScale, angle - 180);
+            const double width = base->width() * kTouchAssetScale;
+            const double height = custom ? width * custom->height() / custom->width()
+                                         : base->height() * kTouchAssetScale;
+            sprite(image, head + rotate(offset, -visual.angle) * scale, width, height, angle - 180);
         }
         const auto& point = br ? skin.touchPointBreakImage : marker.isEach ? skin.touchPointEachImage : skin.touchPointImage;
         sprite(&point, head, point.width() * kTouchAssetScale, point.height() * kTouchAssetScale, 0);

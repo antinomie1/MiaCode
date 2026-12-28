@@ -192,6 +192,7 @@ size_t qHash(const PreviewHeadRenderAssetCacheKey& key, size_t seed) noexcept
     seed = ::qHash(key.baseKey, seed);
     seed = ::qHash(key.overlayKey, seed);
     seed = ::qHash(key.tintRgba, seed);
+    if (key.overlayOnly) seed = ::qHash(true, seed);
     return seed;
 }
 
@@ -232,7 +233,8 @@ const QImage* PreviewHeadRenderAssetCache::composedImage(
     const QImage& overlayImage,
     const QColor& tint,
     qreal baseMix,
-    qreal overlayAlphaMix)
+    qreal overlayAlphaMix,
+    bool overlayOnly)
 {
     if (baseImage.isNull()) {
         return nullptr;
@@ -244,7 +246,8 @@ const QImage* PreviewHeadRenderAssetCache::composedImage(
     const PreviewHeadRenderAssetCacheKey key{
         cacheKeyForImage(baseImage),
         cacheKeyForImage(overlayImage),
-        tint.rgba()
+        tint.rgba(),
+        overlayOnly
     };
     const auto it = entries_.constFind(key);
     if (it != entries_.constEnd()) {
@@ -253,7 +256,7 @@ const QImage* PreviewHeadRenderAssetCache::composedImage(
     }
 
     missCount_ += 1;
-    QSharedPointer<QImage> composed(new QImage(composeOverlayImage(baseImage, overlayImage, baseMix, overlayAlphaMix, &tint)));
+    QSharedPointer<QImage> composed(new QImage(composeOverlayImage(baseImage, overlayImage, baseMix, overlayAlphaMix, &tint, overlayOnly)));
     entries_.insert(key, composed);
     return composed.data();
 }
@@ -404,7 +407,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 : marker.isBreak
                 ? PreviewAnimatedSpriteEffect::BreakAnimate
                 : (holdActive ? PreviewAnimatedSpriteEffect::HoldShine : PreviewAnimatedSpriteEffect::None);
-            if (const auto* custom = alphaImage(state, marker.headImagePath)) holdImage = custom;
+            const auto* custom = alphaImage(state, marker.headImagePath);
+            if (custom) holdImage = custom;
             const QImage* renderHoldImage = holdImage;
             bool renderHoldImageCacheable = true;
             if (marker.isEx && !state.skin.holdExImage.isNull()) {
@@ -415,11 +419,12 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                         state.skin.holdExImage,
                         tint,
                         kHoldOverlayBaseMix,
-                        kHoldOverlayAlphaMix);
+                        kHoldOverlayAlphaMix, custom != nullptr);
                 } else {
                     renderHoldImage = appendOwnedImage(
                         &layerState,
-                        composeOverlayImage(*holdImage, state.skin.holdExImage, kHoldOverlayBaseMix, kHoldOverlayAlphaMix, &tint));
+                        composeOverlayImage(*holdImage, state.skin.holdExImage, kHoldOverlayBaseMix,
+                                            kHoldOverlayAlphaMix, &tint, custom != nullptr));
                     renderHoldImageCacheable = false;
                 }
             }
@@ -427,17 +432,22 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 continue;
             }
 
-            const auto appendHoldStripSlices = [&](const QPointF& center, int bodyLogicalLength, qreal scale) {
-                const int srcW = qMax(1, renderHoldImage->width());
-                const int srcH = qMax(1, renderHoldImage->height());
+            const auto appendHoldStripSlices = [&](const QImage* image, const QPointF& center, int bodyLogicalLength, qreal scale) {
+                const int srcW = qMax(1, image->width());
+                const int srcH = qMax(1, image->height());
                 const int capRaw = qMax(1, qMin(srcH / 2, qRound(srcH * kHoldCapSliceRatioNumerator / kHoldCapSliceRatioDenominator)));
                 const int midY = qBound(0, srcH / 2, srcH - 1);
                 const qreal targetWidth = qMax<qreal>(1.0, qRound(kHoldTargetWidth * canvasScale * scale));
-                const qreal targetCapHeight = qMax<qreal>(
+                qreal targetCapHeight = qMax<qreal>(
                     1.0,
                     qRound(static_cast<qreal>(qRound(static_cast<qreal>(capRaw) * kHoldTargetWidth / srcW)) * canvasScale * scale)
                 );
-                const qreal targetBodyHeight = qMax<qreal>(0.0, qRound(bodyLogicalLength * canvasScale * scale));
+                qreal targetBodyHeight = qMax<qreal>(0.0, qRound(bodyLogicalLength * canvasScale * scale));
+                if (custom) {
+                    const auto total = (bodyLogicalLength + kAlphaHoldEndsHeight) * canvasScale * scale;
+                    targetCapHeight = qMin(targetCapHeight, total / 2);
+                    targetBodyHeight = total - 2 * targetCapHeight;
+                }
                 const qreal capOffset = (targetBodyHeight + targetCapHeight) / 2.0;
                 const qreal angle = laneRotationDegrees(marker.lane, marker.dZone);
                 const QPointF headCenter = center + unit * capOffset;
@@ -445,20 +455,21 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 if (targetBodyHeight > 0.0) {
                     appendSprite(
                         &layerState,
-                        renderHoldImage,
+                        image,
                         center,
                         targetWidth,
                         targetBodyHeight,
                         angle,
                         1.0,
-                        QRectF(0.0, midY, srcW, 1.0),
+                        custom && srcH > 2 * capRaw ? QRectF(0, capRaw, srcW, srcH - 2 * capRaw)
+                                                    : QRectF(0.0, midY, srcW, 1.0),
                         holdEffect,
                         renderHoldImageCacheable
                     );
                 }
                 appendSprite(
                     &layerState,
-                    renderHoldImage,
+                    image,
                     headCenter,
                     targetWidth,
                     targetCapHeight,
@@ -470,7 +481,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 );
                 appendSprite(
                     &layerState,
-                    renderHoldImage,
+                    image,
                     tailCenter,
                     targetWidth,
                     targetCapHeight,
@@ -488,7 +499,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                     kLogicalCanvasCenter + unit.y() * kLogicalDistanceTap
                 );
                 const QPointF point = mapLogicalPointToRect(logicalPoint, playfieldRect);
-                appendHoldStripSlices(point, 0, headApproach.scale);
+                appendHoldStripSlices(renderHoldImage, point, 0, headApproach.scale);
                 continue;
             }
 
@@ -508,7 +519,9 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             const QPointF centerPoint = mapLogicalPointToRect(logicalCenter, playfieldRect);
             const int lineLength = qMax(0, qRound(state.alphaScene ? qAbs(distance - distanceEnd) : distance - distanceEnd));
             const int first = layerState.sprites.size();
-            appendHoldStripSlices(centerPoint, lineLength, state.alphaScene ? headApproach.scale : 1.0);
+            if (custom && custom != renderHoldImage)
+                appendHoldStripSlices(custom, centerPoint, lineLength, headApproach.scale);
+            appendHoldStripSlices(renderHoldImage, centerPoint, lineLength, state.alphaScene ? headApproach.scale : 1.0);
             if (state.alphaScene) {
                 const auto visual = alphaVisual(state, marker);
                 // Anchor stretch and rotation at the hit end, including all
@@ -583,11 +596,10 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         if (baseImage == nullptr || baseImage->isNull()) {
             continue;
         }
-        const QImage* headImage = baseImage;
         const auto* custom = alphaImage(state, marker.headImagePath);
-        if (custom) headImage = custom;
+        const QImage* headImage = custom ? custom : baseImage;
         bool headImageCacheable = true;
-        const bool showExOverlay = !custom && headEx && (!headIsMine || !state.render.useMineSkin);
+        const bool showExOverlay = headEx && (!headIsMine || !state.render.useMineSkin);
         if (starMaterialHead && showExOverlay) {
             const QImage& overlay = (doubleStarHead && !state.skin.starExDoubleImage.isNull())
                 ? state.skin.starExDoubleImage
@@ -596,7 +608,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 const QColor tint = exStarTintColor(headBreak, headEach);
                 if (renderAssetCache != nullptr) {
                     headImage = renderAssetCache->composedImage(
-                        *baseImage,
+                        *headImage,
                         overlay,
                         tint,
                         kTapOverlayBaseMix,
@@ -604,7 +616,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 } else {
                     headImage = appendOwnedImage(
                         &layerState,
-                        composeOverlayImage(*baseImage, overlay, kTapOverlayBaseMix, kTapOverlayAlphaMix, &tint));
+                        composeOverlayImage(*headImage, overlay, kTapOverlayBaseMix, kTapOverlayAlphaMix, &tint));
                     headImageCacheable = false;
                 }
             }
@@ -612,7 +624,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             const QColor tint = exTintColor(headBreak, headEach);
             if (renderAssetCache != nullptr) {
                 headImage = renderAssetCache->composedImage(
-                    *baseImage,
+                    *headImage,
                     state.skin.tapExImage,
                     tint,
                     kTapOverlayBaseMix,
@@ -620,7 +632,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             } else {
                 headImage = appendOwnedImage(
                     &layerState,
-                    composeOverlayImage(*baseImage, state.skin.tapExImage, kTapOverlayBaseMix, kTapOverlayAlphaMix, &tint));
+                    composeOverlayImage(*headImage, state.skin.tapExImage, kTapOverlayBaseMix, kTapOverlayAlphaMix, &tint));
                 headImageCacheable = false;
             }
         }
@@ -643,7 +655,11 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 * kSlideSpawnStarRelativeScale;
             targetWidth = qMax<qreal>(1.0, qRound(baseWidth * canvasScale * approach.scale));
             targetHeight = qMax<qreal>(1.0, qRound(baseHeight * canvasScale * approach.scale));
-            if (slideLike) {
+            if (slideLike && state.alphaScene) {
+                // StarDrop starts upright and turns half a revolution
+                // per authored traversal. Do not accumulate frame deltas.
+                rotation = 180. * qMax(0., life + deltaSeconds) / qMax(.01, totalSlideTraceDurationSeconds(marker));
+            } else if (slideLike) {
                 rotation = mirroredStarAngleDegrees(
                     laneRotationDegrees(marker.lane, marker.dZone)
                     + slideHeadFallRotationDegrees(marker, deltaSeconds, life));
@@ -656,6 +672,12 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             targetHeight = qMax<qreal>(1.0, qRound((custom ? baseImage : headImage)->height() * imageScale));
         }
 
+        if (custom) {
+            // View matches the original sprite width and keeps the image's
+            // aspect ratio. A custom tap stays upright on every lane.
+            targetHeight = targetWidth * custom->height() / custom->width();
+            if (!starMaterialHead) rotation = 0;
+        }
         appendSprite(
             &layerState,
             headImage,

@@ -19,7 +19,8 @@ QImage composeOverlayImage(
     const QImage& overlay,
     qreal mix,
     qreal lighten,
-    const QColor* accentOverride = nullptr
+    const QColor* accentOverride = nullptr,
+    bool overlayOnly = false
 );
 
 QImage buildAnimatedSpriteImage(

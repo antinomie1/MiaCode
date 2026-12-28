@@ -14,6 +14,10 @@ struct PreviewFrameState;
 struct PreviewSpriteDescriptor;
 class AlphaScene;
 
+// HoldDrop's sliced rectangle always adds 1.4 playfield units to
+// the distance between the two endpoints, regardless of the file aspect.
+inline constexpr double kAlphaHoldEndsHeight = 1.4 * 50.;
+
 struct AlphaVisual {
     QColor color;
     double sizeX = 1, sizeY = 1, opacity = 1, angle = 0;

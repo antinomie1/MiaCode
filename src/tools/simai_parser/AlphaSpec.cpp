@@ -6,6 +6,8 @@
 #include "core/scene/AlphaNoiseLayerState.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
+#include "core/scene/PreviewTouchLayerState.h"
+#include <QLineF>
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/alpha/AlphaMedia.h"
@@ -521,6 +523,53 @@ int main(int argc, char** argv)
         const auto bad = SimaiParser::validateSyntax(QStringLiteral("(120){4}1$$$,2,E"));
         expect(bad.errors.size() == 1 && bad.noteMarkers.size() == 1,
                "a third star modifier is invalid and must not suppress the next note");
+    }
+    {
+        using namespace miacode::preview::scene;
+        const auto queued = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4},,{32}A1,<FAKE*True>A1~[3],"
+            "<FAKE*False><ALPHA*touch=0.4>A1~[2],<ALPHA*touch=0.8>A1~[1],"
+            "{8},,,<ALPHAV*touch=0.25>{4},,{32}A1,"
+            "<FAKE*True>A1~[3],<FAKE*False>A1~[2],A1~[1],E"));
+        PreviewFrameState frame;
+        frame.noteMarkers = queued.noteMarkers;
+        frame.alphaEvents = queued.alphaEvents;
+        frame.render.touchFlowSpeed = 7.5;
+        frame.alphaScene = prepareAlphaScene(frame);
+        auto& skin = frame.skin;
+        skin.touchPointImage = skin.touchCornerImage = skin.touchBorder2Image = skin.touchBorder3Image
+            = QImage(12, 12, QImage::Format_ARGB32_Premultiplied);
+        const auto check = [&](double time, double secondAlpha, double thirdAlpha) {
+            frame.playheadSeconds = time;
+            const auto layer = buildPreviewTouchLayerState(
+                frame, PreviewActiveMarkerView(frame.noteMarkers), QRectF(0, 0, 540, 540));
+            bool second = false, third = false;
+            for (const auto& sprite : layer.sprites) {
+                const auto radius = QLineF(QPointF(270, 270), sprite.center).length();
+                if (sprite.image == &skin.touchBorder2Image)
+                    second = qAbs(radius - 100.) < .001 && qAbs(sprite.opacity - secondAlpha) < .001;
+                if (sprite.image == &skin.touchBorder3Image)
+                    third = qAbs(radius - 50.) < .001 && qAbs(sprite.opacity - thirdAlpha) < .001;
+            }
+            return second && third && layer.sprites.size() == 22;
+        };
+        expect(queued.ok && check(2.93, .25, .25) && check(.93, .4, .8),
+               "queued Touch borders follow their own position and alpha, skipping display-only Touches");
+        const auto reversed = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4},,{32}<HS*touch=2>A1~[1],<HS*touch=0.5>A1~[2],E"));
+        frame.noteMarkers = reversed.noteMarkers;
+        frame.alphaEvents = reversed.alphaEvents;
+        frame.alphaScene = prepareAlphaScene(frame);
+        frame.playheadSeconds = .93;
+        const auto layer = buildPreviewTouchLayerState(
+            frame, PreviewActiveMarkerView(frame.noteMarkers), QRectF(0, 0, 540, 540));
+        bool fastIsSecond = false;
+        for (const auto& sprite : layer.sprites) {
+            if (sprite.image == &skin.touchBorder2Image)
+                fastIsSecond = qAbs(QLineF(QPointF(270, 270), sprite.center).length() - 50.) < .001;
+        }
+        expect(reversed.ok && fastIsSecond,
+               "a slower Touch can enter the overlap queue before the first hit");
     }
     return failures ? 1 : 0;
 }

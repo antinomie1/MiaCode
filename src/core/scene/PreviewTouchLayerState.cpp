@@ -42,13 +42,22 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= (marker.noiseJudgment ? marker.noiseJudgment->delay : 0.)) {
             continue;
         }
-        sensorMarkers[touchRegionKey(marker)].append(markerIndex);
+        // FAKE renders its petals, but never joins the sensor's queue.
+        if (!marker.fakeHead) sensorMarkers[touchRegionKey(marker)].append(markerIndex);
     }
-    // Order each sensor's marker list by hit time ascending so [0] = front (earliest hit),
-    // [1] = next-up (drives border_2 sprite variant), [2] = third (drives border_3 variant).
+    // View registers each real Touch on its first visible frame. With
+    // per-note HS a later hit can join the sensor queue before an earlier one.
     for (auto it = sensorMarkers.begin(); it != sensorMarkers.end(); ++it) {
-        std::sort(it->begin(), it->end(), [&markers](int a, int b) {
-            return markers.markerAt(a).second < markers.markerAt(b).second;
+        std::sort(it->begin(), it->end(), [&markers, &state](int a, int b) {
+            const auto& lhs = markers.markerAt(a);
+            const auto& rhs = markers.markerAt(b);
+            if (state.alphaScene) {
+                const auto first = alphaVisibleStart(state, lhs);
+                const auto second = alphaVisibleStart(state, rhs);
+                if (first != second) return first < second;
+                if (lhs.second == rhs.second) return lhs.parseOrder < rhs.parseOrder;
+            }
+            return lhs.second < rhs.second;
         });
     }
 
@@ -56,7 +65,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
     AlphaVisual visual;
     bool mine = false;
     QPointF origin;
-    const auto appendSprite = [&layerState, &visual, &origin, &state, &mine](
+    const auto appendSprite = [&layerState, &visual, &origin, &state, &mine, &playfieldRect](
                                   const QImage* image,
                                   const QPointF& center,
                                   qreal width,
@@ -81,10 +90,19 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         sprite.effect = gray ? PreviewAnimatedSpriteEffect::MineGray : effect;
         sprite.cacheable = cacheable;
         if (state.alphaScene) {
-            QTransform transform;
-            transform.rotate(-visual.angle);
-            transform.scale(visual.sizeX, visual.sizeY);
-            sprite.center = origin + transform.map(sprite.center - origin);
+            if (queued) {
+                // TouchDrop owns its overlap frame. Keep its own radius
+                // and fade-in even though the front Touch emits the sprite.
+                sprite.center = mapLogicalPointToRect(alpha::displayTouchPoint(*queued), playfieldRect);
+                const auto timing = previewTouchTimingForFlowSpeed(state.render.touchFlowSpeed);
+                sprite.opacity *= touchPreHitAlpha(alphaTouchDelta(state, *queued),
+                                                   timing.durationSeconds, timing.showDurationSeconds);
+            } else {
+                QTransform transform;
+                transform.rotate(-visual.angle);
+                transform.scale(visual.sizeX, visual.sizeY);
+                sprite.center = origin + transform.map(sprite.center - origin);
+            }
             auto part = queued ? alphaVisual(state, *queued) : visual;
             if (qRound(rotation / 90) % 2 != 0) std::swap(part.sizeX, part.sizeY);
             applyAlphaVisual(sprite, part);
@@ -137,11 +155,6 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         }
         const qreal alpha =
             touchPreHitAlpha(deltaSeconds, touchTiming.durationSeconds, touchTiming.showDurationSeconds);
-        if (const auto* custom = alphaImage(state, marker.headImagePath)) {
-            const auto width = mapLogicalLengthToRect(48, playfieldRect);
-            appendSprite(custom, point, width, width * custom->height() / custom->width(), 0., alpha);
-            continue;
-        }
         const qreal logicalOffset = touchLogicalOffsetForDelta(
             deltaSeconds,
             kTouchStartOffset,
@@ -157,7 +170,13 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         const qreal pointWidth = qMax<qreal>(1.0, qRound(basePointImage.width() * kTouchAssetScale * canvasScale));
         const qreal pointHeight = qMax<qreal>(1.0, qRound(basePointImage.height() * kTouchAssetScale * canvasScale));
         const qreal cornerWidth = qMax<qreal>(1.0, qRound(cornerImage->width() * kTouchAssetScale * canvasScale));
-        const qreal cornerHeight = qMax<qreal>(1.0, qRound(cornerImage->height() * kTouchAssetScale * canvasScale));
+        qreal cornerHeight = qMax<qreal>(1.0, qRound(cornerImage->height() * kTouchAssetScale * canvasScale));
+        // A touch skin replaces each moving petal, leaving the point and
+        // the per-sensor queue borders in place.
+        if (const auto* custom = alphaImage(state, marker.headImagePath)) {
+            cornerImage = custom;
+            cornerHeight = cornerWidth * custom->height() / custom->width();
+        }
 
         const struct {
             qreal dx;
@@ -181,10 +200,10 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
                 cornerImageCacheable
             );
         }
-        // Per-sensor borders: emitted only on the front (earliest-hit) marker's iteration so each
+        // Per-sensor borders: emitted only on the front marker's iteration so each
         // sensor gets at most one border_2 / border_3 (matches MajdataPlay's per-sensor TouchBorder).
-        // Variant follows queue[1] / queue[2]'s flags — the next/third upcoming touch — and alpha
-        // pops to 1.0 instantly rather than tracking the front touch's pre-hit fade.
+        // Variant follows queue[1] / queue[2]. The legacy border appears
+        // instantly. Alpha follows the queued Touch's own visual properties.
         if (isFrontOnSensor && sensorList.size() >= kTouchOverlapBorder2Threshold) {
             const TimelineNoteMarker& secondMarker = markers.markerAt(sensorList.at(1));
             const QImage* secondBorder2 = (state.render.useMineSkin && secondMarker.isMine && !state.skin.touchBorder2MineImage.isNull())

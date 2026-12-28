@@ -179,6 +179,7 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
         const qreal borderWidth = qMax<qreal>(1.0, qRound(borderBase.width() * kTouchAssetScale * canvasScale));
         const qreal borderHeight = qMax<qreal>(1.0, qRound(borderBase.height() * kTouchAssetScale * canvasScale));
 
+        const auto* custom = alphaImage(state, marker.headImagePath);
         const struct {
             const QImage* image;
             int angle;
@@ -197,12 +198,15 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
             }
             // index=3 → fan3 (back, bucket 0); index=0 → fan0 (front, bucket 3).
             const int bucketIndex = 3 - index;
+            const qreal width = qMax<qreal>(1.0, qRound(pieceLayout.image->width() * kTouchAssetScale * canvasScale));
+            const qreal height = custom ? width * custom->height() / custom->width()
+                : qMax<qreal>(1.0, qRound(pieceLayout.image->height() * kTouchAssetScale * canvasScale));
             appendToBucket(
                 fanBuckets[bucketIndex],
-                pieceLayout.image,
+                custom ? custom : pieceLayout.image,
                 QPointF(point.x() + pieceLayout.dx, point.y() + pieceLayout.dy),
-                qMax<qreal>(1.0, qRound(pieceLayout.image->width() * kTouchAssetScale * canvasScale)),
-                qMax<qreal>(1.0, qRound(pieceLayout.image->height() * kTouchAssetScale * canvasScale)),
+                width,
+                height,
                 pieceLayout.angle,
                 alpha,
                 fansEffect,

@@ -14,12 +14,14 @@ struct PreviewHeadRenderAssetCacheKey {
     quint64 baseKey = 0;
     quint64 overlayKey = 0;
     QRgb tintRgba = 0;
+    bool overlayOnly = false;
 
     bool operator==(const PreviewHeadRenderAssetCacheKey& other) const
     {
         return baseKey == other.baseKey
             && overlayKey == other.overlayKey
-            && tintRgba == other.tintRgba;
+            && tintRgba == other.tintRgba
+            && overlayOnly == other.overlayOnly;
     }
 };
 
@@ -34,7 +36,8 @@ public:
         const QImage& overlayImage,
         const QColor& tint,
         qreal baseMix,
-        qreal overlayAlphaMix);
+        qreal overlayAlphaMix,
+        bool overlayOnly = false);
     void clear();
 
     qint64 hitCount() const { return hitCount_; }

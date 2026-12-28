@@ -90,7 +90,8 @@ QImage composeOverlayImage(
     const QImage& overlay,
     qreal mix,
     qreal lighten,
-    const QColor* accentOverride
+    const QColor* accentOverride,
+    bool overlayOnly
 )
 {
     if (base.isNull() || overlay.isNull()) {
@@ -116,6 +117,10 @@ QImage composeOverlayImage(
             line[x] = qRgba(outR, outG, outB, alpha);
         }
     }
+
+    // A custom sprite and its EX protection may have different aspect
+    // ratios. Slice each separately, sharing only the logical endpoints.
+    if (overlayOnly) return overlayTinted;
 
     const int width = qMax(base.width(), overlayTinted.width());
     const int height = qMax(base.height(), overlayTinted.height());

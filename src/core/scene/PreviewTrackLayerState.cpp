@@ -147,7 +147,8 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             playfieldRect
         );
         sprite.width = qMax<qreal>(1.0, qRound(image->width() * canvasScale * kSlideTrackScale));
-        sprite.height = qMax<qreal>(1.0, qRound(image->height() * canvasScale * kSlideTrackScale));
+        sprite.height = custom ? sprite.width * custom->height() / custom->width()
+            : qMax<qreal>(1.0, qRound(image->height() * canvasScale * kSlideTrackScale));
         sprite.rotationDegrees = rotationDegrees;
         sprite.opacity = opacity;
         sprite.effect = effect;
