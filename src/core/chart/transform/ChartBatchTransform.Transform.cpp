@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
@@ -10,7 +11,7 @@ namespace miacode::chart_transform {
 
 using namespace detail;
 
-QString transformChartText(const QString& input, ChartTransformOp op, int* changedCount)
+static QString transformNotes(const QString& input, ChartTransformOp op, int* changedCount)
 {
     MC_OP("miacode::chart_transform::transformChartText");
     _mc_op_.note(QStringLiteral("op=%1 input_len=%2").arg(static_cast<int>(op)).arg(input.size()));
@@ -436,6 +437,19 @@ QString transformChartText(const QString& input, ChartTransformOp op, int* chang
         *changedCount = changed;
     }
     return transformed;
+}
+
+QString transformChartText(const QString& input, ChartTransformOp op, int* changedCount)
+{
+    int total = 0;
+    const auto output = alpha::rewriteNoteRegions(input, [&](const QString& part) {
+        int changed = 0;
+        const auto transformed = transformNotes(part, op, &changed);
+        total += changed;
+        return transformed;
+    });
+    if (changedCount) *changedCount = total;
+    return output;
 }
 
 QString transformChartSelectionText(const QString& input, ChartTransformOp op, int* changedCount)

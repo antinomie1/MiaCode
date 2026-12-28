@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
 
@@ -47,6 +48,10 @@ void ChartSelectionBeatIndex::setText(const QString& text)
     commas_.clear();
     for (const auto& span : miacode::simai::chartContentSpans(text, 0, text.size()))
         for (int index = span.start; index < span.end; ++index) content_[index] = 1;
+    for (const auto& region : alpha::scanSource(text).regions) {
+        if (region.kind != alpha::RegionKind::Stream)
+            std::fill(content_.begin() + region.start, content_.begin() + region.end, 0);
+    }
     int denominator = 4;
     for (int index = 0; index < text.size();) {
         if (!isContentCharacter(text, content_, index)) { ++index; continue; }

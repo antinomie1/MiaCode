@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
@@ -7,7 +8,7 @@
 
 namespace miacode::chart_transform::detail {
 
-void scanSelectionTokens(const QString& input, const std::function<void(const QString&)>& visitToken)
+static void scanNoteTokens(const QString& input, const std::function<void(const QString&)>& visitToken)
 {
     const QStringList lines = miacode::alpha::chartLines(input);
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
@@ -64,7 +65,7 @@ void scanSelectionTokens(const QString& input, const std::function<void(const QS
     }
 }
 
-QString rewriteSelectionTokens(const QString& input, const std::function<QString(const QString&)>& rewriteToken)
+static QString rewriteNoteTokens(const QString& input, const std::function<QString(const QString&)>& rewriteToken)
 {
     QString transformed;
     transformed.reserve(input.size() + 32);
@@ -134,6 +135,21 @@ QString rewriteSelectionTokens(const QString& input, const std::function<QString
         }
     }
     return transformed;
+}
+
+void scanSelectionTokens(const QString& input, const std::function<void(const QString&)>& visitToken)
+{
+    alpha::rewriteNoteRegions(input, [&](const QString& part) {
+        scanNoteTokens(part, visitToken);
+        return QString();
+    });
+}
+
+QString rewriteSelectionTokens(const QString& input, const std::function<QString(const QString&)>& rewriteToken)
+{
+    return alpha::rewriteNoteRegions(input, [&](const QString& part) {
+        return rewriteNoteTokens(part, rewriteToken);
+    });
 }
 
 ToggleStats collectBreakStats(const QString& input)
@@ -427,7 +443,7 @@ QString transformCompleteElementsInSelection(
 
     // Scan a same-length view but copy the original characters. This also
     // protects a selection beginning in the middle of a command.
-    const QString syntax = miacode::alpha::maskCommands(text);
+    const QString syntax = alpha::maskCommands(alpha::scanSource(text).mainText);
     int segmentStart = boundedStart;
     const auto commentStartInLine = [&syntax](int start, int endExclusive) {
         const int index = syntax.indexOf(QStringLiteral("||"), start);

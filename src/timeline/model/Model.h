@@ -8,6 +8,7 @@
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "timeline/model/Snapshot.h"
 
+struct SimaiParseResult;
 class QTextDocument;
 
 namespace miacode::timeline::model {
@@ -164,6 +165,7 @@ private:
         double lastNoteSecond = 0.0;
     };
 
+    void projectExtendedNotes(const SimaiParseResult& parsed, double firstSeconds);
     bool rebuildFromLineTexts(
         const QVector<QString>& lines,
         double firstSeconds,

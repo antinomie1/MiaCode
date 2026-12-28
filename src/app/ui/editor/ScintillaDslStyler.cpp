@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include <QColor>
@@ -12,6 +13,7 @@ constexpr int errorIndicator = 8;
 constexpr int warningIndicator = 9;
 constexpr int muriIndicator = 10;
 constexpr int followIndicator = 11;
+constexpr int backgroundIndicator = 12;
 constexpr int bookmarkMarker = 1;
 int color(const QVariantMap& palette, const char* key) { return scintillaquick::rgb_from_color(palette.value(QLatin1String(key)).value<QColor>()); }
 }
@@ -29,6 +31,11 @@ ScintillaDslStyler::ScintillaDslStyler(ScintillaQuick_item& editor, ScintillaDoc
     editor_.send(SCI_MARKERDEFINE, bookmarkMarker, SC_MARK_LEFTRECT);
     for (int indicator : {errorIndicator, warningIndicator, muriIndicator})
         editor_.send(SCI_INDICSETSTYLE, indicator, INDIC_SQUIGGLE);
+    editor_.send(SCI_INDICSETSTYLE, backgroundIndicator, INDIC_FULLBOX);
+    editor_.send(SCI_INDICSETUNDER, backgroundIndicator, 1);
+    editor_.send(SCI_INDICSETFLAGS, backgroundIndicator, SC_INDICFLAG_VALUEFORE);
+    editor_.send(SCI_INDICSETALPHA, backgroundIndicator, 255);
+    editor_.send(SCI_INDICSETOUTLINEALPHA, backgroundIndicator, 0);
     editor_.send(SCI_INDICSETSTYLE, followIndicator, INDIC_FULLBOX);
     editor_.send(SCI_INDICSETUNDER, followIndicator, 1);
     editor_.send(SCI_INDICSETOUTLINEALPHA, followIndicator, 0);
@@ -94,7 +101,7 @@ void ScintillaDslStyler::reset()
     followActive_ = false;
     validationDirty_ = muriDirty_ = true;
     editor_.send(SCI_MARKERDELETEALL, bookmarkMarker);
-    for (int indicator : {errorIndicator, warningIndicator, muriIndicator, followIndicator}) {
+    for (int indicator : {errorIndicator, warningIndicator, muriIndicator, followIndicator, backgroundIndicator}) {
         editor_.send(SCI_SETINDICATORCURRENT, indicator);
         editor_.send(SCI_INDICATORCLEARRANGE, 0, editor_.send(SCI_GETLENGTH));
     }
@@ -123,18 +130,47 @@ void ScintillaDslStyler::style()
 {
     lines_.resize(document_.lineCount());
     QByteArray stack = dirtyLine_ > 0 ? lines_[dirtyLine_ - 1].stack : QByteArray{};
+    int background = dirtyLine_ > 0 ? lines_[dirtyLine_ - 1].background : -1;
     for (int line = dirtyLine_; line < document_.lineCount(); ++line) {
         const int begin = document_.lineStart(line);
         const int end = line + 1 < document_.lineCount() ? document_.lineStart(line + 1) : document_.text().size();
         const QStringView source = QStringView(document_.text()).mid(begin, end - begin);
         const QByteArray text = source.toUtf8();
         auto& cached = lines_[line];
-        if (line > dirtyThrough_ && cached.valid && cached.text == text && cached.inputStack == stack) break;
+        if (line > dirtyThrough_ && cached.valid && cached.text == text && cached.inputStack == stack
+            && cached.inputBackground == background) break;
+        const int inputBackground = background;
+        const int nextBackground = stack.isEmpty() ? alpha::backgroundColor(source) : -2;
+        if (background >= 0 || cached.inputBackground >= 0) {
+            const int startByte = document_.bytePosition(begin);
+            editor_.send(SCI_SETINDICATORCURRENT, backgroundIndicator);
+            editor_.send(SCI_INDICATORCLEARRANGE, startByte, text.size());
+            if (background >= 0) {
+                const auto rgb = scintillaquick::rgb_from_color(QColor::fromRgb(background));
+                editor_.send(SCI_SETINDICATORVALUE, SC_INDICVALUEBIT | rgb);
+                editor_.send(SCI_INDICATORFILLRANGE, startByte, text.size());
+            }
+        }
+        if (nextBackground != -2) background = nextBackground;
         const QByteArray inputStack = stack;
         QByteArray styles(text.size(), 0);
         bool comment = false;
         for (int i = 0; i < text.size(); ++i) {
             const char ch = text[i];
+            if (stack.endsWith('|')) {
+                styles[i] = 3;
+                if (ch == '*' && i + 1 < text.size() && text[i + 1] == '|') {
+                    styles[++i] = 3;
+                    stack.chop(1);
+                }
+                continue;
+            }
+            if (!comment && ch == '|' && i + 1 < text.size() && text[i + 1] == '*') {
+                stack.append('|');
+                styles[i] = 3;
+                styles[++i] = 3;
+                continue;
+            }
             if (ch == '\n' || ch == '\r') comment = false;
             if (ch == '|' && i + 1 < text.size() && text[i + 1] == '|') comment = true;
             if (comment) { styles[i] = 3; continue; }
@@ -171,7 +207,8 @@ void ScintillaDslStyler::style()
                 bookmarks_.insert(line, title);
             }
         }
-        cached = {text, stack, title, true, inputStack};
+        if (nextBackground != -2) styles.fill(6);
+        cached = {text, stack, title, true, inputStack, background, inputBackground};
         editor_.send(SCI_STARTSTYLING, document_.bytePosition(begin));
         editor_.sends(SCI_SETSTYLINGEX, styles.size(), styles.constData());
     }

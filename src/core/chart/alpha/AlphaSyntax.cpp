@@ -138,6 +138,7 @@ const Message lineStyle{"Expected 0–4, False or Default", "判定线样式应�
 const Message combo{"Unknown combo display mode", "未知的中央显示模式", "不明な中央表示モードです"};
 const Message filterMode{"Expected True, False or Instant", "滤镜模式应为 True、False 或 Instant", "効果は True、False または Instant です"};
 const Message flip{"FLIP requires Instant", "FLIP 需要 Instant", "FLIP には Instant を指定してください"};
+const Message frequency{"SHAKE frequency must be positive", "SHAKE 频率应大于零", "SHAKE の周波数は正の値です"};
 const Message zoom{"Zoom must be between 0.1 and 8", "缩放倍率应在 0.1 到 8 之间", "拡大率は 0.1～8 です"};
 const Message lens{"Lens distortion must be between -1 and 1", "镜头畸变强度应在 -1 到 1 之间", "歪みの強さは -1～1 です"};
 const Message bloom{"Bloom must be between 0 and 4", "泛光强度应在 0 到 4 之间", "ブルームの強さは 0～4 です"};
@@ -472,14 +473,18 @@ bool Reader::filter(Args args)
         if (!arity(args, 3, 3)) return false;
         return numeric(args[1], value) && time(args[2], value);
     }
-    if (name == u"VIGNETTE" && args.size() >= 4
-        && (args.last().isEmpty() || oneOf(args.last(), u"True False"))) args.removeLast();
+    if (name == u"VIGNETTE" && args.size() >= 3
+        && (args.last().isEmpty() || oneOf(args.last(), u"True False"))) {
+        args.removeLast();
+        if (on && args.size() == 3 && args.last().isEmpty()) args.removeLast();
+    }
     if (off) return arity(args, 1, 2) && (args.size() == 1 || time(args[1], value));
     if (on || instant) {
         const int required = (shake || move || tint ? 3 : 2) + int(instant);
         if (!arity(args, required, required + (shake ? 1 : int(on)))) return false;
         if (tint && !color(args[1], packed)) return false;
         if ((move || shake) && !numeric(args[2], value)) return false;
+        if (shake && value <= 0) return fail(args[2], frequency);
         if (shake && args.size() > 3 + int(instant) && !args[3].isEmpty() && !numeric(args[3], value))
             return false;
         if ((instant || args.size() == (shake ? 5 : required + 1)) && !time(args.last(), value)) return false;
@@ -557,8 +562,13 @@ void Reader::read()
     if (event.kind == Kind::Media) media(args);
     else if (event.kind == Kind::Filter) filter(args);
     else if (display(args, event) && event.kind < Kind::Toggle) result.events.append(event);
-    if (result.error.isEmpty() && event.kind >= Kind::Toggle)
+    if (result.error.isEmpty() && event.kind >= Kind::Toggle) {
+        event.name = name;
+        event.bpm = bpm;
+        for (auto argument : args) event.arguments.append(argument.toString());
+        result.events.append(event);
         result.warning = unsupported.en + QStringLiteral(" — ") + name;
+    }
 }
 
 }  // namespace
@@ -586,7 +596,7 @@ QString localize(const QString& message, bool japanese)
         &unknown, &syntax, &order, &unclosed, &brackets, &count, &target, &duplicate,
         &number, &unit, &duration, &bounce, &rgb, &rgba, &boolean, &mode, &easing, &power,
         &transition, &content, &option, &font, &channel, &style, &origin, &direction,
-        &lineStyle, &combo, &filterMode, &flip, &zoom, &lens, &bloom, &path, &unsupported
+        &lineStyle, &combo, &filterMode, &flip, &frequency, &zoom, &lens, &bloom, &path, &unsupported
     };
     for (const auto* entry : messages) {
         if (message == entry->en || (entry == &unsupported && message.startsWith(entry->en)))

@@ -1353,6 +1353,14 @@ int main(int argc, char** argv)
     }
 
     {
+        const auto overlay = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}\n@7/8\n@start\n@{8}1,2,\n@*\n{4}3,\n4,\n*@\n"
+            "|* ignored, <SV*2>\n99, *|5,6,\n@end\nE"));
+        expect(overlay.ok && overlay.noteMarkers.size() == 6 && overlay.beatMarkers.size() == 2
+                   && overlay.alphaEvents.isEmpty() && nearlyEqual(overlay.exportStart, 0)
+                   && nearlyEqual(overlay.exportEnd, 1) && nearlyEqual(overlay.noteMarkers[3].second, .25)
+                   && overlay.noteMarkers[0].isEach && overlay.noteMarkers[1].isEach,
+               QStringLiteral("overlay clocks merge each notes without advancing the main chart"));
         const auto zero = SimaiParser::parseForTimeline(QStringLiteral("<HS*0>A1,E"));
         expect(zero.ok && zero.alphaEvents.size() == 1, QStringLiteral("zero HS freezes touch animation"));
         for (const QString& example : miacode::alpha::completions()) {

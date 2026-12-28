@@ -282,6 +282,7 @@ QString formatBeatValueClamped(int beats)
 const QHash<QString, QString>& zhExactMap()
 {
     static const QHash<QString, QString> map{
+        {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("note未指定分音")},
         {kInvalidBeatValue(), QStringLiteral("分拍数值无效")},
@@ -337,6 +338,7 @@ const QHash<QString, QString>& zhPrefixMap()
 const QHash<QString, QString>& jaExactMap()
 {
     static const QHash<QString, QString> map{
+        {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("ノートに分音が指定されていません")},
         {kInvalidBeatValue(), QStringLiteral("分音数の値が無効です")},
@@ -721,11 +723,21 @@ void markOpenIntervalMatches(
 }
 
 SimaiParseResult parseInternal(
-    const QString& text,
+    const QString& sourceText,
     bool strictMode,
-    const miacode::simai::SimaiTimingMetadata& timingMetadata)
+    const miacode::simai::SimaiTimingMetadata& timingMetadata,
+    double startSecond = 0.0,
+    double startBpm = kDefaultBpm,
+    int stream = 0)
 {
+    const auto source = miacode::alpha::scanSource(sourceText);
+    const QString& text = source.mainText;
+    int regionIndex = 0;
+    int streamCount = 0;
     ParseState state;
+    state.second = startSecond;
+    state.bpm = startBpm;
+    state.currentMeasureStartSecond = startSecond;
     state.strictMode = strictMode;
     applyInitialTimingMetadata(&state, timingMetadata);
 
@@ -872,7 +884,7 @@ SimaiParseResult parseInternal(
         pendingSeparatorCol = -1;
         clearPendingLineEndNote();
         lineSawComma = false;
-        if (isTerminalMarkerText(line)) {
+        if (isTerminalMarkerText(line) && source.regions.isEmpty()) {
             warnMissingExplicitSubdivision(&state);
             continue;
         }
@@ -883,6 +895,55 @@ SimaiParseResult parseInternal(
         for (int i = 0; i < line.size(); ++i) {
             miacode::task::CancellationScope::checkpoint();
             const QChar ch = line.at(i);
+
+            const int position = lineStart + i;
+            while (regionIndex < source.regions.size() && source.regions.at(regionIndex).start < position)
+                ++regionIndex;
+            if (regionIndex < source.regions.size() && source.regions.at(regionIndex).start == position) {
+                const auto& region = source.regions.at(regionIndex++);
+                using miacode::alpha::RegionKind;
+                if (region.kind == RegionKind::Invalid || (region.kind == RegionKind::Stream && stream != 0)
+                    || (region.kind == RegionKind::Meter && slotHasNote)) {
+                    appendTokenError(&state, lineNumber, i + 1, QStringLiteral("Invalid Alpha editor directive"),
+                                     qMin(region.end - lineStart, line.size()));
+                } else if (region.kind == RegionKind::Meter) {
+                    state.meterNumerator = region.numerator;
+                    state.meterDenominator = region.denominator;
+                    state.currentMeasureStartSecond = state.second;
+                    appendDistinctSecond(&state.result.measureLineSeconds, state.second);
+                } else if (region.kind == RegionKind::Start) {
+                    state.result.exportStart = state.second;
+                } else if (region.kind == RegionKind::End) {
+                    state.result.exportEnd = state.second;
+                } else if (region.kind == RegionKind::Stream) {
+                    // Parse against a separate clock. Padding the first line preserves
+                    // all original columns without manufacturing any beat separators.
+                    const QString body = QString(region.contentStart - lineStart, u' ')
+                        + sourceText.mid(region.contentStart, region.contentEnd - region.contentStart);
+                    auto local = parseInternal(body, strictMode, timingMetadata, state.second, state.bpm, ++streamCount);
+                    for (auto& marker : local.noteMarkers) {
+                        marker.stream = streamCount;
+                        marker.sourceLine += lineIndex;
+                        marker.parseOrder = state.result.noteMarkers.size();
+                        if (marker.eachGroupId >= 0) marker.eachGroupId += state.nextEachGroupId;
+                        state.result.noteMarkers.append(std::move(marker));
+                    }
+                    state.nextEachGroupId += local.noteMarkers.size();
+                    for (auto& beat : local.beatMarkers) {
+                        beat.sourceLine += lineIndex;
+                        state.result.streamBeats.append(beat);
+                    }
+                    for (auto& event : local.alphaEvents) event.sourceLine += lineIndex;
+                    for (auto& message : local.errors) message.line += lineIndex;
+                    for (auto& message : local.warnings) message.line += lineIndex;
+                    state.result.alphaEvents += local.alphaEvents;
+                    state.result.errors += local.errors;
+                    state.result.warnings += local.warnings;
+                    state.result.ok &= local.ok;
+                    state.result.durationSeconds = qMax(state.result.durationSeconds, local.durationSeconds);
+                }
+                continue;
+            }
 
             if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
                 flushToken(lineNumber);
@@ -1004,7 +1065,10 @@ SimaiParseResult parseInternal(
                 } else {
                     if (strictMode && !command.warning.isEmpty())
                         appendTokenWarning(&state, lineNumber, i + 1, command.warning, end);
-                    for (const auto& event : command.events) {
+                    for (auto event : command.events) {
+                        event.stream = stream;
+                        event.sourceLine = lineNumber;
+                        event.sourceColumn = i + 1;
                         if (event.kind == miacode::alpha::Kind::Hs
                             && event.target == miacode::alpha::Target::Global && event.curve.easing.isEmpty()) {
                             if (!g_allowNegativeHs && event.curve.to.x < 0) {
@@ -1096,6 +1160,7 @@ SimaiParseResult parseInternal(
                 marker.sourceLine = qMax(1, lineNumber);
                 marker.sourceCol = qMax(1, i + 1);
                 marker.major = false;
+                if (stream != 0) marker.second += noteStepSeconds(state.bpm, state.beats);
                 state.result.beatMarkers.append(marker);
                 state.result.durationSeconds = qMax(state.result.durationSeconds, state.second);
                 state.second += noteStepSeconds(state.bpm, state.beats);
@@ -1145,6 +1210,20 @@ SimaiParseResult parseInternal(
         runStrictFormatChecks(&state, lines);
     }
 
+    if (stream != 0) return state.result;
+    if (streamCount > 0) {
+        std::stable_sort(state.result.alphaEvents.begin(), state.result.alphaEvents.end(),
+            [](const auto& a, const auto& b) { return a.second < b.second; });
+        QHash<qint64, QVector<int>> simultaneous;
+        for (int i = 0; i < state.result.noteMarkers.size(); ++i)
+            simultaneous[qRound64(state.result.noteMarkers.at(i).second * 1e7)].append(i);
+        for (const auto& group : std::as_const(simultaneous)) {
+            const int firstStream = state.result.noteMarkers.at(group.first()).stream;
+            if (std::any_of(group.begin(), group.end(), [&](int i) {
+                    return state.result.noteMarkers.at(i).stream != firstStream;
+                })) finalizeEachGroup(&state, group);
+        }
+    }
     std::sort(
         state.result.noteMarkers.begin(),
         state.result.noteMarkers.end(),

@@ -1,5 +1,6 @@
 #include "timeline/model/Model.h"
 
+#include "core/chart/alpha/AlphaSource.h"
 #include <QTextBlock>
 #include <QTextDocument>
 
@@ -651,6 +652,19 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
 
     for (int index = 0; index < lineState->text.size(); ++index) {
         const QChar ch = lineState->text.at(index);
+        if (ch == u'@' && token.isEmpty()) {
+            int numerator = 0, denominator = 0;
+            if (alpha::readMeter(QStringView(lineState->text).mid(index), &numerator, &denominator)) {
+                state.meterNumerator = numerator;
+                state.meterDenominator = denominator;
+                state.currentMeasureStartSecond = state.second;
+                appendMeasureLine(state.second);
+                index = lineState->text.indexOf(u'/', index);
+                while (index + 1 < lineState->text.size() && lineState->text.at(index + 1).isSpace()) ++index;
+                while (index + 1 < lineState->text.size() && lineState->text.at(index + 1).isDigit()) ++index;
+                continue;
+            }
+        }
         if (ch == QLatin1Char('|') && index + 1 < lineState->text.size() && lineState->text.at(index + 1) == QLatin1Char('|')) {
             flushToken();
             int numerator = 0;

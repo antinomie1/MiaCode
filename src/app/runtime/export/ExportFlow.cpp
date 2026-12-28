@@ -317,6 +317,7 @@ VideoExportTask assembleSeedTask(
     const PreviewTimingSettings& timingSettings,
     double trackDuration,
     QVector<TimelineNoteMarker> noteMarkers,
+    const SimaiParseResult& parsed,
     MuriAnalysisReport muriReport)
 {
     const auto previewMarkerEndSecond = [](const TimelineNoteMarker& marker) {
@@ -354,6 +355,11 @@ VideoExportTask assembleSeedTask(
     // snapshot uses) so the cover's chart-frame ring matches the video export.
     task.outlineImagePath = outlineImagePath;
     task.contentDurationSeconds = unifiedExportEndSecond;
+    const double first = miacode::timeline::offset::parsedFirstSeconds(document.first);
+    if (parsed.exportStart >= 0 && parsed.exportEnd > parsed.exportStart) {
+        task.chartRangeStart = qMax(0.0, parsed.exportStart + first);
+        task.chartRangeEnd = parsed.exportEnd + first;
+    }
 
     const QString chartTitle = document.title;
     const QString chartDesigner = document.effectiveDesignerForSlot(difficultyId);
@@ -485,6 +491,7 @@ miacode::runtime::VideoExportHost::prepareSeed(SeedInput input)
         input.timingSettings,
         result.trackDuration,
         result.previewState.shiftedNoteMarkers,
+        result.parseResult,
         result.muriReport);
     return result;
 }
@@ -528,6 +535,7 @@ std::optional<VideoExportTask> miacode::runtime::VideoExportHost::tryBuildCached
         session_.previewTimingSettings_,
         session_.previewTrackDurationSeconds_,
         state_.timeline_.latestTimelineNoteMarkers_,
+        state_.timeline_.lastTimelineParseResult_,
         session_.muriAnalysisReport_);
 }
 

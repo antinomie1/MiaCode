@@ -12,6 +12,12 @@ bool startsCommand(const Text& text, int i)
 {
     if (i < 0 || i + 1 >= text.size() || text.at(i) != '<') return false;
     const auto c = text.at(i + 1);
+    // Touch slide endpoints (A1<A3, 1<<<E5, B2<C) are not commands.
+    if ((c >= 'A' && c <= 'E') || (c >= 'a' && c <= 'e')) {
+        if (i + 2 >= text.size()) return false;
+        const auto next = text.at(i + 2);
+        if ((next >= '1' && next <= '8') || next == '[' || next == '<' || next == '>') return false;
+    }
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '*';
 }
 
@@ -73,6 +79,12 @@ struct Subtitle {
 // One event per assignment, in source order. All times are chart seconds.
 struct Event {
     Kind kind = Kind::Sv;
+    int stream = 0;
+    int sourceLine = 1;
+    int sourceColumn = 1;
+    double bpm = 120;
+    QString name;
+    QStringList arguments;
     Target target = Target::Global;
     double second = 0;
     bool reset = false;

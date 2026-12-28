@@ -23,6 +23,9 @@ struct SimaiParseResult {
     QVector<TimelineNoteMarker> noteMarkers;
     QVector<miacode::alpha::Event> alphaEvents;
     double durationSeconds = 0.0;
+    double exportStart = -1;
+    double exportEnd = -1;
+    QVector<TimelineBeatMarker> streamBeats;
 };
 
 enum class SimaiValidationLocale {

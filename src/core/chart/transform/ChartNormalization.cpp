@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartNormalization.h"
 
@@ -845,7 +846,7 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
 
 bool textHasTerminalMarker(const QString& text)
 {
-    const QStringList lines = miacode::alpha::chartLines(miacode::alpha::maskCommands(text));
+    const QStringList lines = miacode::alpha::chartLines(miacode::alpha::maskCommands(alpha::scanSource(text).mainText));
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
@@ -1387,7 +1388,13 @@ NormalizationSeed scanNormalizationSeed(
         }
     };
 
-    const QStringList lines = miacode::alpha::chartLines(prefix);
+    auto source = alpha::scanSource(prefix);
+    for (const auto& region : std::as_const(source.regions)) {
+        if (region.kind == alpha::RegionKind::Meter)
+            source.mainText.replace(region.start, region.end - region.start,
+                                    prefix.mid(region.start, region.end - region.start));
+    }
+    const QStringList lines = miacode::alpha::chartLines(source.mainText);
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
@@ -1398,6 +1405,10 @@ NormalizationSeed scanNormalizationSeed(
 
         for (int index = 0; index < line.size(); ++index) {
             const QChar ch = line.at(index);
+            if (ch == u'@' && alpha::readMeter(QStringView(line).mid(index), &seed.meterNumerator, &seed.meterDenominator)) {
+                currentPhase = Rational();
+                continue;
+            }
             if (ch == QLatin1Char('|') && index + 1 < line.size() && line.at(index + 1) == QLatin1Char('|')) {
                 int numerator = 0;
                 int denominator = 0;
@@ -1500,7 +1511,8 @@ ChartNormalizationResult normalizeChartFragment(
 
     // Snapping the length of a fragment moves every later command, even
     // when it contains no notes (e.g. a 256th before a colour change).
-    if (miacode::alpha::maskCommands(input) != input) options.reduceTo384Grid = false;
+    const auto source = alpha::scanSource(input);
+    if (!source.regions.isEmpty() || alpha::maskCommands(input) != input) options.reduceTo384Grid = false;
 
     QVector<RenderMeasure> renderedMeasures;
     MeasureBuilder currentMeasure;
@@ -1656,12 +1668,16 @@ ChartNormalizationResult normalizeChartFragment(
         }
     };
 
-    const QStringList lines = miacode::alpha::chartLines(input);
+    const QStringList lines = alpha::chartLines(source.mainText);
+    int regionIndex = 0;
+    int nextLine = 0;
     for (QString line : lines) {
+        const int lineStart = nextLine;
+        nextLine += line.size() + 1;
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
         }
-        if (isTerminalMarkerText(line)) {
+        if (isTerminalMarkerText(line) && source.regions.isEmpty()) {
             finalizeGroup();
             closeActiveSegmentAt(currentPositionWhole, true);
             continue;
@@ -1669,6 +1685,17 @@ ChartNormalizationResult normalizeChartFragment(
 
         bool terminatedByComment = false;
         for (int index = 0; index < line.size(); ++index) {
+            if (regionIndex < source.regions.size() && source.regions[regionIndex].start == lineStart + index) {
+                flushToken();
+                finalizeGroup();
+                const auto& span = source.regions[regionIndex++];
+                const BoundaryItem item{BoundaryItemKind::StandaloneText, input.mid(span.start, span.end - span.start)};
+                if (span.kind == alpha::RegionKind::Meter)
+                    restartMeasureAtCurrentPosition(item, span.numerator, span.denominator);
+                else
+                    splitMeasureAtCurrentPosition(item);
+                continue;
+            }
             const QChar ch = line.at(index);
 
             if (ch == QLatin1Char('|') && index + 1 < line.size() && line.at(index + 1) == QLatin1Char('|')) {

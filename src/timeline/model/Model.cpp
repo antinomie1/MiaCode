@@ -1,5 +1,7 @@
 #include "timeline/model/Model.h"
 
+#include "core/chart/alpha/AlphaSource.h"
+#include "core/chart/parser/SimaiParser.h"
 #include <QTextDocument>
 
 #include <algorithm>
@@ -69,15 +71,82 @@ bool Model::rebuildFromText(
     double firstSeconds,
     const miacode::simai::SimaiTimingMetadata& timingMetadata)
 {
-    QVector<QString> lines = text.split(QLatin1Char('\n')).toVector();
+    auto source = alpha::scanSource(text);
+    bool streams = false;
+    for (const auto& span : std::as_const(source.regions)) {
+        if (span.kind == alpha::RegionKind::Meter)
+            source.mainText.replace(span.start, span.end - span.start, text.mid(span.start, span.end - span.start));
+        streams |= span.kind == alpha::RegionKind::Stream;
+    }
+    QVector<QString> lines = source.mainText.split(QLatin1Char('\n')).toVector();
     if (lines.isEmpty()) {
         lines.append(QString());
     }
     const bool rebuilt = rebuildFromLineTexts(lines, firstSeconds, timingMetadata);
+    if (streams) {
+        projectExtendedNotes(SimaiParser::parseForTimeline(text, timingMetadata), firstSeconds);
+        rebuildAnchorLineIndices();
+        rebuildFollowSelectionSpans();
+        rebuildSnapshotDuration();
+    }
     sourceText_ = text;
     firstSeconds_ = firstSeconds;
     timingMetadata_ = timingMetadata;
     return rebuilt;
+}
+
+// Overlay rows may outlast the main row or travel at another subdivision.
+// Project the authoritative markers instead of advancing the main cursor.
+void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSeconds)
+{
+    for (auto& line : lines_) {
+        line.render.notes.clear();
+        line.hasNotes = false;
+    }
+    for (const auto& m : parsed.noteMarkers) {
+        if (m.sourceLine < 1 || m.sourceLine > lines_.size()) continue;
+        auto& row = lines_[m.sourceLine - 1];
+        const double base = row.render.startSecond - firstSeconds;
+        Note note;
+        note.secondOffset = m.second - base;
+        note.endSecondOffset = m.endSecond < 0 ? -1 : m.endSecond - base;
+        note.slideTraceSecondOffset = m.slideTraceSecond < 0 ? -1 : m.slideTraceSecond - base;
+        note.sourceCol = m.sourceCol;
+        note.hsMultiplier = m.hsMultiplier;
+        note.lane = m.lane;
+        note.endLane = m.endLane;
+        note.eachGroupId = m.eachGroupId;
+        note.kind = m.type == u"slide" ? NoteKind::Slide : m.type == u"wifi" ? NoteKind::Wifi
+            : m.type == u"touch_hold" ? NoteKind::TouchHold : m.type == u"touch" ? NoteKind::Touch
+            : m.type == u"hold" ? NoteKind::Hold : NoteKind::Tap;
+        note.flags = (m.hasHeadStar ? HasHeadStar : 0) | (m.isEach ? IsEach : 0)
+            | (m.isBreak ? IsBreak : 0) | (m.isEx ? IsEx : 0) | (m.isFirework ? IsFirework : 0)
+            | (m.slideEach ? SlideEach : 0) | (m.sameHeadSlide ? SameHeadSlide : 0)
+            | (m.headEach ? HeadEach : 0) | (m.headBreak ? HeadBreak : 0) | (m.headEx ? HeadEx : 0)
+            | (m.trackBreak ? TrackBreak : 0) | (m.tapUsesStarMaterial ? TapUsesStarMaterial : 0)
+            | (m.tapStarDouble ? TapStarDouble : 0) | (m.slideHeadUsesTapMaterial ? SlideHeadUsesTapMaterial : 0)
+            | (m.headlessImmediate ? HeadlessImmediate : 0) | (m.isMine || m.headMine ? IsMine : 0)
+            | (m.trackMine ? TrackMine : 0);
+        row.render.notes.append(note);
+        const double second = m.second + firstSeconds;
+        if (!row.hasNotes) row.firstNoteSecond = second;
+        row.hasNotes = true;
+        row.lastNoteSecond = second;
+        row.render.endSecond = qMax(row.render.endSecond, qMax(second, m.endSecond + firstSeconds));
+    }
+    for (const auto& beat : parsed.streamBeats) {
+        if (beat.sourceLine < 1 || beat.sourceLine > lines_.size()) continue;
+        auto& row = lines_[beat.sourceLine - 1];
+        row.cursorCache.segmentStarts.append({beat.sourceCol + 1, -1,
+            beat.second + firstSeconds - row.render.startSecond});
+    }
+    for (auto& row : lines_) {
+        auto& anchors = row.cursorCache.segmentStarts;
+        std::stable_sort(anchors.begin(), anchors.end(), [](const auto& a, const auto& b) {
+            return a.sourceCol < b.sourceCol;
+        });
+        rebuildFollowSelectionRanges(&row);
+    }
 }
 
 bool Model::updateFromText(const QString& text, double firstSeconds,
@@ -116,7 +185,7 @@ bool Model::applyTextChange(
     double firstSeconds,
     const miacode::simai::SimaiTimingMetadata& timingMetadata)
 {
-    if (lines_.isEmpty()) {
+    if (lines_.isEmpty() || alpha::hasRegions(text) || alpha::hasRegions(sourceText_)) {
         return rebuildFromText(text, firstSeconds, timingMetadata);
     }
 

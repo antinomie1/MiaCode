@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
@@ -159,7 +160,7 @@ SelectionEdgeSplit splitSelectionEdges(const QString& input)
         return split;
     }
 
-    const QString syntax = miacode::alpha::maskCommands(input);
+    const QString syntax = alpha::maskCommands(alpha::scanSource(input).mainText);
     int firstLineEnd = 0;
     while (firstLineEnd < input.size() && !isLineBreakChar(syntax.at(firstLineEnd))) {
         ++firstLineEnd;
@@ -1320,6 +1321,45 @@ QString rewriteSubdivisionSelection(
     int* changedCount,
     SubdivisionTransformResult* diagnostics = nullptr)
 {
+    const auto source = alpha::scanSource(input);
+    if (!source.regions.isEmpty()) {
+        int total = 0;
+        int start = 0;
+        QString output;
+        const auto rewritePart = [&](int end) {
+            // Keep surrounding newlines outside the rewrite. A borrowed {N}
+            // placed before the newline would belong to the preceding @{...}.
+            int first = start;
+            while (first < end && input.at(first).isSpace()) ++first;
+            output += input.mid(start, first - start);
+            if (first == end) return;
+            int last = end;
+            while (last > first && input.at(last - 1).isSpace()) --last;
+            int changed = 0;
+            const SelectionContext part{context.before + source.mainText.left(first),
+                                        source.mainText.mid(last) + context.after};
+            output += rewriteSubdivisionSelection(input.mid(first, last - first), part, rewriteCore, &changed, diagnostics);
+            output += input.mid(last, end - last);
+            total += changed;
+        };
+        for (const auto& span : source.regions) {
+            rewritePart(span.start);
+            if (span.kind == alpha::RegionKind::Stream) {
+                int changed = 0;
+                output += input.mid(span.start, span.contentStart - span.start);
+                output += rewriteSubdivisionSelection(input.mid(span.contentStart, span.contentEnd - span.contentStart),
+                                                       {}, rewriteCore, &changed, diagnostics);
+                output += input.mid(span.contentEnd, span.end - span.contentEnd);
+                total += changed;
+            } else {
+                output += input.mid(span.start, span.end - span.start);
+            }
+            start = span.end;
+        }
+        rewritePart(input.size());
+        if (changedCount) *changedCount = total;
+        return output;
+    }
     const SelectionEdgeSplit split = splitSelectionEdges(input);
     const QString lead = context.before + split.prefix;
     const int borrowAt = borrowedSubdivisionIndex(lead, split.core);
@@ -1434,6 +1474,7 @@ SubdivisionTransformResult transformSubdivisionSelection(
 
 QString raiseSubdivisionForSelection(const QString& input, int* changedCount)
 {
+    if (alpha::hasRegions(input)) return raiseSubdivisionForSelection(input, {}, changedCount);
     MC_OP("miacode::chart_transform::raiseSubdivisionForSelection");
     int changed = 0;
     const QString output = rewriteSelectionCore(input, [&](const QString& core) {
@@ -1447,6 +1488,7 @@ QString raiseSubdivisionForSelection(const QString& input, int* changedCount)
 
 QString lowerSubdivisionForSelection(const QString& input, int* changedCount)
 {
+    if (alpha::hasRegions(input)) return lowerSubdivisionForSelection(input, {}, changedCount);
     MC_OP("miacode::chart_transform::lowerSubdivisionForSelection");
     int changed = 0;
     const QString output = rewriteSelectionCore(input, [&](const QString& core) {
@@ -1460,6 +1502,7 @@ QString lowerSubdivisionForSelection(const QString& input, int* changedCount)
 
 QString raiseSubdivisionHalfStepForSelection(const QString& input, int* changedCount)
 {
+    if (alpha::hasRegions(input)) return raiseSubdivisionHalfStepForSelection(input, {}, changedCount);
     MC_OP("miacode::chart_transform::raiseSubdivisionHalfStepForSelection");
     int changed = 0;
     const QString output = rewriteSelectionCore(input, [&](const QString& core) {
@@ -1473,6 +1516,7 @@ QString raiseSubdivisionHalfStepForSelection(const QString& input, int* changedC
 
 QString lowerSubdivisionHalfStepForSelection(const QString& input, int* changedCount)
 {
+    if (alpha::hasRegions(input)) return lowerSubdivisionHalfStepForSelection(input, {}, changedCount);
     MC_OP("miacode::chart_transform::lowerSubdivisionHalfStepForSelection");
     int changed = 0;
     const QString output = rewriteSelectionCore(input, [&](const QString& core) {

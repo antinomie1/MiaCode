@@ -771,6 +771,12 @@ void ExportSession::applySeedTask(int difficultyId, VideoExportTask seededTask)
     task_.exportStartSeconds = 0.0;
     task_.contentDurationSeconds = chartDurationSeconds_;
     task_.fullRangeExport = true;
+    if (!hasPendingSelectionRangeExport_ && task_.chartRangeStart >= 0
+        && task_.chartRangeEnd > task_.chartRangeStart && task_.chartRangeStart < chartDurationSeconds_) {
+        pendingRangeStartSeconds_ = task_.chartRangeStart;
+        pendingRangeEndSeconds_ = qMin(chartDurationSeconds_, task_.chartRangeEnd);
+        hasPendingSelectionRangeExport_ = true;
+    }
     if (batchSelectedDifficultyIds_.isEmpty()) {
         batchSelectedDifficultyIds_.append(difficultyId);
     }

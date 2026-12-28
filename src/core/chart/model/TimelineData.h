@@ -24,6 +24,7 @@ struct TimelineNoteMarker {
     double slideTraceSecond = -1.0;
     double availableSecond = -1.0;
     int parseOrder = -1;
+    int stream = 0;
     int eachGroupId = -1;
     int sourceLine = 1;
     int sourceCol = 1;
