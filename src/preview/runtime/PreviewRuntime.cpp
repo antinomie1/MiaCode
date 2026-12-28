@@ -231,6 +231,14 @@ void PreviewRuntime::publishFrameStateSnapshot(bool sceneFrameChanged)
 {
     auto snapshot =
         std::make_shared<miacode::preview::scene::PreviewFrameState>(frameState_);
+    if (effectPreview_) {
+        snapshot->noteMarkers = effectPreview_->notes;
+        snapshot->alphaEvents = effectPreview_->events;
+        snapshot->hasNoteDecorations = effectPreview_->hasDecorations;
+        snapshot->progressStatsCache = effectPreview_->stats;
+        snapshot->playheadSeconds = effectSecond_;
+        snapshot->hudPlayheadSecondsOverride = effectSecond_;
+    }
     miacode::preview::scene::refreshPreviewFrameStateHudStatsSnapshot(*snapshot);
     std::shared_ptr<const miacode::preview::scene::PreviewFrameState> publishedSnapshot =
         std::move(snapshot);
@@ -736,6 +744,32 @@ static void rebuildMineStats(miacode::preview::scene::PreviewFrameState& frame)
     auto stats = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
     stats->rebuild(frame.noteMarkers, frame.playbackMineContacts());
     frame.progressStatsCache = std::move(stats);
+}
+
+void PreviewRuntime::showEffectPreview(std::shared_ptr<const EffectPreview> preview, double second)
+{
+    const bool toggled = effectPreviewActive() != bool(preview);
+    effectPreview_ = std::move(preview);
+    effectSecond_ = second;
+    ++frameState_.sceneContentRevision;
+    if (toggled) {
+        emit effectPreviewActiveChanged();
+        if (effectPreview_) emit effectPreviewTimeChanged(second);
+    }
+    update();
+}
+
+void PreviewRuntime::setEffectPreviewTime(double second)
+{
+    if (!effectPreview_ || effectSecond_ == second) return;
+    effectSecond_ = second;
+    emit effectPreviewTimeChanged(second);
+    update();
+}
+
+void PreviewRuntime::clearEffectPreview()
+{
+    if (effectPreview_) showEffectPreview({}, 0);
 }
 
 void PreviewRuntime::setProgressStatsCache(

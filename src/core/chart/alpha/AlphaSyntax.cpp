@@ -113,6 +113,31 @@ QStringList chartLines(const QString& text)
     return lines;
 }
 
+int splitArguments(QStringView text, QVector<QStringView>& args)
+{
+    int depth = 0;
+    int start = 0;
+    int quoteStart = -1;
+    int opening = -1;
+    for (int i = 0; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (quoteStart >= 0 && c == u'\\') ++i;
+        else if (c == u'"') quoteStart = quoteStart < 0 ? i : -1;
+        else if (quoteStart >= 0) continue;
+        else if (c == u'(') {
+            if (depth++ == 0) opening = i;
+        } else if (c == u')' && --depth < 0) return i;
+        else if (c == u',' && depth == 0) {
+            args.append(text.mid(start, i - start).trimmed());
+            start = i + 1;
+        }
+    }
+    if (quoteStart >= 0) return quoteStart;
+    if (depth != 0) return opening;
+    args.append(text.mid(start).trimmed());
+    return -1;
+}
+
 namespace {
 
 struct Definition {
@@ -240,27 +265,8 @@ public:
 
     bool split(QStringView text, Args& args)
     {
-        int depth = 0;
-        int start = 0;
-        int quoteStart = -1;
-        int opening = -1;
-        for (int i = 0; i < text.size(); ++i) {
-            const QChar c = text.at(i);
-            if (quoteStart >= 0 && c == u'\\') ++i;
-            else if (c == u'"') quoteStart = quoteStart < 0 ? i : -1;
-            else if (quoteStart >= 0) continue;
-            else if (c == u'(') {
-                if (depth++ == 0) opening = i;
-            } else if (c == u')' && --depth < 0) return fail(text.mid(i, 1), brackets);
-            else if (c == u',' && depth == 0) {
-                args.append(text.mid(start, i - start).trimmed());
-                start = i + 1;
-            }
-        }
-        if (quoteStart >= 0) return fail(text.mid(quoteStart, 1), quote);
-        if (depth != 0) return fail(text.mid(opening, 1), brackets);
-        args.append(text.mid(start).trimmed());
-        return true;
+        const int at = splitArguments(text, args);
+        return at < 0 || fail(text.mid(at, 1), text.at(at) == u'"' ? quote : brackets);
     }
 
     bool arity(const Args& args, int min, int max)
@@ -610,7 +616,7 @@ void Reader::read()
             else if (token.at(i) == u'"') opening = opening < 0 ? i : -1;
         }
         if (opening >= 0) fail(token.mid(opening, 1), quote);
-        else fail(token.first(1), unclosed);
+        else fail(token.left(1), unclosed);
         return;
     }
     const int star = token.indexOf(u'*');

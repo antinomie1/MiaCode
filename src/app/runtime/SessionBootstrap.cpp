@@ -216,8 +216,18 @@ Session::Session(miacode::ApplicationServices& services, QObject* parent)
     logStartupStage("runtime_pages_ready");
 
     scene_ = new PreviewRuntime(this);
+    connect(scene_, &PreviewRuntime::effectPreviewActiveChanged, this, [this] {
+        stageMedia_->applyEffectivePreviewOutlineVariantToCanvas();
+        stageMedia_->applyPreviewStageMediaRouteVisualSettings();
+    });
+    connect(scene_, &PreviewRuntime::effectPreviewTimeChanged, this, [this](double second) {
+        // Use the same coalesced video seeks as the scrubber. The chart
+        // snapshot alone does not advance the separate QML VideoOutput.
+        if (!playing_ && previewStageMediaRouteHasVideo(state_))
+            requestPausedPreviewSeek(second, false, false, false);
+    });
     const auto canAuthor = [this] {
-        return editorSyncController_ && playback_ && hasActiveDifficulty() && !playing_
+        return editorSyncController_ && playback_ && hasActiveDifficulty() && !playing_ && !scene_->effectPreviewActive()
             && !previewStartupSyncPending_ && !previewLateVideoStartPending_ && !previewScrubDragging_
             && !exportPreviewActive_ && !exportIntroRegionActive_ && !state_.latencySandboxAuditionActive_;
     };

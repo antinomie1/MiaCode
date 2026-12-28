@@ -148,17 +148,18 @@ void ensurePreviewSfxRuntimePrepared(RuntimeContext::State& state)
     appendStartupTimingStage("mainwindow/preview_sfx_runtime_prepare_on_demand", elapsedMs, elapsedMs);
 }
 
+bool showPausedJudgeArea(const RuntimeContext::State& state)
+{
+    // Drafts and export previews must show the background and the playing
+    // outline together, without changing the user's pause-display preference.
+    return !state.playing_ && !state.exportPreviewActive_
+        && (!state.scene_ || !state.scene_->effectPreviewActive())
+        && state.previewForceLabeledJudgeLineWhenPaused_ != state.pauseDisplayAltHoldActive_;
+}
+
 void applyPreviewStageMediaRouteVisualSettings(RuntimeContext::State& state)
 {
-    // While the export-preview dialog is up, PV/BG stays visible regardless of the
-    // pause-hide option so the user previews exactly what the exported video shows.
-    // Holding Alt while paused inverts the pause-hide option (same effective flag as
-    // effectivePreviewOutlineVariant) so judge area <-> PV/BG flip together.
-    const bool forceJudgeAreaWhenPaused =
-        state.previewForceLabeledJudgeLineWhenPaused_ != state.pauseDisplayAltHoldActive_;
-    const bool mediaVisible = !forceJudgeAreaWhenPaused
-        || state.playing_
-        || state.exportPreviewActive_;
+    const bool mediaVisible = !showPausedJudgeArea(state);
     if (state.previewStageMediaHost_ != nullptr) {
         state.previewStageMediaHost_->setBackgroundScaleMode(state.previewBackgroundScaleMode_);
         state.previewStageMediaHost_->setLayoutSquareScale(state.previewLayoutSquareScale_);

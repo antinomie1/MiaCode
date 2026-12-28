@@ -675,7 +675,10 @@ void PreviewQuickSceneRoot::setFilterSource(QQuickItem* source)
 QPointF PreviewQuickSceneRoot::refreshFilters()
 {
     if (!filterSource_) return {};
-    const auto* state = runtime_ ? &runtime_->frameState() : frameState_;
+    // Caption and filter composition runs on the GUI thread, before the
+    // render thread reads its scene snapshot. Both need the draft clock.
+    const auto draft = runtime_ && runtime_->effectPreviewActive() ? runtime_->frameStateSnapshot() : nullptr;
+    const auto* state = draft ? draft.get() : (runtime_ ? &runtime_->frameState() : frameState_);
     if (captionLayer_ && (!state || state->alphaEvents.isEmpty())) captionLayer_.reset();
     const bool noiseChanged = noiseState_.sync(state);
     const auto noise = state ? noiseState_.evaluate(*state) : nullptr;

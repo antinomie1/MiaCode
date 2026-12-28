@@ -118,6 +118,7 @@ void setPreviewStageMediaRouteObservedPlayheadSecond(RuntimeContext::State& stat
 void resetPreviewStageMediaRouteTimelineOffset(RuntimeContext::State& state);
 void submitPreviewStageMediaRoutePausedSeek(RuntimeContext::State& state, double second, quint64 generation);
 void seekPreviewStageMediaRouteWhilePaused(RuntimeContext::State& state, double second);
+bool showPausedJudgeArea(const RuntimeContext::State& state);
 void applyPreviewStageMediaRouteVisualSettings(RuntimeContext::State& state);
 void applyPreviewStageMediaRoutePlaybackRate(RuntimeContext::State& state, double rate, const char* site = nullptr);
 // owner is only used as the QuickShellPreviewCompositeSurface's QObject

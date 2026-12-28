@@ -59,6 +59,11 @@ miacode_add_dev_tool(playback_fill_timeline_spec TEST
     INCLUDES src
 )
 
+miacode_add_dev_tool(alpha_effect_edit_spec TEST
+    SOURCES src/tools/editor/AlphaEffectEditSpec.cpp
+    LIBS miacode_editor_core Qt6::Core
+)
+
 miacode_add_dev_tool(simai_text_edit_policy_spec TEST
     SOURCES
         src/tools/editor/SimaiTextEditPolicySpec.cpp

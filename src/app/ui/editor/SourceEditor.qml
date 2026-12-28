@@ -19,6 +19,7 @@ Rectangle {
         if (!navigationVisible) {
             editorContextMenu.close()
             bookmarkMenu.close()
+            effectLoader.dialog?.close()
         }
     }
     property int pendingBookmarkLine: -1
@@ -67,6 +68,22 @@ Rectangle {
 
     signal normalizeChartRequested()
     signal completionSettingsRequested(string group)
+    readonly property bool canOpenEffects: canNormalize && navigationVisible && !!previewSession && !sourceArea.imeComposing
+    function openEffects() {
+        if (!canOpenEffects) return
+        effectLoader.active = true
+        effectLoader.dialog?.begin(sourceArea, previewSession)
+    }
+
+    Loader {
+        id: effectLoader
+        readonly property AlphaEffectDialog dialog: item as AlphaEffectDialog
+        active: false
+        sourceComponent: AlphaEffectDialog {
+            editorArea: root
+            onClosed: if (root.navigationVisible) root.focusEditor()
+        }
+    }
     function focusEditor() { sourceArea.forceActiveFocus() }
     readonly property Item inputItem: sourceArea
     readonly property var bookmarks: sourceArea.bookmarks
@@ -339,6 +356,8 @@ Rectangle {
             if (mergeStream)
                 action("action.merge_note_streams", "merge_stream")
             if (normalize)
+                action("effect.open", "effect")
+            if (normalize)
                 action("qml.normalize_whole_chart", "normalize")
             if (transform)
                 rows.push({ kind: "submenu", labelKey: "action.transform.more", operation: "" })
@@ -360,6 +379,7 @@ Rectangle {
             case "export": root.exportSelectionRange(); break
             case "export_gif": root.exportSelectionGif(); break
             case "merge_stream": sourceArea.mergeNoteStream(); break
+            case "effect": root.openEffects(); break
             case "normalize": root.normalizeChartRequested(); break
             default: root.applyChartTransform(operation); break
             }
@@ -928,6 +948,7 @@ Rectangle {
         function onDocumentReplaced() {
             editorContextMenu.close()
             bookmarkMenu.close()
+            effectLoader.dialog?.close()
         }
         function onDocumentStateChanged() {
             if (editorContextMenu.visible

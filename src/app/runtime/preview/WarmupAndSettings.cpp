@@ -366,18 +366,7 @@ PreviewOutlineVariant miacode::runtime::StageMediaHost::autoPreviewOutlineVarian
 
 PreviewOutlineVariant miacode::runtime::StageMediaHost::effectivePreviewOutlineVariant() const
 {
-    // The export-preview dialog ignores the pause-hide option so the on-screen
-    // preview matches the exported video (the user's chosen outline variant, PV/BG
-    // visible) instead of the paused judge-area view.
-    // Holding Alt while paused (pauseDisplayAltHoldActive_) inverts the option
-    // so the user can peek at the other view without opening 视频设置.
-    const bool forceJudgeAreaWhenPaused =
-        state_.previewForceLabeledJudgeLineWhenPaused_ != state_.pauseDisplayAltHoldActive_;
-    if (forceJudgeAreaWhenPaused
-        && !state_.playing_
-        && !state_.exportPreviewActive_) {
-        return PreviewOutlineVariant::JudgeAreaLabeled;
-    }
+    if (showPausedJudgeArea(state_)) return PreviewOutlineVariant::JudgeAreaLabeled;
     return previewAppearanceValues_.outlineVariant;
 }
 
@@ -677,12 +666,7 @@ void miacode::runtime::StageMediaHost::applyEffectivePreviewOutlineVariantToCanv
         if (!editableAuthoringContext) {
             state_.touchPadAuthoringCtrlHoldActive_ = false;
         }
-        const bool forceJudgeAreaWhenPaused =
-            state_.previewForceLabeledJudgeLineWhenPaused_ != state_.pauseDisplayAltHoldActive_;
-        const bool pausedJudgeAreaView =
-            forceJudgeAreaWhenPaused
-            && !state_.playing_
-            && !state_.exportPreviewActive_;
+        const bool pausedJudgeAreaView = showPausedJudgeArea(state_);
         const QString customOutlinePath = effectivePreviewCustomOutlinePath();
         const auto outlineImageMode =
             pausedJudgeAreaView && !customOutlinePath.isEmpty()

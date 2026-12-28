@@ -934,10 +934,11 @@ void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
             // Keep only an authored fade in sync with the scene clock. Normal
             // statistics and diagnostics retain the existing update throttle.
             if (!runtime_) return;
-            const auto& state = runtime_->frameState();
+            const auto draft = runtime_->effectPreviewActive() ? runtime_->frameStateSnapshot() : nullptr;
+            const auto& state = draft ? *draft : runtime_->frameState();
             const double opacity = state.render.showObjectStatsHud && !state.alphaEvents.isEmpty()
                 ? miacode::preview::scene::alphaObjectStatsOpacity(state) : 1.;
-            if (opacity != alpha) {
+            if (draft || opacity != alpha) {
                 alpha = opacity;
                 update();
                 return;

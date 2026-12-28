@@ -263,7 +263,11 @@ struct PreviewFrameState {
     bool hasNoteDecorations = false;
     void setDecorations(const QVector<TimelineNoteMarker>& markers)
     {
-        hasNoteDecorations = std::any_of(markers.cbegin(), markers.cend(), [](const auto& marker) {
+        hasNoteDecorations = containsDecorations(markers);
+    }
+    static bool containsDecorations(const QVector<TimelineNoteMarker>& markers)
+    {
+        return std::any_of(markers.cbegin(), markers.cend(), [](const auto& marker) {
             return marker.borrowedPath || marker.touchRadius >= 0
                 || !marker.headImagePath.isEmpty() || !marker.trackImagePath.isEmpty();
         });

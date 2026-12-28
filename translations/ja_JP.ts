@@ -3,6 +3,486 @@
 <TS version="2.1" language="ja_JP">
 <context>
     <name></name>
+    <message id="effect.open">
+        <source>Effects</source>
+        <translation>エフェクト</translation>
+    </message>
+    <message id="effect.insert">
+        <source>Add an effect</source>
+        <translation>エフェクトの追加</translation>
+    </message>
+    <message id="effect.edit">
+        <source>Edit effect</source>
+        <translation>エフェクトの編集</translation>
+    </message>
+    <message id="effect.add">
+        <source>Insert at beat</source>
+        <translation>この拍に挿入</translation>
+    </message>
+    <message id="effect.apply">
+        <source>Update effect</source>
+        <translation>エフェクトを更新</translation>
+    </message>
+    <message id="effect.single_command">
+        <source>Enter one command enclosed in &lt; &gt;.</source>
+        <translation>&lt; &gt; で囲んだコマンドを 1 つ入力してください。</translation>
+    </message>
+    <message id="effect.no_beat">
+        <source>Place the cursor on a beat in the chart.</source>
+        <translation>譜面内の拍にカーソルを置いてください。</translation>
+    </message>
+    <message id="effect.command">
+        <source>Command</source>
+        <translation>コマンド</translation>
+    </message>
+    <message id="effect.category">
+        <source>Category</source>
+        <translation>カテゴリー</translation>
+    </message>
+    <message id="effect.effect">
+        <source>Effect</source>
+        <translation>エフェクト</translation>
+    </message>
+    <message id="effect.speed">
+        <source>Speed</source>
+        <translation>速度</translation>
+    </message>
+    <message id="effect.color">
+        <source>Color</source>
+        <translation>色</translation>
+    </message>
+    <message id="effect.light">
+        <source>Lighting</source>
+        <translation>明るさ</translation>
+    </message>
+    <message id="effect.camera">
+        <source>Camera</source>
+        <translation>カメラ</translation>
+    </message>
+    <message id="effect.filters">
+        <source>Filters</source>
+        <translation>フィルター</translation>
+    </message>
+    <message id="effect.captions">
+        <source>Captions and HUD</source>
+        <translation>字幕と情報</translation>
+    </message>
+    <message id="effect.media">
+        <source>Media</source>
+        <translation>メディア</translation>
+    </message>
+    <message id="effect.time">
+        <source>Preview offset</source>
+        <translation>プレビュー位置</translation>
+    </message>
+    <message id="effect.loop">
+        <source>Loop the preview around this beat</source>
+        <translation>この拍の前後をループ再生</translation>
+    </message>
+    <message id="effect.return">
+        <source>Return to the current beat</source>
+        <translation>この拍に戻る</translation>
+    </message>
+    <message id="effect.beat">
+        <source>Beat at %1 s</source>
+        <translation>現在の拍 %1 秒</translation>
+    </message>
+    <message id="effect.value">
+        <source>Value</source>
+        <translation>値</translation>
+    </message>
+    <message id="effect.duration">
+        <source>Duration</source>
+        <translation>長さ</translation>
+    </message>
+    <message id="effect.from">
+        <source>Start</source>
+        <translation>開始値</translation>
+    </message>
+    <message id="effect.to">
+        <source>End</source>
+        <translation>終了値</translation>
+    </message>
+    <message id="effect.curve">
+        <source>Easing</source>
+        <translation>イージング</translation>
+    </message>
+    <message id="effect.power">
+        <source>Exponent</source>
+        <translation>指数</translation>
+    </message>
+    <message id="effect.width">
+        <source>Width</source>
+        <translation>幅</translation>
+    </message>
+    <message id="effect.height">
+        <source>Height</source>
+        <translation>高さ</translation>
+    </message>
+    <message id="effect.factor">
+        <source>Scale</source>
+        <translation>倍率</translation>
+    </message>
+    <message id="effect.opacity">
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message id="effect.angle">
+        <source>Angle</source>
+        <translation>角度</translation>
+    </message>
+    <message id="effect.radius">
+        <source>Radius</source>
+        <translation>半径</translation>
+    </message>
+    <message id="effect.caption">
+        <source>Caption</source>
+        <translation>字幕</translation>
+    </message>
+    <message id="effect.x">
+        <source>Horizontal</source>
+        <translation>横位置</translation>
+    </message>
+    <message id="effect.y">
+        <source>Vertical</source>
+        <translation>縦位置</translation>
+    </message>
+    <message id="effect.size">
+        <source>Font size</source>
+        <translation>文字サイズ</translation>
+    </message>
+    <message id="effect.font">
+        <source>Font</source>
+        <translation>フォント</translation>
+    </message>
+    <message id="effect.index">
+        <source>Channel</source>
+        <translation>チャンネル</translation>
+    </message>
+    <message id="effect.style">
+        <source>Style</source>
+        <translation>スタイル</translation>
+    </message>
+    <message id="effect.transition">
+        <source>Transition</source>
+        <translation>変化時間</translation>
+    </message>
+    <message id="effect.origin">
+        <source>Origin</source>
+        <translation>原点</translation>
+    </message>
+    <message id="effect.attack">
+        <source>Fade in</source>
+        <translation>フェードイン</translation>
+    </message>
+    <message id="effect.release">
+        <source>Fade out</source>
+        <translation>フェードアウト</translation>
+    </message>
+    <message id="effect.mode">
+        <source>Mode</source>
+        <translation>モード</translation>
+    </message>
+    <message id="effect.strength">
+        <source>Strength</source>
+        <translation>強さ</translation>
+    </message>
+    <message id="effect.frequency">
+        <source>Frequency</source>
+        <translation>周波数</translation>
+    </message>
+    <message id="effect.soft">
+        <source>Gradient</source>
+        <translation>グラデーション</translation>
+    </message>
+    <message id="effect.darkness">
+        <source>Darkness</source>
+        <translation>暗さ</translation>
+    </message>
+    <message id="effect.direction">
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message id="effect.path">
+        <source>File</source>
+        <translation>ファイル</translation>
+    </message>
+    <message id="effect.target">
+        <source>Apply to</source>
+        <translation>対象</translation>
+    </message>
+    <message id="effect.global">
+        <source>All notes</source>
+        <translation>すべてのノーツ</translation>
+    </message>
+    <message id="effect.constant">
+        <source>Constant</source>
+        <translation>固定値</translation>
+    </message>
+    <message id="effect.ramp">
+        <source>Transition</source>
+        <translation>補間</translation>
+    </message>
+    <message id="effect.option.Instant">
+        <source>For a fixed duration</source>
+        <translation>指定時間のみ</translation>
+    </message>
+    <message id="effect.option.Rewind">
+        <source>Rewind with the chart</source>
+        <translation>譜面と一緒に巻き戻す</translation>
+    </message>
+    <message id="effect.option.Once">
+        <source>Spawn once</source>
+        <translation>一度だけ出現</translation>
+    </message>
+    <message id="effect.option.CW">
+        <source>Clockwise</source>
+        <translation>時計回り</translation>
+    </message>
+    <message id="effect.option.CCW">
+        <source>Counterclockwise</source>
+        <translation>反時計回り</translation>
+    </message>
+    <message id="effect.option.Fade">
+        <source>Fade</source>
+        <translation>フェード</translation>
+    </message>
+    <message id="effect.option.Typewriter">
+        <source>Typewriter</source>
+        <translation>一文字ずつ表示</translation>
+    </message>
+    <message id="effect.option.NULL">
+        <source>Reset</source>
+        <translation>リセット</translation>
+    </message>
+    <message id="effect.SV">
+        <source>Scroll speed</source>
+        <translation>スクロール速度</translation>
+    </message>
+    <message id="effect.HS">
+        <source>Note speed</source>
+        <translation>ノーツ速度</translation>
+    </message>
+    <message id="effect.SPAWN">
+        <source>Spawn radius</source>
+        <translation>出現半径</translation>
+    </message>
+    <message id="effect.SPAWNMODE">
+        <source>Spawn mode</source>
+        <translation>出現モード</translation>
+    </message>
+    <message id="effect.DESTROY">
+        <source>Removal radius</source>
+        <translation>消失半径</translation>
+    </message>
+    <message id="effect.BOUNCE">
+        <source>Bounce</source>
+        <translation>跳ね返り</translation>
+    </message>
+    <message id="effect.FAKE">
+        <source>Visual only</source>
+        <translation>表示のみ</translation>
+    </message>
+    <message id="effect.COLOR">
+        <source>Note color</source>
+        <translation>ノーツの色</translation>
+    </message>
+    <message id="effect.COLORV">
+        <source>Live note color</source>
+        <translation>色の変化</translation>
+    </message>
+    <message id="effect.SIZE">
+        <source>Note size</source>
+        <translation>ノーツの大きさ</translation>
+    </message>
+    <message id="effect.SIZEV">
+        <source>Live note size</source>
+        <translation>大きさの変化</translation>
+    </message>
+    <message id="effect.ALPHA">
+        <source>Note opacity</source>
+        <translation>ノーツの不透明度</translation>
+    </message>
+    <message id="effect.ALPHAV">
+        <source>Live opacity</source>
+        <translation>不透明度の変化</translation>
+    </message>
+    <message id="effect.ANGLE">
+        <source>Note angle</source>
+        <translation>ノーツの角度</translation>
+    </message>
+    <message id="effect.ANGLEV">
+        <source>Live angle</source>
+        <translation>角度の変化</translation>
+    </message>
+    <message id="effect.JLINE">
+        <source>Ring color</source>
+        <translation>判定線の色</translation>
+    </message>
+    <message id="effect.JUDGELINE">
+        <source>Ring style</source>
+        <translation>判定線の種類</translation>
+    </message>
+    <message id="effect.JUDGELINEEXPAND">
+        <source>Ring expansion</source>
+        <translation>判定線の展開</translation>
+    </message>
+    <message id="effect.SHOWJUDGETEXT">
+        <source>Judgment labels</source>
+        <translation>判定文字</translation>
+    </message>
+    <message id="effect.SHOWJUDGEINFO">
+        <source>Judgment details</source>
+        <translation>判定情報</translation>
+    </message>
+    <message id="effect.SHOWCOMBOINFO">
+        <source>Combo information</source>
+        <translation>コンボ情報</translation>
+    </message>
+    <message id="effect.COMBODISPLAY">
+        <source>Center display</source>
+        <translation>中央表示</translation>
+    </message>
+    <message id="effect.INNERBRIGHTNESS">
+        <source>Inner brightness</source>
+        <translation>内側の明るさ</translation>
+    </message>
+    <message id="effect.OUTERBRIGHTNESS">
+        <source>Outer brightness</source>
+        <translation>外側の明るさ</translation>
+    </message>
+    <message id="effect.TEXT">
+        <source>Caption</source>
+        <translation>字幕</translation>
+    </message>
+    <message id="effect.GAUSSIAN">
+        <source>Gaussian blur</source>
+        <translation>ガウスぼかし</translation>
+    </message>
+    <message id="effect.NEON">
+        <source>Neon edges</source>
+        <translation>ネオン</translation>
+    </message>
+    <message id="effect.TRAIL">
+        <source>Afterimage</source>
+        <translation>残像</translation>
+    </message>
+    <message id="effect.FADE">
+        <source>Fade</source>
+        <translation>フェード</translation>
+    </message>
+    <message id="effect.FLASH">
+        <source>Flash</source>
+        <translation>フラッシュ</translation>
+    </message>
+    <message id="effect.BRIGHTNESS">
+        <source>Brightness</source>
+        <translation>明るさ</translation>
+    </message>
+    <message id="effect.SATURATION">
+        <source>Saturation</source>
+        <translation>彩度</translation>
+    </message>
+    <message id="effect.CONTRAST">
+        <source>Contrast</source>
+        <translation>コントラスト</translation>
+    </message>
+    <message id="effect.RAINBOW">
+        <source>Rainbow</source>
+        <translation>虹色</translation>
+    </message>
+    <message id="effect.VIGNETTE">
+        <source>Vignette</source>
+        <translation>周辺減光</translation>
+    </message>
+    <message id="effect.ZOOM">
+        <source>Zoom</source>
+        <translation>ズーム</translation>
+    </message>
+    <message id="effect.GLITCH">
+        <source>Glitch</source>
+        <translation>グリッチ</translation>
+    </message>
+    <message id="effect.TVNOISE">
+        <source>TV noise</source>
+        <translation>砂嵐</translation>
+    </message>
+    <message id="effect.SHATTER">
+        <source>Shatter</source>
+        <translation>破砕</translation>
+    </message>
+    <message id="effect.RADIALBLUR">
+        <source>Radial blur</source>
+        <translation>放射状ぼかし</translation>
+    </message>
+    <message id="effect.RIPPLE">
+        <source>Ripple</source>
+        <translation>波紋</translation>
+    </message>
+    <message id="effect.PIXELATE">
+        <source>Pixelate</source>
+        <translation>モザイク</translation>
+    </message>
+    <message id="effect.LENSDISTORT">
+        <source>Lens distortion</source>
+        <translation>レンズ歪み</translation>
+    </message>
+    <message id="effect.SPLIT">
+        <source>Color split</source>
+        <translation>色ずれ</translation>
+    </message>
+    <message id="effect.KALEIDOSCOPE">
+        <source>Kaleidoscope</source>
+        <translation>万華鏡</translation>
+    </message>
+    <message id="effect.BLOOM">
+        <source>Bloom</source>
+        <translation>ブルーム</translation>
+    </message>
+    <message id="effect.INVERT">
+        <source>Invert</source>
+        <translation>色反転</translation>
+    </message>
+    <message id="effect.POSTERIZE">
+        <source>Posterize</source>
+        <translation>階調化</translation>
+    </message>
+    <message id="effect.HUE">
+        <source>Hue</source>
+        <translation>色相</translation>
+    </message>
+    <message id="effect.TINT">
+        <source>Tint</source>
+        <translation>着色</translation>
+    </message>
+    <message id="effect.FLIP">
+        <source>Flip</source>
+        <translation>反転</translation>
+    </message>
+    <message id="effect.MOVE">
+        <source>Pan</source>
+        <translation>移動</translation>
+    </message>
+    <message id="effect.ROTATE">
+        <source>Rotate</source>
+        <translation>回転</translation>
+    </message>
+    <message id="effect.SHAKE">
+        <source>Shake</source>
+        <translation>揺れ</translation>
+    </message>
+    <message id="effect.AUDIO">
+        <source>Audio</source>
+        <translation>音声</translation>
+    </message>
+    <message id="effect.PVOVERLAY">
+        <source>Media overlay</source>
+        <translation>映像の重ね合わせ</translation>
+    </message>
+    <message id="effect.progression">
+        <source>Change over time</source>
+        <translation>変化の種類</translation>
+    </message>
     <message id="completion.alpha.note">
         <source>Note</source>
         <translation>ノーツ</translation>

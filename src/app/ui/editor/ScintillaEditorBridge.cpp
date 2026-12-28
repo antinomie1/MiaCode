@@ -988,6 +988,12 @@ bool ScintillaEditorBridge::selectionInNoteStream() const
 {
     return miacode::chart_transform::selectionInNoteStream(document_.text(), selectionStart(), selectionEnd());
 }
+bool ScintillaEditorBridge::applyEffectEdit(const editor::SimaiTextEditResult& edit)
+{
+    if (!ready_ || !documentSession_ || imeComposing_ || handlingIme_ || send(SCI_GETREADONLY)) return false;
+    return applyEditorTransaction(edit);
+}
+
 bool ScintillaEditorBridge::mergeNoteStream()
 {
     if (!documentSession_ || send(SCI_GETREADONLY)) return false;

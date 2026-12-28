@@ -3,6 +3,486 @@
 <TS version="2.1" language="zh_CN">
 <context>
     <name></name>
+    <message id="effect.open">
+        <source>Effects</source>
+        <translation>特效</translation>
+    </message>
+    <message id="effect.insert">
+        <source>Add an effect</source>
+        <translation>添加特效</translation>
+    </message>
+    <message id="effect.edit">
+        <source>Edit effect</source>
+        <translation>编辑特效</translation>
+    </message>
+    <message id="effect.add">
+        <source>Insert at beat</source>
+        <translation>写入这一拍</translation>
+    </message>
+    <message id="effect.apply">
+        <source>Update effect</source>
+        <translation>更新特效</translation>
+    </message>
+    <message id="effect.single_command">
+        <source>Enter one command enclosed in &lt; &gt;.</source>
+        <translation>请输入一条完整的 &lt; &gt; 指令。</translation>
+    </message>
+    <message id="effect.no_beat">
+        <source>Place the cursor on a beat in the chart.</source>
+        <translation>请将光标放在谱面内的一拍上。</translation>
+    </message>
+    <message id="effect.command">
+        <source>Command</source>
+        <translation>指令</translation>
+    </message>
+    <message id="effect.category">
+        <source>Category</source>
+        <translation>分类</translation>
+    </message>
+    <message id="effect.effect">
+        <source>Effect</source>
+        <translation>特效</translation>
+    </message>
+    <message id="effect.speed">
+        <source>Speed</source>
+        <translation>变速</translation>
+    </message>
+    <message id="effect.color">
+        <source>Color</source>
+        <translation>颜色</translation>
+    </message>
+    <message id="effect.light">
+        <source>Lighting</source>
+        <translation>明暗</translation>
+    </message>
+    <message id="effect.camera">
+        <source>Camera</source>
+        <translation>镜头</translation>
+    </message>
+    <message id="effect.filters">
+        <source>Filters</source>
+        <translation>滤镜</translation>
+    </message>
+    <message id="effect.captions">
+        <source>Captions and HUD</source>
+        <translation>字幕与信息</translation>
+    </message>
+    <message id="effect.media">
+        <source>Media</source>
+        <translation>媒体</translation>
+    </message>
+    <message id="effect.time">
+        <source>Preview offset</source>
+        <translation>试播偏移</translation>
+    </message>
+    <message id="effect.loop">
+        <source>Loop the preview around this beat</source>
+        <translation>循环试看这一拍前后</translation>
+    </message>
+    <message id="effect.return">
+        <source>Return to the current beat</source>
+        <translation>回到这一拍</translation>
+    </message>
+    <message id="effect.beat">
+        <source>Beat at %1 s</source>
+        <translation>当前拍 %1 秒</translation>
+    </message>
+    <message id="effect.value">
+        <source>Value</source>
+        <translation>数值</translation>
+    </message>
+    <message id="effect.duration">
+        <source>Duration</source>
+        <translation>时长</translation>
+    </message>
+    <message id="effect.from">
+        <source>Start</source>
+        <translation>起始值</translation>
+    </message>
+    <message id="effect.to">
+        <source>End</source>
+        <translation>结束值</translation>
+    </message>
+    <message id="effect.curve">
+        <source>Easing</source>
+        <translation>缓动</translation>
+    </message>
+    <message id="effect.power">
+        <source>Exponent</source>
+        <translation>指数</translation>
+    </message>
+    <message id="effect.width">
+        <source>Width</source>
+        <translation>宽度</translation>
+    </message>
+    <message id="effect.height">
+        <source>Height</source>
+        <translation>高度</translation>
+    </message>
+    <message id="effect.factor">
+        <source>Scale</source>
+        <translation>倍率</translation>
+    </message>
+    <message id="effect.opacity">
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message id="effect.angle">
+        <source>Angle</source>
+        <translation>角度</translation>
+    </message>
+    <message id="effect.radius">
+        <source>Radius</source>
+        <translation>半径</translation>
+    </message>
+    <message id="effect.caption">
+        <source>Caption</source>
+        <translation>字幕内容</translation>
+    </message>
+    <message id="effect.x">
+        <source>Horizontal</source>
+        <translation>横向</translation>
+    </message>
+    <message id="effect.y">
+        <source>Vertical</source>
+        <translation>纵向</translation>
+    </message>
+    <message id="effect.size">
+        <source>Font size</source>
+        <translation>字号</translation>
+    </message>
+    <message id="effect.font">
+        <source>Font</source>
+        <translation>字体</translation>
+    </message>
+    <message id="effect.index">
+        <source>Channel</source>
+        <translation>通道</translation>
+    </message>
+    <message id="effect.style">
+        <source>Style</source>
+        <translation>样式</translation>
+    </message>
+    <message id="effect.transition">
+        <source>Transition</source>
+        <translation>过渡时间</translation>
+    </message>
+    <message id="effect.origin">
+        <source>Origin</source>
+        <translation>原点</translation>
+    </message>
+    <message id="effect.attack">
+        <source>Fade in</source>
+        <translation>淡入</translation>
+    </message>
+    <message id="effect.release">
+        <source>Fade out</source>
+        <translation>淡出</translation>
+    </message>
+    <message id="effect.mode">
+        <source>Mode</source>
+        <translation>模式</translation>
+    </message>
+    <message id="effect.strength">
+        <source>Strength</source>
+        <translation>强度</translation>
+    </message>
+    <message id="effect.frequency">
+        <source>Frequency</source>
+        <translation>频率</translation>
+    </message>
+    <message id="effect.soft">
+        <source>Gradient</source>
+        <translation>渐变</translation>
+    </message>
+    <message id="effect.darkness">
+        <source>Darkness</source>
+        <translation>暗度</translation>
+    </message>
+    <message id="effect.direction">
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message id="effect.path">
+        <source>File</source>
+        <translation>文件路径</translation>
+    </message>
+    <message id="effect.target">
+        <source>Apply to</source>
+        <translation>作用对象</translation>
+    </message>
+    <message id="effect.global">
+        <source>All notes</source>
+        <translation>全部音符</translation>
+    </message>
+    <message id="effect.constant">
+        <source>Constant</source>
+        <translation>固定值</translation>
+    </message>
+    <message id="effect.ramp">
+        <source>Transition</source>
+        <translation>渐变</translation>
+    </message>
+    <message id="effect.option.Instant">
+        <source>For a fixed duration</source>
+        <translation>限时开启</translation>
+    </message>
+    <message id="effect.option.Rewind">
+        <source>Rewind with the chart</source>
+        <translation>随谱面回退</translation>
+    </message>
+    <message id="effect.option.Once">
+        <source>Spawn once</source>
+        <translation>仅出现一次</translation>
+    </message>
+    <message id="effect.option.CW">
+        <source>Clockwise</source>
+        <translation>顺时针</translation>
+    </message>
+    <message id="effect.option.CCW">
+        <source>Counterclockwise</source>
+        <translation>逆时针</translation>
+    </message>
+    <message id="effect.option.Fade">
+        <source>Fade</source>
+        <translation>淡入淡出</translation>
+    </message>
+    <message id="effect.option.Typewriter">
+        <source>Typewriter</source>
+        <translation>逐字出现</translation>
+    </message>
+    <message id="effect.option.NULL">
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message>
+    <message id="effect.SV">
+        <source>Scroll speed</source>
+        <translation>流速</translation>
+    </message>
+    <message id="effect.HS">
+        <source>Note speed</source>
+        <translation>音符速度</translation>
+    </message>
+    <message id="effect.SPAWN">
+        <source>Spawn radius</source>
+        <translation>出现半径</translation>
+    </message>
+    <message id="effect.SPAWNMODE">
+        <source>Spawn mode</source>
+        <translation>出现模式</translation>
+    </message>
+    <message id="effect.DESTROY">
+        <source>Removal radius</source>
+        <translation>消失半径</translation>
+    </message>
+    <message id="effect.BOUNCE">
+        <source>Bounce</source>
+        <translation>回弹</translation>
+    </message>
+    <message id="effect.FAKE">
+        <source>Visual only</source>
+        <translation>仅显示</translation>
+    </message>
+    <message id="effect.COLOR">
+        <source>Note color</source>
+        <translation>音符颜色</translation>
+    </message>
+    <message id="effect.COLORV">
+        <source>Live note color</source>
+        <translation>动态颜色</translation>
+    </message>
+    <message id="effect.SIZE">
+        <source>Note size</source>
+        <translation>音符大小</translation>
+    </message>
+    <message id="effect.SIZEV">
+        <source>Live note size</source>
+        <translation>动态大小</translation>
+    </message>
+    <message id="effect.ALPHA">
+        <source>Note opacity</source>
+        <translation>音符透明度</translation>
+    </message>
+    <message id="effect.ALPHAV">
+        <source>Live opacity</source>
+        <translation>动态透明度</translation>
+    </message>
+    <message id="effect.ANGLE">
+        <source>Note angle</source>
+        <translation>音符角度</translation>
+    </message>
+    <message id="effect.ANGLEV">
+        <source>Live angle</source>
+        <translation>动态角度</translation>
+    </message>
+    <message id="effect.JLINE">
+        <source>Ring color</source>
+        <translation>判定线颜色</translation>
+    </message>
+    <message id="effect.JUDGELINE">
+        <source>Ring style</source>
+        <translation>判定线样式</translation>
+    </message>
+    <message id="effect.JUDGELINEEXPAND">
+        <source>Ring expansion</source>
+        <translation>判定线展开</translation>
+    </message>
+    <message id="effect.SHOWJUDGETEXT">
+        <source>Judgment labels</source>
+        <translation>判定文字</translation>
+    </message>
+    <message id="effect.SHOWJUDGEINFO">
+        <source>Judgment details</source>
+        <translation>判定信息</translation>
+    </message>
+    <message id="effect.SHOWCOMBOINFO">
+        <source>Combo information</source>
+        <translation>连击信息</translation>
+    </message>
+    <message id="effect.COMBODISPLAY">
+        <source>Center display</source>
+        <translation>中央显示</translation>
+    </message>
+    <message id="effect.INNERBRIGHTNESS">
+        <source>Inner brightness</source>
+        <translation>内圈亮度</translation>
+    </message>
+    <message id="effect.OUTERBRIGHTNESS">
+        <source>Outer brightness</source>
+        <translation>外圈亮度</translation>
+    </message>
+    <message id="effect.TEXT">
+        <source>Caption</source>
+        <translation>字幕</translation>
+    </message>
+    <message id="effect.GAUSSIAN">
+        <source>Gaussian blur</source>
+        <translation>高斯模糊</translation>
+    </message>
+    <message id="effect.NEON">
+        <source>Neon edges</source>
+        <translation>霓虹</translation>
+    </message>
+    <message id="effect.TRAIL">
+        <source>Afterimage</source>
+        <translation>拖影</translation>
+    </message>
+    <message id="effect.FADE">
+        <source>Fade</source>
+        <translation>渐隐</translation>
+    </message>
+    <message id="effect.FLASH">
+        <source>Flash</source>
+        <translation>闪光</translation>
+    </message>
+    <message id="effect.BRIGHTNESS">
+        <source>Brightness</source>
+        <translation>亮度</translation>
+    </message>
+    <message id="effect.SATURATION">
+        <source>Saturation</source>
+        <translation>饱和度</translation>
+    </message>
+    <message id="effect.CONTRAST">
+        <source>Contrast</source>
+        <translation>对比度</translation>
+    </message>
+    <message id="effect.RAINBOW">
+        <source>Rainbow</source>
+        <translation>彩虹</translation>
+    </message>
+    <message id="effect.VIGNETTE">
+        <source>Vignette</source>
+        <translation>暗角</translation>
+    </message>
+    <message id="effect.ZOOM">
+        <source>Zoom</source>
+        <translation>缩放</translation>
+    </message>
+    <message id="effect.GLITCH">
+        <source>Glitch</source>
+        <translation>故障</translation>
+    </message>
+    <message id="effect.TVNOISE">
+        <source>TV noise</source>
+        <translation>电视噪点</translation>
+    </message>
+    <message id="effect.SHATTER">
+        <source>Shatter</source>
+        <translation>碎裂</translation>
+    </message>
+    <message id="effect.RADIALBLUR">
+        <source>Radial blur</source>
+        <translation>径向模糊</translation>
+    </message>
+    <message id="effect.RIPPLE">
+        <source>Ripple</source>
+        <translation>涟漪</translation>
+    </message>
+    <message id="effect.PIXELATE">
+        <source>Pixelate</source>
+        <translation>像素化</translation>
+    </message>
+    <message id="effect.LENSDISTORT">
+        <source>Lens distortion</source>
+        <translation>镜头畸变</translation>
+    </message>
+    <message id="effect.SPLIT">
+        <source>Color split</source>
+        <translation>色差</translation>
+    </message>
+    <message id="effect.KALEIDOSCOPE">
+        <source>Kaleidoscope</source>
+        <translation>万花筒</translation>
+    </message>
+    <message id="effect.BLOOM">
+        <source>Bloom</source>
+        <translation>泛光</translation>
+    </message>
+    <message id="effect.INVERT">
+        <source>Invert</source>
+        <translation>反色</translation>
+    </message>
+    <message id="effect.POSTERIZE">
+        <source>Posterize</source>
+        <translation>色阶分离</translation>
+    </message>
+    <message id="effect.HUE">
+        <source>Hue</source>
+        <translation>色相</translation>
+    </message>
+    <message id="effect.TINT">
+        <source>Tint</source>
+        <translation>着色</translation>
+    </message>
+    <message id="effect.FLIP">
+        <source>Flip</source>
+        <translation>翻转</translation>
+    </message>
+    <message id="effect.MOVE">
+        <source>Pan</source>
+        <translation>平移</translation>
+    </message>
+    <message id="effect.ROTATE">
+        <source>Rotate</source>
+        <translation>旋转</translation>
+    </message>
+    <message id="effect.SHAKE">
+        <source>Shake</source>
+        <translation>抖动</translation>
+    </message>
+    <message id="effect.AUDIO">
+        <source>Audio</source>
+        <translation>音频</translation>
+    </message>
+    <message id="effect.PVOVERLAY">
+        <source>Media overlay</source>
+        <translation>媒体叠加</translation>
+    </message>
+    <message id="effect.progression">
+        <source>Change over time</source>
+        <translation>变化方式</translation>
+    </message>
     <message id="completion.alpha.note">
         <source>Note</source>
         <translation>音符</translation>

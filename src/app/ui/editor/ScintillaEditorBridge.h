@@ -139,6 +139,7 @@ public:
     Q_INVOKABLE void exportSelectionRange();
     Q_INVOKABLE void exportSelectionGif();
     Q_INVOKABLE bool selectionInNoteStream() const;
+    bool applyEffectEdit(const editor::SimaiTextEditResult& edit);
     Q_INVOKABLE bool mergeNoteStream();
     Q_INVOKABLE bool applyNormalization(const QVariantMap& options);
     Q_INVOKABLE bool applyChartTransform(const QString& operation);

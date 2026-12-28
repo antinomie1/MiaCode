@@ -176,6 +176,8 @@ miacode_add_module(miacode_editor_core
     SOURCES
         src/editor/BookmarkCommentSyntax.cpp
         src/editor/BookmarkCommentSyntax.h
+        src/editor/AlphaEffectEdit.cpp
+        src/editor/AlphaEffectEdit.h
         src/editor/AlphaCompletion.cpp
         src/editor/AlphaCompletion.h
         src/editor/PlaybackFillTimeline.cpp
