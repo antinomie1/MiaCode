@@ -1,5 +1,6 @@
 #include "preview/quick_scene/PreviewAlphaDisplayLayer.h"
 
+#include "common/PixelGeometry.h"
 #include "core/scene/AlphaDisplayState.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSceneGeometry.h"
@@ -9,6 +10,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QHash>
 #include <QLocale>
@@ -192,28 +194,60 @@ QImage magicalRing()
 
 class OutlineGroup final : public QSGNode {};
 
+QString fontKey(QString name)
+{
+    name = name.toLower().remove(u' ').remove(u'-').remove(u'_');
+    if (name.endsWith(u"regular")) name.chop(7);
+    if (name.endsWith(u"vf")) name.chop(2);
+    if (name == u"yahei" || name == u"msyh") return QStringLiteral("microsoftyahei");
+    if (name == u"deng") return QStringLiteral("dengxian");
+    return name;
+}
+
+// Majdata's built-ins include NotoSansSC-VF.ttf, Aileron-Regular.otf and
+// Allerta-Regular.ttf. A chart can supply the same fonts on any platform.
+QString captionFileFamily(const QString& requested, const QString& directory, const QString& key)
+{
+    if (key.isEmpty() || key == u"default") return {};
+    if (QDir::isAbsolutePath(requested)) return scene::previewHudFontFamilyForFile(requested);
+
+    QStringList roots;
+    if (!directory.isEmpty()) {
+        roots << directory << QDir(directory).filePath(QStringLiteral("Fonts"));
+    }
+    roots << QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("Fonts"))
+          << assets::assetPath(QStringLiteral("../Fonts")) << assets::assetPath(QStringLiteral("fonts"));
+    roots.removeAll(QString());
+    roots.removeDuplicates();
+    const auto ext = QFileInfo(requested).suffix().toLower();
+    const bool file = ext == u"ttf" || ext == u"otf" || ext == u"ttc";
+    for (const auto& root : std::as_const(roots)) {
+        const QDir dir(root);
+        if (file) {
+            QString path = requested;
+            if (root != directory && path.startsWith(u"Fonts/", Qt::CaseInsensitive)) path.remove(0, 6);
+            const auto absolute = dir.filePath(path);
+            if (!QFileInfo(absolute).isFile()) continue;
+            const auto family = scene::previewHudFontFamilyForFile(absolute);
+            if (!family.isEmpty()) return family;
+        } else {
+            const auto files = dir.entryInfoList({"*.otf", "*.ttf", "*.ttc"}, QDir::Files | QDir::Readable);
+            for (const auto& info : files) {
+                if (fontKey(info.completeBaseName()) != key) continue;
+                const auto family = scene::previewHudFontFamilyForFile(info.absoluteFilePath());
+                if (!family.isEmpty()) return family;
+            }
+        }
+    }
+    return {};
+}
+
 QFont captionFont(QString requested, const QString& directory)
 {
     requested.replace(u'\\', u'/');
-    const auto ext = QFileInfo(requested).suffix().toLower();
-    if (ext == u"ttf" || ext == u"otf" || ext == u"ttc") {
-        QStringList paths;
-        if (QDir::isAbsolutePath(requested)) {
-            paths.append(requested);
-        } else {
-            if (!directory.isEmpty()) paths.append(QDir(directory).filePath(requested));
-            if (requested.startsWith(u"Fonts/", Qt::CaseInsensitive)) requested.remove(0, 6);
-            const auto relative = QStringLiteral("Fonts/") + requested;
-            paths.append(QDir(QCoreApplication::applicationDirPath()).filePath(relative));
-            paths.append(miacode::assets::assetPath(QStringLiteral("../") + relative));
-        }
-        for (const auto& path : std::as_const(paths)) {
-            if (!QFileInfo(path).isFile()) continue;
-            const auto family = scene::previewHudFontFamilyForFile(path);
-            if (!family.isEmpty()) return QFont(family);
-        }
-    }
-    const QString key = requested.toLower().remove(u' ').remove(u'-');
+    const QString key = fontKey(requested);
+    const auto family = captionFileFamily(requested, directory, key);
+    if (!family.isEmpty()) return QFont(family);
     static const QHash<QString, QStringList> fontFamilies{
         {"cascadiamono", {"Cascadia Mono", "JetBrains Mono", "Cascadia Code", "Consolas", "Menlo", "DejaVu Sans Mono"}},
         {"cascadiacode", {"Cascadia Code", "Consolas", "Monaco", "DejaVu Sans Mono"}},
@@ -227,13 +261,13 @@ QFont captionFont(QString requested, const QString& directory)
         {"allerta", {"Allerta", "Helvetica Neue", "Arial", "Liberation Sans"}}
     };
     QFont font;
-    const auto it = fontFamilies.constFind(key == u"yahei" ? QStringLiteral("microsoftyahei") : key);
-    if (it != fontFamilies.cend()) {
-        font.setFamilies(it.value());
-    } else {
-        font.setFamilies({"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans"});
+    auto families = fontFamilies.value(key);
+    if (families.isEmpty()) {
+        families = {"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans"};
         font.setBold(true);
     }
+    families.removeIf([](const QString& name) { return !QFontDatabase::hasFamily(name); });
+    if (!families.isEmpty()) font.setFamilies(families);
     return font;
 }
 
@@ -313,6 +347,19 @@ private:
 class TextGroup final : public QSGNode
 {
 public:
+    // Resolve each caption typeface once per chart revision, including
+    // unsuccessful lookups. Never walk the filesystem for every video frame.
+    QFont fontFor(const QString& name, const QVector<alpha::Event>& events, const QString& directory)
+    {
+        if (directory_ != directory || events_.constData() != events.constData()) {
+            directory_ = directory;
+            events_ = events;
+            fonts_.clear();
+        }
+        const auto found = fonts_.constFind(name);
+        if (found != fonts_.cend()) return found.value();
+        return fonts_.insert(name, captionFont(name, directory_)).value();
+    }
     void begin() { next_ = firstChild(); }
     void draw(const TextRun& run, QPointF anchor, double alpha, QQuickWindow* window)
     {
@@ -336,6 +383,9 @@ public:
     }
 
 private:
+    QString directory_;
+    QVector<alpha::Event> events_;
+    QHash<QString, QFont> fonts_;
     QSGNode* next_ = nullptr;
 };
 
@@ -357,30 +407,31 @@ void drawCenter(TextGroup& group, const scene::PreviewFrameState& state, QSize s
         + s.breakPlayed * 2600;
     const double bonus = s.breakTotal > 0 ? double(s.breakPlayed) / s.breakTotal : 0;
     QString title, value;
-    QColor color = QColor("#F6886C");
+    // Alpha's scene palette and ObjectCounter achievement tiers.
+    QColor color = QColor("#CA3E7C");
     if (mode == u"COMBO") {
         if (s.combo <= 0) return;
         title = QStringLiteral("COMBO");
         value = QString::number(s.combo);
     } else if (mode == u"DXSCORE" || mode == u"DXMAX") {
-        title = QStringLiteral("DX SCORE");
+        title = QStringLiteral("でらっくす SCORE");
         value = QString::number(mode == u"DXMAX" ? s.dxScoreMax : s.dxScore);
-        color = QColor("#4FA847");
+        color = QColor(63, 176, 63);
     } else if (mode == u"SCORE" || mode == u"CSCORE" || mode == u"CSCOREDEDXDOWN") {
         title = QStringLiteral("SCORE");
         const auto rate = mode == u"CSCORE" ? s.deluxeRate : 100.0 + bonus;
         const int points = mode == u"SCORE" ? score : int(std::nearbyint(base * rate / 500.0)) * 5;
         value = QLocale(QLocale::English, QLocale::UnitedStates).toString(points);
-        color = QColor("#DA9343");
+        color = QColor(63, 176, 63);  // classic and converted DX score
     } else {
         title = QStringLiteral("ACHIEVEMENT");
         const bool classic = mode == u"ACC" || mode == u"ACHIEVEMENT" || mode == u"ACCDOWN";
         const double rate = mode == u"ACCDOWN" ? 100.0 + (base ? 10000.0 * s.breakPlayed / base : 0)
             : mode == u"DXACCDOWN" ? 100.0 + bonus : mode == u"DXACC101" ? 101.0
             : classic ? s.finaleRate : s.deluxeRate;
-        value = rateString(rate, classic ? 2 : 4) + u'%';
-        color = rate >= 100 ? QColor(200, 159, 109) : rate >= 97 ? QColor(159, 159, 159)
-            : rate >= 80 ? QColor(127, 48, 32) : QColor(63, 127, 176);
+        value = QString::number(rate, 'f', classic ? 2 : 4) + u'%';
+        color = rate >= 100 ? QColor(200, 164, 0) : rate >= 97 ? QColor(118, 118, 118)
+            : rate >= 80 ? QColor(171, 54, 30) : QColor(31, 116, 159);
     }
     const auto scale = qMin(size.width(), size.height()) * state.render.layoutSquareScale / 540.0;
     const QPointF center(size.width() * .5, size.height() * .5);
@@ -393,7 +444,7 @@ void drawCenter(TextGroup& group, const scene::PreviewFrameState& state, QSize s
                    center + QPointF(0, y * scale), display.centerOpacity, window);
     };
     draw(title, 20, -38);
-    draw(value, 45, -5);
+    draw(value, 48, -5);
 }
 
 void drawSideInfo(TextGroup& group, const scene::PreviewFrameState& state, QSize size, QQuickWindow* window)
@@ -413,31 +464,37 @@ void drawSideInfo(TextGroup& group, const scene::PreviewFrameState& state, QSize
         return font;
     };
     if (frame.judgeInfoOpacity > .001) {
-        const auto font = side(QStringLiteral("Critical P\nPerfect\nGreat\nGood\nMiss\n\nFast\nLate"),
-                               55, 340, 15, frame.judgeInfoOpacity);
-        const auto labelWidth = QFontMetricsF(font).horizontalAdvance(QStringLiteral("Critical P"));
+        const auto font = side(QStringLiteral("CriticalPf\nPerfect\nGreat\nGood\nMiss\n\nFast\nLate"),
+                               55, 343, 18, frame.judgeInfoOpacity);
+        const auto labelWidth = QFontMetricsF(font).horizontalAdvance(QStringLiteral("CriticalPf"));
         const auto countX = 55. + qMax(80., labelWidth / scale + 10.);
         side(QString::number(s.combo) + QStringLiteral("\n0\n0\n0\n0\n\n0\n0"),
-             countX, 340, 15, frame.judgeInfoOpacity);
+             countX, 343, 18, frame.judgeInfoOpacity);
     }
-    if (frame.comboInfoOpacity > .001) {
+    // Avoid two independent scoreboards when the editor's own object HUD
+    // is active. Narrow surfaces do not have space for that HUD layout.
+    const bool nativeStats = state.render.showObjectStatsHud && size.width() * 3 >= size.height() * 4;
+    if (!nativeStats && frame.comboInfoOpacity > .001) {
         const auto x = size.width() / scale - 179;
-        const auto rates = QStringLiteral("FiNALE Rate\n%1 %\nDELUXE Rate\n%2 %")
+        const auto rates = QStringLiteral("FiNALE Rate:\n%1   %\nDELUXE Rate:\n%2 %")
             .arg(rateString(s.finaleRate, 2).rightJustified(6, u'0'), rateString(s.deluxeRate, 4).rightJustified(8, u'0'));
-        side(rates, x, 240, 20, frame.comboInfoOpacity);
-        const auto counts = QStringLiteral("TAP  %1 / %2\nHOD  %3 / %4\nSLD  %5 / %6\nTOH  %7 / %8\nBRK  %9 / %10\nALL  %11 / %12")
+        side(rates, x, 243, 24, frame.comboInfoOpacity);
+        // MiaCode previews are autoplay (the reference's AutoPlayMode.Enable).
+        const auto counts = QStringLiteral("TAP: %1 / %2\nHOD: %3 / %4\nSLD: %5 / %6\nTOH: %7 / %8\n"
+                                           "BRK: %9 / %10\nALL: %11 / %12\nMOD: Enable")
             .arg(s.tapPlayed).arg(s.tapTotal).arg(s.holdPlayed).arg(s.holdTotal)
             .arg(s.slidePlayed).arg(s.slideTotal).arg(s.touchPlayed).arg(s.touchTotal)
             .arg(s.breakPlayed).arg(s.breakTotal).arg(s.combo).arg(s.totalNotes);
-        side(counts, x, 374, 15, frame.comboInfoOpacity);
+        side(counts, x, 376, 18, frame.comboInfoOpacity);
     }
 }
 
-void drawCaptions(TextGroup& group, const scene::PreviewFrameState& state, QSize size, QQuickWindow* window)
+void drawCaptions(TextGroup& group, const QMap<int, scene::AlphaCaption>& captions,
+                  const QVector<alpha::Event>& events, const QString& directory, QSize size, QQuickWindow* window)
 {
-    for (const auto& caption : state.alphaDisplay->captions) {
+    for (const auto& caption : captions) {
         const auto& sub = caption.subtitle;
-        auto font = captionFont(sub.font, state.chartDirectory);
+        auto font = group.fontFor(sub.font, events, directory);
         font.setPixelSize(sub.size > 0 ? qRound(std::clamp(sub.size, 1., 2048.)) : 32);
         QPointF anchor(sub.x * size.width(), sub.y * size.height());
         if (sub.centered) anchor += QPointF(size.width() * .5, size.height() * .5);
@@ -449,6 +506,43 @@ void drawCaptions(TextGroup& group, const scene::PreviewFrameState& state, QSize
 }
 
 }  // namespace
+
+PreviewAlphaCaptions::PreviewAlphaCaptions(QQuickItem* chart)
+{
+    setFlag(ItemHasContents);
+    setClip(true);
+    setOpacity(chart->opacity());
+    setVisible(chart->isVisible());
+    connect(chart, &QQuickItem::opacityChanged, this, [this, chart]() { setOpacity(chart->opacity()); });
+    connect(chart, &QQuickItem::visibleChanged, this, [this, chart]() { setVisible(chart->isVisible()); });
+}
+
+void PreviewAlphaCaptions::setFrame(QQuickItem* source, const QVector<alpha::Event>& captions,
+                                    const QString& directory, double second)
+{
+    setParentItem(source->parentItem());
+    setZ(source->z() + .75);
+    setPosition(source->position());
+    setSize(source->size());
+    directory_ = directory;
+    second_ = second;
+    captions_ = captions;
+    update();
+}
+
+QSGNode* PreviewAlphaCaptions::updatePaintNode(QSGNode* old, UpdatePaintNodeData*)
+{
+    const auto size = pixel_geometry::coveringSize(boundingRect().size());
+    if (!window() || size.isEmpty()) {
+        delete old;
+        return nullptr;
+    }
+    auto* group = old ? static_cast<TextGroup*>(old) : new TextGroup;
+    group->begin();
+    drawCaptions(*group, scene::alphaCaptionsAt(captions_, second_), captions_, directory_, size, window());
+    group->finish();
+    return group;
+}
 
 QSGNode* updateAlphaOutline(QSGNode* old, const scene::PreviewFrameState& state, QSize size,
                             PreviewTextureRepository* textures)
@@ -505,7 +599,7 @@ QSGNode* updateAlphaText(QSGNode* old, const scene::PreviewFrameState& state, QS
     if (centerOnly) drawCenter(*group, state, size, window);
     else {
         drawSideInfo(*group, state, size, window);
-        drawCaptions(*group, state, size, window);
+        drawCaptions(*group, f.captions, state.alphaEvents, state.chartDirectory, size, window);
     }
     group->finish();
     return group;

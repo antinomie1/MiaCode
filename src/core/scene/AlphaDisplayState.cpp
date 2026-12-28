@@ -67,7 +67,38 @@ QString typewriter(const QString& text, double progress)
 
 }  // namespace
 
-void applyAlphaDisplay(PreviewFrameState& state)
+QMap<int, AlphaCaption> alphaCaptionsAt(const QVector<Event>& events, double now)
+{
+    QMap<int, const Event*> captions;
+    for (const auto& e : events) {
+        if (e.second > now) break;
+        if (e.kind == Kind::Text) captions.insert(e.subtitle.index, &e);
+    }
+    QMap<int, AlphaCaption> result;
+    for (const auto* event : std::as_const(captions)) {
+        const auto& sub = event->subtitle;
+        const double elapsed = now - event->second;
+        if (sub.text.isEmpty() || (sub.duration >= 0 && elapsed > sub.duration)) continue;
+        const double t = fraction(elapsed, sub.transition);
+        AlphaCaption caption{sub, sub.typewriter ? 1.0 : t};
+        if (sub.typewriter) caption.subtitle.text = typewriter(sub.text, t);
+        result.insert(sub.index, caption);
+    }
+    return result;
+}
+
+double alphaObjectStatsOpacity(const PreviewFrameState& state)
+{
+    Track visibility(1);
+    for (const auto& event : state.alphaEvents) {
+        if (event.second > state.playheadSeconds) break;
+        if (event.kind == Kind::Toggle && event.name == u"SHOWCOMBOINFO")
+            visibility.set(event, event.curve.to.x);
+    }
+    return visibility.at(state.playheadSeconds);
+}
+
+void applyAlphaDisplay(PreviewFrameState& state, bool includeCaptions)
 {
     const double now = state.playheadSeconds;
     const auto& events = std::as_const(state.alphaEvents);
@@ -90,7 +121,6 @@ void applyAlphaDisplay(PreviewFrameState& state)
     QString activeCenter = defaultCenter;
     const Event* comboCommand = nullptr;
     const Event* judgeCommand = nullptr;
-    QMap<int, const Event*> captions;
     for (auto it = first; it != events.end() && it->second <= now; ++it) {
         const auto& e = *it;
         const auto value = e.curve.to.x;
@@ -134,7 +164,6 @@ void applyAlphaDisplay(PreviewFrameState& state)
             comboCommand = &e;
             break;
         }
-        case Kind::Text: captions.insert(e.subtitle.index, &e); break;
         default: break;
         }
     }
@@ -159,15 +188,7 @@ void applyAlphaDisplay(PreviewFrameState& state)
         frame->centerOpacity = center.at(now);
     }
 
-    for (const auto* event : std::as_const(captions)) {
-        const auto& sub = event->subtitle;
-        const double elapsed = now - event->second;
-        if (sub.text.isEmpty() || (sub.duration >= 0 && elapsed > sub.duration)) continue;
-        const double t = fraction(elapsed, sub.transition);
-        AlphaCaption caption{sub, sub.typewriter ? 1.0 : t};
-        if (sub.typewriter) caption.subtitle.text = typewriter(sub.text, t);
-        frame->captions.insert(sub.index, caption);
-    }
+    if (includeCaptions) frame->captions = alphaCaptionsAt(events, now);
     state.alphaDisplay = std::move(frame);
 }
 

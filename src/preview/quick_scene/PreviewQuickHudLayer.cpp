@@ -4,6 +4,7 @@
 #include "common/DebugOptions.h"
 #include "common/PixelGeometry.h"
 #include "preview/runtime/PreviewRuntime.h"
+#include "core/scene/AlphaDisplayState.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewHudState.h"
 #include "core/scene/PreviewProgressStatsCache.h"
@@ -933,7 +934,18 @@ void PreviewQuickHudLayer::setRuntime(PreviewRuntime* runtime)
     runtime_ = runtime;
     if (runtime_ != nullptr) {
         frameState_ = nullptr;
-        runtimeUpdateConnection_ = QObject::connect(runtime_, &PreviewRuntime::frameStateChanged, this, [this]() {
+        runtimeUpdateConnection_ = QObject::connect(runtime_, &PreviewRuntime::frameStateChanged, this, [this, alpha = 1.]() mutable {
+            // Keep only an authored fade in sync with the scene clock. Normal
+            // statistics and diagnostics retain the existing update throttle.
+            if (!runtime_) return;
+            const auto& state = runtime_->frameState();
+            const double opacity = state.render.showObjectStatsHud && !state.alphaEvents.isEmpty()
+                ? miacode::preview::scene::alphaObjectStatsOpacity(state) : 1.;
+            if (opacity != alpha) {
+                alpha = opacity;
+                update();
+                return;
+            }
             requestThrottledUpdate();
         });
         runtimeHudMetricsConnection_ = QObject::connect(runtime_, &PreviewRuntime::hudMetricsChanged, this, [this]() {
@@ -1268,6 +1280,11 @@ void paintPreviewHudOverlay(
     }
 
     if (state->render.showObjectStatsHud && informationHudSupported) {
+        if (!state->alphaEvents.isEmpty()) {
+            const double opacity = scene::alphaObjectStatsOpacity(*state);
+            if (opacity <= .001) return;
+            painter.setOpacity(painter.opacity() * opacity);
+        }
         const auto& stats = state->hudStatsSnapshot;
         const QString finaleLine = QStringLiteral("%1 %")
             .arg(QString::number(stats.finaleRate, 'f', 2).rightJustified(6, QChar('0')));

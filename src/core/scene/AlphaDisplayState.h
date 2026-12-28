@@ -30,7 +30,12 @@ struct AlphaDisplayFrame {
     QMap<int, AlphaCaption> captions;
 };
 
+QMap<int, AlphaCaption> alphaCaptionsAt(const QVector<alpha::Event>& events, double second);
+
+// SHOWCOMBOINFO also controls the existing MiaCode object statistics HUD.
+double alphaObjectStatsOpacity(const PreviewFrameState& state);
+
 // Apply to the current frame copy, never to persistent render preferences.
-void applyAlphaDisplay(PreviewFrameState& state);
+void applyAlphaDisplay(PreviewFrameState& state, bool includeCaptions = true);
 
 }  // namespace miacode::preview::scene

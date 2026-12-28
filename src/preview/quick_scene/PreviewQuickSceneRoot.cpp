@@ -638,6 +638,7 @@ void PreviewQuickSceneRoot::setFilterSource(QQuickItem* source)
 {
     if (filterSource_ == source) return;
     filters_.reset();
+    captionLayer_.reset();
     filterSource_ = source;
     refreshFilters();
     emit filterSourceChanged();
@@ -647,6 +648,7 @@ QPointF PreviewQuickSceneRoot::refreshFilters()
 {
     if (!filterSource_) return {};
     const auto* state = runtime_ ? &runtime_->frameState() : frameState_;
+    if (captionLayer_ && (!state || state->alphaEvents.isEmpty())) captionLayer_.reset();
     const bool noiseChanged = noiseState_.sync(state);
     const auto noise = state ? noiseState_.evaluate(*state) : nullptr;
     if (!state || (state->alphaEvents.isEmpty() && !noise)) {
@@ -663,6 +665,19 @@ QPointF PreviewQuickSceneRoot::refreshFilters()
     filterFrame_.second = state->playheadSeconds;
     filterFrame_.noise = noise;
     if (miacode::preview::scene::AlphaNoiseLayer::hasActive(filterFrame_)) filterFrame_.composite = true;
+    if (changed) {
+        captionEvents_.clear();
+        for (const auto& event : std::as_const(state->alphaEvents)) {
+            if (event.kind == miacode::alpha::Kind::Text) captionEvents_.push_back(event);
+        }
+    }
+    if (!captionEvents_.isEmpty() && miacode::preview::scene::previewRenderLayerEnabled(
+            layerFlags_, miacode::preview::scene::HudLayer)) {
+        if (!captionLayer_) captionLayer_ = std::make_unique<miacode::preview::PreviewAlphaCaptions>(this);
+        captionLayer_->setFrame(filterSource_, captionEvents_, state->chartDirectory, state->playheadSeconds);
+    } else {
+        captionLayer_.reset();
+    }
     if (filterFrame_.composite) {
         if (!filters_) filters_ = std::make_unique<PreviewAlphaFilters>(filterSource_);
         filters_->setFrame(filterFrame_, changed);
@@ -1120,7 +1135,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         }
         alphaFrame.emplace(*state);
         alphaFrame->alphaScene = alphaScene_;
-        miacode::preview::scene::applyAlphaDisplay(*alphaFrame);
+        miacode::preview::scene::applyAlphaDisplay(*alphaFrame, !filterSource_);
         state = &*alphaFrame;
     } else {
         alphaScene_.reset();

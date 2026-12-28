@@ -11,9 +11,15 @@ ExportQuickBackgroundItem::ExportQuickBackgroundItem(QQuickItem* parent)
     stage_->setFrameState(&state_);
 }
 
-void ExportQuickBackgroundItem::setApertureOffset(QPointF offset)
+void ExportQuickBackgroundItem::setAlphaFrame(QPointF apertureOffset, double playheadSeconds)
 {
-    stage_->setApertureOffset(offset);
+    stage_->setApertureOffset(apertureOffset);
+    // The export backend delivers the background image before ticking the
+    // chart clock. Sample overlays and brightness at this output frame.
+    if (!state_.alphaEvents.isEmpty() && state_.playheadSeconds != playheadSeconds) {
+        state_.playheadSeconds = playheadSeconds;
+        stage_->update();
+    }
 }
 
 void ExportQuickBackgroundItem::setFrameState(

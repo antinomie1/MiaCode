@@ -120,6 +120,15 @@ int main(int argc, char** argv)
                && qAbs(display->judgeInfoOpacity - .25) < 1e-6
                && display->expanded && qAbs(display->expandDegrees + 16.875) < 1e-6,
                "interrupted display transitions and counter-clockwise expansion after a seek");
+        PreviewFrameState hud;
+        hud.render.showObjectStatsHud = true;
+        hud.alphaEvents = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<SHOWCOMBOINFO*(False,1)>,<SHOWCOMBOINFO*(Default,4:1)>,E")).alphaEvents;
+        hud.playheadSeconds = .75;
+        expect(qAbs(alphaObjectStatsOpacity(hud) - .75) < 1e-6,
+               "default restores the editor's statistics from an interrupted fade");
+        hud.playheadSeconds = .5;
+        expect(qAbs(alphaObjectStatsOpacity(hud) - .5) < 1e-6, "seek during native statistics fade");
         const auto early = displayAt(.2).alphaDisplay;
         expect(early && early->captions.size() == 2 && early->captions[0].subtitle.text == u"a\u0301"
                && display && display->captions.size() == 1, "subtitle channels and grapheme boundaries");

@@ -43,6 +43,9 @@
 
 class PreviewRuntime;
 class PreviewAlphaFilters;
+namespace miacode::preview {
+class PreviewAlphaCaptions;
+}
 namespace miacode::preview::scene {
 struct PreviewFrameState;
 }
@@ -148,6 +151,8 @@ private:
     miacode::preview::scene::AlphaFilterTimeline filterTimeline_;
     miacode::preview::scene::AlphaFilterFrame filterFrame_;
     std::unique_ptr<PreviewAlphaFilters> filters_;
+    QVector<miacode::alpha::Event> captionEvents_;
+    std::unique_ptr<miacode::preview::PreviewAlphaCaptions> captionLayer_;
     QPointF apertureOffset_;
     PreviewQuickStageBackgroundLayer stageBackgroundLayer_;
     PreviewQuickBackdropLayer backdropLayer_;

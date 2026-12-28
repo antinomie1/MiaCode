@@ -989,7 +989,7 @@ void PreviewQuickD3D11ExportSession::requestFrameRefresh()
 {
     if (sceneRoot_ != nullptr) {
         const auto offset = sceneRoot_->refreshFilters();
-        if (backgroundItem_) backgroundItem_->setApertureOffset(offset);
+        if (backgroundItem_) backgroundItem_->setAlphaFrame(offset, frameState_.playheadSeconds);
         sceneRoot_->update();
     }
     if (hudLayer_ != nullptr) {
