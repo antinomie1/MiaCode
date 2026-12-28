@@ -14,6 +14,8 @@ struct TimelineNoteMarker;
 
 namespace miacode::preview::scene {
 
+struct PreviewFrameState;
+
 // Splits the slide-judge layers' output by what they draw, so the slide-shape
 // "just" rings (just_curv/just_str/just_wifi) can render on a lower slot than
 // the per-note judge TEXT. This mirrors MajdataPlay, where the Slide-OK sprites
@@ -74,7 +76,7 @@ struct PreviewJudgeOverlayPlacement {
 QString buildJudgeOverlayMarkerSourceSignature(const QVector<TimelineNoteMarker>& noteMarkers);
 QString lanePadToken(int lane);
 QString slideHeadEventKey(const TimelineNoteMarker& marker);
-bool mineHitBy(const MuriAnalysisReport& report, const TimelineNoteMarker& marker, double second, bool track = false);
+bool mineHitBy(const PreviewFrameState& state, const TimelineNoteMarker& marker, double second, bool track = false);
 qreal chartReviewSlideJudgeSecond(const TimelineNoteMarker& marker);
 bool slideKeyUsesCcwJudgeSprite(const QString& key);
 bool slideKeyUsesCwJudgeSprite(const QString& key);

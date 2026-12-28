@@ -52,9 +52,9 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
         const auto appendReview = [&](PreviewChartReviewPreparedEvent& event, bool star = false) {
-            if (frame && !frame->muriAnalysisReport.mineMisses.isEmpty()
+            if (frame && !frame->playbackMineContacts().isEmpty()
                 && (marker.isMine || marker.headMine || marker.trackMine)) {
-                const auto& misses = frame->muriAnalysisReport.mineMisses;
+                const auto& misses = frame->playbackMineContacts();
                 const auto key = star ? slideHeadEventKey(marker) : makeMarkerAnalysisKey(marker);
                 if (const auto hit = misses.constFind(key); hit != misses.cend()) {
                     event.second = *hit;

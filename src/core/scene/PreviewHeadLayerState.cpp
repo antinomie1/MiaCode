@@ -363,7 +363,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         const TimelineNoteMarker& marker = usesPreparedHeadOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
-        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
+        if ((marker.isMine || marker.headMine) && mineHitBy(state, marker, state.playheadSeconds)) continue;
         if (marker.type == QLatin1String("hold")) {
             const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
             const qreal deltaEndSeconds = static_cast<qreal>(state.playheadSeconds - marker.endSecond);

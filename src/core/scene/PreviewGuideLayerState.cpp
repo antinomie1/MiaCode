@@ -147,7 +147,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
-        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
+        if ((marker.isMine || marker.headMine) && mineHitBy(state, marker, state.playheadSeconds)) continue;
         const int first = sprites.size();
         const auto guideStyle = qScopeGuard([&] {
             const bool mine = state.render.useMineSkin && (marker.isMine || marker.headMine);

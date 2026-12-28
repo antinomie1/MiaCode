@@ -301,7 +301,7 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
     positionTriggers.reserve(kPreviewSmallCollectionReserve);
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
-        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
+        if ((marker.isMine || marker.headMine) && mineHitBy(state, marker, state.playheadSeconds)) continue;
         if (marker.fakeHead || alpha::noiseMiss(marker)) continue;
         if (marker.type != QLatin1String("touch")) {
             continue;

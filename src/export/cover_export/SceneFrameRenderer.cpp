@@ -55,7 +55,7 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     frameState_.noteMarkers = task.noteMarkers;
     frameState_.setDecorations(frameState_.noteMarkers);
     auto cache = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
-    cache->rebuild(task.noteMarkers, task.muriAnalysisReport.mineMisses);
+    cache->rebuild(task.noteMarkers);
     frameState_.progressStatsCache = cache;
     frameState_.muriAnalysisReport = task.muriAnalysisReport;
     // Cover chart frames always use the regular scene, regardless of the

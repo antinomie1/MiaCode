@@ -33,11 +33,11 @@ double normalizedLayoutScale(double scale)
 }
 
 std::shared_ptr<const miacode::preview::scene::PreviewProgressStatsCache> buildProgressStatsCache(
-    const QVector<TimelineNoteMarker>& noteMarkers, const MuriAnalysisReport& report
+    const miacode::preview::scene::PreviewFrameState& state
 )
 {
     auto cache = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
-    cache->rebuild(noteMarkers, report.mineMisses);
+    cache->rebuild(state.noteMarkers, state.playbackMineContacts());
     return cache;
 }
 
@@ -77,9 +77,9 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = noteMarkers;
     frameState_.setDecorations(frameState_.noteMarkers);
-    frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers, muriAnalysisReport);
     frameState_.muriAnalysisReport = muriAnalysisReport;
     frameState_.muriRenderOptions = task.muriRenderOptions;
+    frameState_.progressStatsCache = buildProgressStatsCache(frameState_);
     frameState_.sceneContentRevision = 1;
     frameState_.media.stageMediaAvailable = stageMediaAvailable;
     frameState_.render.backgroundBrightnessOuter = task.backgroundBrightnessOuter;
@@ -287,23 +287,26 @@ void VideoExportQuickRenderBackend::setNoteMarkers(const QVector<TimelineNoteMar
 {
     frameState_.noteMarkers = notes;
     frameState_.setDecorations(frameState_.noteMarkers);
-    frameState_.progressStatsCache = buildProgressStatsCache(notes, frameState_.muriAnalysisReport);
+    frameState_.progressStatsCache = buildProgressStatsCache(frameState_);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();
 }
 
 void VideoExportQuickRenderBackend::setMuriAnalysisReport(const MuriAnalysisReport& report)
 {
-    if (!report.mineMisses.isEmpty() || !frameState_.muriAnalysisReport.mineMisses.isEmpty())
-        frameState_.progressStatsCache = buildProgressStatsCache(frameState_.noteMarkers, report);
+    const bool updateMines = !report.mineMisses.isEmpty() || !frameState_.playbackMineContacts().isEmpty();
     frameState_.muriAnalysisReport = report;
+    if (updateMines) frameState_.progressStatsCache = buildProgressStatsCache(frameState_);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();
 }
 
 void VideoExportQuickRenderBackend::setMuriRenderOptions(const MuriRenderOptions& options)
 {
+    const bool changed = frameState_.muriRenderOptions.renderMode != options.renderMode;
     frameState_.muriRenderOptions = options;
+    if (changed && !frameState_.muriAnalysisReport.mineMisses.isEmpty())
+        frameState_.progressStatsCache = buildProgressStatsCache(frameState_);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();
 }

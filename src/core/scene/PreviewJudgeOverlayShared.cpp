@@ -1,6 +1,7 @@
 #include "core/scene/PreviewJudgeOverlayShared.h"
 
 #include "core/analysis/MuriConfig.h"
+#include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSceneMath.h"
 #include "core/chart/model/TimelineData.h"
 #include "core/chart/alpha/AlphaPath.h"
@@ -51,12 +52,13 @@ QString slideHeadEventKey(const TimelineNoteMarker& marker)
         .arg(marker.eachGroupId);
 }
 
-bool mineHitBy(const MuriAnalysisReport& report, const TimelineNoteMarker& marker, double second, bool track)
+bool mineHitBy(const PreviewFrameState& state, const TimelineNoteMarker& marker, double second, bool track)
 {
-    if (report.mineMisses.isEmpty()) return false;
+    const auto& contacts = state.playbackMineContacts();
+    if (contacts.isEmpty()) return false;
     const auto key = !track && marker.headMine ? slideHeadEventKey(marker) : makeMarkerAnalysisKey(marker);
-    const auto hit = report.mineMisses.constFind(key);
-    return hit != report.mineMisses.cend() && second >= *hit;
+    const auto hit = contacts.constFind(key);
+    return hit != contacts.cend() && second >= *hit;
 }
 
 qreal chartReviewSlideJudgeSecond(const TimelineNoteMarker& marker)

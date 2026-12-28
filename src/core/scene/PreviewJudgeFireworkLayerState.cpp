@@ -171,7 +171,7 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
     qreal latestTriggerSecond = -1.0;
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
-        if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
+        if ((marker.isMine || marker.headMine) && mineHitBy(state, marker, state.playheadSeconds)) continue;
         const auto trigger = fireworkTriggerSecond(marker);
         if (!trigger) continue;
         if ((marker.type == u"touch" || marker.type == u"touch_hold")

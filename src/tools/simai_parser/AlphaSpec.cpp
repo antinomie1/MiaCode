@@ -46,6 +46,19 @@ int main(int argc, char** argv)
                "SHOWJUDGETEXT must preserve the grade of a blocked Touch");
     }
 
+    {
+        using namespace miacode::preview::scene;
+        PreviewFrameState frame;
+        frame.noteMarkers = SimaiParser::parseForTimeline(QStringLiteral("(120){4}1m/1,E")).noteMarkers;
+        frame.muriAnalysisReport = MuriAnalyzer::analyze(frame.noteMarkers);
+        stats.rebuild(frame.noteMarkers, frame.playbackMineContacts());
+        expect(frame.muriAnalysisReport.mineMisses.size() == 1 && stats.hudStatsAt(1).combo == 2,
+               "classic autoplay avoids the mine without hiding a physical contact from analysis");
+        frame.muriRenderOptions.renderMode = RenderMode::MaimuriDxStyle;
+        stats.rebuild(frame.noteMarkers, frame.playbackMineContacts());
+        expect(stats.hudStatsAt(1).judgments.miss == 1, "a simulated press in the mine window is a miss");
+    }
+
     const auto fake = SimaiParser::validateSyntax(QStringLiteral(
         "(120){4}<FAKE*True>1/1/1/2h[4:1]/Chf[4:1]/3-7[4:1]/4w8[4:1],E"));
     expect(fake.ok && fake.noteMarkers.size() == 7, "FAKE must leave visual notes intact");

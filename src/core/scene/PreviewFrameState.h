@@ -272,6 +272,14 @@ struct PreviewFrameState {
     QVector<TimelineNoteMarker> noteMarkers;
     std::shared_ptr<const PreviewProgressStatsCache> progressStatsCache;
     MuriAnalysisReport muriAnalysisReport;
+    // Classic autoplay directly awards judgments without pressing sensors.
+    // Physical simulation still exposes mine contacts in the analysis panel
+    // and uses them for scoring in the sensor-driven rendering modes.
+    const QHash<QString, double>& playbackMineContacts() const
+    {
+        static const QHash<QString, double> noContacts;
+        return muriRenderOptions.renderMode == RenderMode::Native ? noContacts : muriAnalysisReport.mineMisses;
+    }
     MuriRenderOptions muriRenderOptions;
     PreviewMediaFrameState media;
     PreviewAssetState assets;

@@ -135,7 +135,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         const TimelineNoteMarker& marker = usesPreparedDrawOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
-        if (marker.trackMine && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds, true)) continue;
+        if (marker.trackMine && mineHitBy(state, marker, state.playheadSeconds, true)) continue;
         const double slideSecond = alphaSlideSecond(state, marker);
         if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::SlideStar);
         if (marker.headlessImmediate && slideSecond < marker.slideTraceSecond) continue;
