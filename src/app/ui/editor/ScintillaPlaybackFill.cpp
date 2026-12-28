@@ -424,13 +424,19 @@ QSGNode* ScintillaPlaybackFill::updatePaintNode(QSGNode* old, UpdatePaintNodeDat
         root->layoutRevision = d.layoutRevision;
     }
     ++root->frame;
+    FillRowNode* previous = nullptr;
     for (const auto& row : d.rows) {
         const auto& span = d.timeline->span(row.span);
         auto*& node = root->nodes[row.begin];
         if (!node) {
             node = new FillRowNode(window(), row, span.slide);
-            root->appendChildNode(node);
+            // The star can overlap the tint on the following wrapped row.
+            // Reinsert returning rows in text order, even when the lower
+            // rows stayed on screen and kept their nodes.
+            if (previous) root->insertChildNodeAfter(node, previous);
+            else root->prependChildNode(node);
         }
+        previous = node;
         node->lastFrame = root->frame;
         node->apply(row, span, d.second);
     }
