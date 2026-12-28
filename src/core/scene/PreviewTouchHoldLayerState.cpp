@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTouchHoldLayerState.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
@@ -40,7 +41,9 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
     fanBuckets[3].reserve(markers.size());
     pointBucket.reserve(markers.size());
 
-    const auto appendToBucket = [](
+    AlphaVisual visual;
+    QPointF origin;
+    const auto appendToBucket = [&visual, &origin, &state](
                                     QVector<PreviewSpriteDescriptor>& bucket,
                                     const QImage* image,
                                     const QPointF& center,
@@ -63,6 +66,13 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
         sprite.opacity = opacity;
         sprite.effect = effect;
         sprite.cacheable = cacheable;
+        if (state.alphaScene) {
+            QTransform transform;
+            transform.rotate(-visual.angle);
+            transform.scale(visual.sizeX, visual.sizeY);
+            sprite.center = origin + transform.map(sprite.center - origin);
+            applyAlphaVisual(sprite, visual);
+        }
         bucket.append(sprite);
     };
 
@@ -89,9 +99,10 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
             continue;
         }
 
-        const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
+        const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
+            : static_cast<qreal>(state.playheadSeconds - marker.second);
         const qreal holdDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.second));
-        const PreviewTouchTiming touchTiming = markerTouchTiming(marker.hsMultiplier);
+        const PreviewTouchTiming touchTiming = markerTouchTiming(state.alphaScene ? 1. : marker.hsMultiplier);
         if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= holdDuration) {
             continue;
         }
@@ -137,6 +148,10 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
         }
 
         const QPointF point = mapLogicalPointToRect(marker.touchPoint, playfieldRect);
+        if (state.alphaScene) {
+            visual = alphaVisual(state, marker);
+            origin = point;
+        }
         qreal alpha = 1.0;
         qreal logicalOffset = kTouchHoldClosedOffset;
         if (deltaSeconds < 0.0) {
@@ -198,7 +213,10 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
                 arc.height = borderHeight;
                 arc.startDegrees = 90.0;
                 arc.sweepDegrees = -progress * 360.0;
-                arc.opacity = 1.0;
+                arc.opacity = visual.opacity;
+                arc.width *= visual.sizeX;
+                arc.height *= visual.sizeY;
+                arc.startDegrees += visual.angle;
                 arc.cacheable = true;
                 layerState.arcs.append(arc);
             }

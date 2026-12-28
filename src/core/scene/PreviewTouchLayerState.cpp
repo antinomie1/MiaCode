@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTouchLayerState.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
@@ -32,8 +33,9 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         if (marker.type != QLatin1String("touch")) {
             continue;
         }
-        const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
-        const PreviewTouchTiming touchTiming = markerTouchTiming(marker.hsMultiplier);
+        const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
+            : static_cast<qreal>(state.playheadSeconds - marker.second);
+        const PreviewTouchTiming touchTiming = markerTouchTiming(state.alphaScene ? 1. : marker.hsMultiplier);
         if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= 0.0) {
             continue;
         }
@@ -48,7 +50,9 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
     }
 
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
-    const auto appendSprite = [&layerState](
+    AlphaVisual visual;
+    QPointF origin;
+    const auto appendSprite = [&layerState, &visual, &origin, &state](
                                   const QImage* image,
                                   const QPointF& center,
                                   qreal width,
@@ -70,6 +74,15 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         sprite.opacity = opacity;
         sprite.effect = effect;
         sprite.cacheable = cacheable;
+        if (state.alphaScene) {
+            QTransform transform;
+            transform.rotate(-visual.angle);
+            transform.scale(visual.sizeX, visual.sizeY);
+            sprite.center = origin + transform.map(sprite.center - origin);
+            auto part = visual;
+            if (qRound(rotation / 90) % 2 != 0) std::swap(part.sizeX, part.sizeY);
+            applyAlphaVisual(sprite, part);
+        }
         layerState.sprites.append(sprite);
     };
 
@@ -81,8 +94,9 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         if (qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y())) {
             continue;
         }
-        const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
-        const PreviewTouchTiming touchTiming = markerTouchTiming(marker.hsMultiplier);
+        const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
+            : static_cast<qreal>(state.playheadSeconds - marker.second);
+        const PreviewTouchTiming touchTiming = markerTouchTiming(state.alphaScene ? 1. : marker.hsMultiplier);
         if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= 0.0) {
             continue;
         }
@@ -109,6 +123,10 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         const bool cornerImageCacheable = true;
 
         const QPointF point = mapLogicalPointToRect(marker.touchPoint, playfieldRect);
+        if (state.alphaScene) {
+            visual = alphaVisual(state, marker);
+            origin = point;
+        }
         const qreal alpha =
             touchPreHitAlpha(deltaSeconds, touchTiming.durationSeconds, touchTiming.showDurationSeconds);
         const qreal logicalOffset = touchLogicalOffsetForDelta(

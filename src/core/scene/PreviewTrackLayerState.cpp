@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTrackLayerState.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
@@ -117,11 +118,6 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         : kPreviewSlideTrackTrimMode;
 
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
-    // Per-marker slide-track timing: hsMultiplier scales tapFlowSpeed.
-    const auto markerTrackTiming = [&state](double hsMultiplier) {
-        return previewSlideTrackTimingForEffectiveFlowSpeed(
-            static_cast<qreal>(state.render.tapFlowSpeed * hsMultiplier));
-    };
     MarkerMuriStateLookup slideFallbackStateByBaseKey;
     bool fallbackReady = false;
     const auto markerMuriState = [&](const TimelineNoteMarker& marker) -> const MarkerMuriState* {
@@ -130,7 +126,8 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                                   slideFallbackStateByBaseKey, fallbackReady, marker);
     };
 
-    const auto appendSprite = [&layerState, &playfieldRect, canvasScale](
+    AlphaVisual visual;
+    const auto appendSprite = [&layerState, &playfieldRect, canvasScale, &state, &visual](
                                   const QImage* image,
                                   const QPointF& logicalPoint,
                                   qreal rotationDegrees,
@@ -153,6 +150,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         sprite.opacity = opacity;
         sprite.effect = effect;
         sprite.cacheable = cacheable;
+        if (state.alphaScene) applyAlphaVisual(sprite, visual);
         layerState.sprites.append(sprite);
     };
 
@@ -165,7 +163,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             return PreviewAnimatedSpriteEffect::None;
         }
         const qreal brightStartSecond =
-            static_cast<qreal>(m.second) - markerTrackTiming(m.hsMultiplier).fullBrightLeadInSeconds;
+            static_cast<qreal>(m.second) - alphaTrackTiming(state, m).fullBrightLeadInSeconds;
         return state.playheadSeconds >= brightStartSecond
             ? PreviewAnimatedSpriteEffect::BreakAnimate
             : PreviewAnimatedSpriteEffect::None;
@@ -246,16 +244,18 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         const TimelineNoteMarker& marker = usesPreparedDrawOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
+        const double slideSecond = alphaSlideSecond(state, marker);
+        if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::Slide);
         if (marker.type == QLatin1String("slide")) {
             if (!state.muriRenderOptions.showSlideTracks) {
                 continue;
             }
-            const PreviewSlideTrackTiming trackTiming = markerTrackTiming(marker.hsMultiplier);
+            const PreviewSlideTrackTiming trackTiming = alphaTrackTiming(state, marker);
             // A track can start before chart time zero. Its geometry and
             // visibility window determine whether it can be rendered.
             if (marker.slideTrackAreaPoints.isEmpty()
-                || state.playheadSeconds < marker.second - trackTiming.appearLeadInSeconds
-                || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond)) {
+                || slideSecond < marker.second - trackTiming.appearLeadInSeconds
+                || (marker.endSecond > marker.slideTraceSecond && slideSecond >= marker.endSecond)) {
                 continue;
             }
 
@@ -271,10 +271,10 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 const MarkerMuriState* muriState = markerMuriState(marker);
                 if (muriState != nullptr && !muriState->slideSegments.isEmpty()) {
                     qreal opacity = 1.0;
-                    if (state.playheadSeconds < marker.slideTraceSecond) {
+                    if (slideSecond < marker.slideTraceSecond) {
                         opacity = sampleSlideTrackPreTraceOpacity(
                             static_cast<qreal>(marker.second),
-                            static_cast<qreal>(state.playheadSeconds),
+                            static_cast<qreal>(slideSecond),
                             trackTiming.appearLeadInSeconds,
                             trackTiming.fullBrightLeadInSeconds
                         );
@@ -295,7 +295,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                                 const QVector<MuriCheckpointState>& checkpoints = segmentState.areaCheckpoints.value(areaIndex);
                                 if (checkpoints.isEmpty()) {
                                     if (segmentState.completedSecond >= 0.0
-                                        && state.playheadSeconds >= segmentState.completedSecond - 1e-6) {
+                                        && slideSecond >= segmentState.completedSecond - 1e-6) {
                                         continue;
                                     }
                                     appendSlideArea(
@@ -312,7 +312,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                                     continue;
                                 }
 
-                                const int passed = passedCheckpointCount(checkpoints, state.playheadSeconds);
+                                const int passed = passedCheckpointCount(checkpoints, slideSecond);
                                 if (passed >= checkpoints.size()) {
                                     continue;
                                 }
@@ -338,7 +338,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
 
                     appendDxSlideRuntimeAreas(opacity);
 
-                    const qreal flashOpacity = muriFlashOpacity(muriState->flashSecond, state.playheadSeconds);
+                    const qreal flashOpacity = muriFlashOpacity(muriState->flashSecond, slideSecond);
                     if (flashOpacity > 0.0) {
                         appendDxSlideRuntimeAreas(flashOpacity);
                     }
@@ -352,10 +352,10 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             int removedArrowCount = 0;
             qreal startProportion = 0.0;
             qreal opacity = 1.0;
-            if (state.playheadSeconds < marker.slideTraceSecond) {
+            if (slideSecond < marker.slideTraceSecond) {
                 opacity = sampleSlideTrackPreTraceOpacity(
                     static_cast<qreal>(marker.second),
-                    static_cast<qreal>(state.playheadSeconds),
+                    static_cast<qreal>(slideSecond),
                     trackTiming.appearLeadInSeconds,
                     trackTiming.fullBrightLeadInSeconds
                 );
@@ -367,7 +367,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                        && marker.slideSegmentShootSeconds.size() == marker.slideSegmentDurations.size()
                        && marker.slideTrackAreaPoints.size() == marker.slideSegmentDurations.size()) {
                 for (int i = marker.slideSegmentShootSeconds.size() - 1; i >= 0; --i) {
-                    if (state.playheadSeconds >= marker.slideSegmentShootSeconds[i]) {
+                    if (slideSecond >= marker.slideSegmentShootSeconds[i]) {
                         startSegment = i;
                         break;
                     }
@@ -376,7 +376,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 const qreal duration = qMax<qreal>(0.001, marker.slideSegmentDurations.value(startSegment));
                 startProportion = qBound<qreal>(
                     0.0,
-                    static_cast<qreal>((state.playheadSeconds - marker.slideSegmentShootSeconds[startSegment]) / duration),
+                    static_cast<qreal>((slideSecond - marker.slideSegmentShootSeconds[startSegment]) / duration),
                     1.0
                 );
                 const int areaCount = marker.slideTrackAreaPoints[startSegment].size();
@@ -400,7 +400,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 qreal eraseSegmentProportion = 0.0;
                 previewSlideStarSegment(
                     marker,
-                    state.playheadSeconds,
+                    slideSecond,
                     marker.slideTrackAreaPoints.size(),
                     &eraseSegment,
                     &eraseSegmentProportion
@@ -414,7 +414,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                 const qreal totalDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
                 const qreal totalProportion = qBound<qreal>(
                     0.0,
-                    static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / totalDuration),
+                    static_cast<qreal>((slideSecond - marker.slideTraceSecond) / totalDuration),
                     1.0
                 );
                 const int totalArrowCount = totalSlideTrackArrowCount(marker.slideTrackAreaPoints);
@@ -516,10 +516,10 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         if (!state.muriRenderOptions.showSlideTracks) {
             continue;
         }
-        const PreviewSlideTrackTiming trackTiming = markerTrackTiming(marker.hsMultiplier);
+        const PreviewSlideTrackTiming trackTiming = alphaTrackTiming(state, marker);
         if (marker.wifiTrackAreaPoints.isEmpty()
-            || state.playheadSeconds < marker.second - trackTiming.appearLeadInSeconds
-            || (marker.endSecond > marker.slideTraceSecond && state.playheadSeconds >= marker.endSecond)) {
+            || slideSecond < marker.second - trackTiming.appearLeadInSeconds
+            || (marker.endSecond > marker.slideTraceSecond && slideSecond >= marker.endSecond)) {
             continue;
         }
 
@@ -528,10 +528,10 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
         qreal startProportion = 0.0;
         int removedArrowCount = 0;
         const MarkerMuriState* muriState = markerMuriState(marker);
-        if (state.playheadSeconds < marker.slideTraceSecond) {
+        if (slideSecond < marker.slideTraceSecond) {
             opacity = sampleSlideTrackPreTraceOpacity(
                 static_cast<qreal>(marker.second),
-                static_cast<qreal>(state.playheadSeconds),
+                static_cast<qreal>(slideSecond),
                 trackTiming.appearLeadInSeconds,
                 trackTiming.fullBrightLeadInSeconds
             );
@@ -542,7 +542,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             const qreal totalDuration = qMax<qreal>(0.001, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
             startProportion = qBound<qreal>(
                 0.0,
-                static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / totalDuration),
+                static_cast<qreal>((slideSecond - marker.slideTraceSecond) / totalDuration),
                 1.0
             );
             if (trimMode == PreviewSlideTrackTrimMode::AreaImmediate) {
@@ -583,17 +583,17 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
                         currentWifiLaneAreaIndexAt(
                             muriState->wifiLaneProgressSeconds.value(laneIndex),
                             muriState->wifiLaneAreas.value(laneIndex),
-                            state.playheadSeconds
+                            slideSecond
                         ),
                         totalAreaCount
                     )
                 );
             }
             const bool padCPassed = !state.muriRenderOptions.wifiNeedC
-                || (muriState->wifiPadCSecond >= 0.0 && state.playheadSeconds >= muriState->wifiPadCSecond - 1e-6);
+                || (muriState->wifiPadCSecond >= 0.0 && slideSecond >= muriState->wifiPadCSecond - 1e-6);
             if (padCPassed
                 && muriState->wifiCompletedSecond >= 0.0
-                && state.playheadSeconds >= muriState->wifiCompletedSecond - 1e-6) {
+                && slideSecond >= muriState->wifiCompletedSecond - 1e-6) {
                 startRuntimeAreaIndex = totalAreaCount;
             }
             if (!padCPassed && totalAreaCount > 0) {

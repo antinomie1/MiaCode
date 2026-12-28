@@ -1,3 +1,5 @@
+#include "core/scene/AlphaVisual.h"
+#include <QScopeGuard>
 #include "core/scene/PreviewGuideLayerState.h"
 
 #include "core/scene/PreviewJudgeOverlayShared.h"
@@ -67,13 +69,14 @@ void appendConcentricGuide(
     qreal distance,
     qreal sourceRadius,
     qreal angleDegrees,
-    const QRectF& playfieldRect
+    const QRectF& playfieldRect,
+    bool customRadius = false
 )
 {
     if (distance <= 0.0 || sourceRadius <= 0.0) {
         return;
     }
-    const qreal guideRadius = distance < miacode::preview::scene::kLogicalDistanceTap
+    const qreal guideRadius = customRadius ? distance : distance < miacode::preview::scene::kLogicalDistanceTap
         ? miacode::preview::scene::kLogicalDistanceTap
         : qMin(distance, miacode::preview::scene::kLogicalDistanceEdge);
     appendGuideSprite(
@@ -144,6 +147,15 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
 
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
+        const int first = sprites.size();
+        const auto guideStyle = qScopeGuard([&] {
+            if (!state.alphaScene || first == sprites.size()) return;
+            const auto visual = alphaVisual(state, marker);
+            for (int i = first; i < sprites.size(); ++i) {
+                sprites[i].opacity *= visual.opacity;
+                sprites[i].tint = visual.color;
+            }
+        });
         if (marker.type == QLatin1String("tap") || marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) {
             const bool slideHeadStar = marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi");
             if (slideHeadStar && !marker.hasHeadStar) {
@@ -158,8 +170,9 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             }
             const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
             const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-            const TapApproachSample approach = tapApproachWith(tapTiming, deltaSeconds);
-            if (state.playheadSeconds > marker.second || approach.scale <= 0.0) {
+            const TapApproachSample approach = state.alphaScene
+                ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
+            if (deltaSeconds > (marker.fakeHead ? .15 : 0.) || approach.scale <= 0.0) {
                 continue;
             }
             if (slideHeadStar && !markers.usesPreparedLayer()) {
@@ -172,10 +185,10 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             appendConcentricGuide(
                 &sprites,
                 selectTapNoteGuideImage(state.skin, marker, state.render.useMineSkin),
-                approach.distance,
+                qAbs(approach.distance),
                 kNoteGuideSourceRadius,
                 laneRotationDegrees(marker.lane),
-                playfieldRect
+                playfieldRect, bool(state.alphaScene)
             );
             const bool inEachGroup = slideHeadStar ? marker.headEach : marker.isEach;
             if (inEachGroup) {
@@ -189,21 +202,23 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             // Hold guides take the HS magnitude (never reverse), matching the
             // head layer's per-type sign policy.
             const PreviewTapTiming tapTiming = markerTapTiming(qAbs(marker.hsMultiplier));
-            const TapApproachSample approach = tapApproachWith(tapTiming, deltaSeconds);
+            const TapApproachSample approach = state.alphaScene
+                ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
             if (approach.scale <= 0.0) {
                 continue;
             }
             appendConcentricGuide(
                 &sprites,
                 selectTapNoteGuideImage(state.skin, marker, state.render.useMineSkin),
-                approach.distance,
+                qAbs(approach.distance),
                 kNoteGuideSourceRadius,
                 laneRotationDegrees(marker.lane),
-                playfieldRect
+                playfieldRect, bool(state.alphaScene)
             );
 
             const qreal deltaEndSeconds = static_cast<qreal>(state.playheadSeconds - marker.endSecond);
-            const TapApproachSample tailApproach = sampleHoldTailGuideApproach(deltaEndSeconds, tapTiming);
+            const TapApproachSample tailApproach = state.alphaScene
+                ? alphaRing(state, marker, true) : sampleHoldTailGuideApproach(deltaEndSeconds, tapTiming);
             if (tailApproach.scale > 0.0) {
                 const QPointF unit = laneUnitVector(marker.lane);
                 appendGuideSprite(
@@ -261,7 +276,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
         // first member's HS (typical author convention is uniform-HS
         // within an each-group).
         const PreviewTapTiming groupTapTiming = markerTapTiming(notes[0].marker->hsMultiplier);
-        const TapApproachSample approach = tapApproachWith(
+        const TapApproachSample approach = state.alphaScene ? alphaRing(state, *notes[0].marker) : tapApproachWith(
             groupTapTiming,
             static_cast<qreal>(state.playheadSeconds - notes[0].marker->second));
         if (approach.scale <= 0.0) {
@@ -289,14 +304,20 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             angleDegrees = laneRotationDegreesForIndex(midpoint) - laneRotationDegreesForIndex(sourceMidpoint);
         }
 
+        const int first = sprites.size();
         appendConcentricGuide(
             &sprites,
             lineImage,
-            approach.distance,
+            qAbs(approach.distance),
             sourceRadius,
             angleDegrees,
-            playfieldRect
+            playfieldRect, bool(state.alphaScene)
         );
+        if (state.alphaScene && sprites.size() > first) {
+            const auto visual = alphaVisual(state, *notes.front().marker);
+            sprites.last().tint = visual.color;
+            sprites.last().opacity *= visual.opacity;
+        }
     };
 
     for (auto it = eachGroupsById.cbegin(); it != eachGroupsById.cend(); ++it) {

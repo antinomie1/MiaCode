@@ -183,6 +183,8 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewFrameState.h
         src/core/scene/PreviewGuideLayerState.cpp
         src/core/scene/PreviewGuideLayerState.h
+        src/core/scene/AlphaVisual.cpp
+        src/core/scene/AlphaVisual.h
         src/core/scene/PreviewHeadLayerState.cpp
         src/core/scene/PreviewHeadLayerState.h
         src/core/scene/PreviewHudState.cpp

@@ -1,3 +1,5 @@
+#include "core/scene/AlphaVisual.h"
+#include <optional>
 #include "preview/quick_scene/PreviewQuickSceneRoot.h"
 
 #include "common/DebugOptions.h"
@@ -1002,6 +1004,24 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         return root;
     }
     textures->beginFrame();
+
+    // Project effects onto a frame-local copy. Pausing and seeking never
+    // mutate the runtime snapshot or the user's preview settings.
+    std::optional<miacode::preview::scene::PreviewFrameState> alphaFrame;
+    if (!state->alphaEvents.isEmpty()) {
+        if (!alphaScene_ || alphaRevision_ != state->sceneContentRevision
+            || alphaTapSpeed_ != state->render.tapFlowSpeed || alphaTouchSpeed_ != state->render.touchFlowSpeed) {
+            alphaScene_ = miacode::preview::scene::prepareAlphaScene(*state);
+            alphaRevision_ = state->sceneContentRevision;
+            alphaTapSpeed_ = state->render.tapFlowSpeed;
+            alphaTouchSpeed_ = state->render.touchFlowSpeed;
+        }
+        alphaFrame.emplace(*state);
+        alphaFrame->alphaScene = alphaScene_;
+        state = &*alphaFrame;
+    } else {
+        alphaScene_.reset();
+    }
 
     const bool releaseStorage = preparedCache_.key().storageGeneration != state->sceneStorageGeneration;
     const bool cacheRebuilt = preparedCache_.sync(*state);

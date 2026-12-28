@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewHeadLayerState.h"
 
 #include "core/video/PreviewGameplayConfig.h"
@@ -371,7 +372,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             // same timing as the head. Per-type sign policy: holds take the
             // HS magnitude (never reverse), matching MajdataPlay's Math.Abs.
             const PreviewTapTiming tapTiming = markerTapTiming(qAbs(marker.hsMultiplier));
-            const TapApproachSample headApproach = tapApproachWith(tapTiming, deltaSeconds);
+            const TapApproachSample headApproach = state.alphaScene
+                ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
             if (headApproach.scale <= 0.0) {
                 continue;
             }
@@ -474,7 +476,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 );
             };
 
-            if (deltaSeconds < -tapTiming.flyDurationSeconds) {
+            if (!state.alphaScene && deltaSeconds < -tapTiming.flyDurationSeconds) {
                 const QPointF logicalPoint(
                     kLogicalCanvasCenter + unit.x() * kLogicalDistanceTap,
                     kLogicalCanvasCenter + unit.y() * kLogicalDistanceTap
@@ -485,7 +487,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             }
 
             const qreal distance = headApproach.distance;
-            const qreal distanceEnd = tapApproachWith(tapTiming, deltaEndSeconds).distance;
+            const qreal distanceEnd = state.alphaScene ? alphaRing(state, marker, true).distance
+                : tapApproachWith(tapTiming, deltaEndSeconds).distance;
             const QPointF logicalHead(
                 kLogicalCanvasCenter + unit.x() * distance,
                 kLogicalCanvasCenter + unit.y() * distance
@@ -496,8 +499,22 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             );
             const QPointF logicalCenter = (logicalHead + logicalTail) * 0.5;
             const QPointF centerPoint = mapLogicalPointToRect(logicalCenter, playfieldRect);
-            const int lineLength = qMax(0, qRound(distance - distanceEnd));
-            appendHoldStripSlices(centerPoint, lineLength, 1.0);
+            const int lineLength = qMax(0, qRound(state.alphaScene ? qAbs(distance - distanceEnd) : distance - distanceEnd));
+            const int first = layerState.sprites.size();
+            appendHoldStripSlices(centerPoint, lineLength, state.alphaScene ? headApproach.scale : 1.0);
+            if (state.alphaScene) {
+                const auto visual = alphaVisual(state, marker);
+                // Anchor stretch and rotation at the hit end, including all
+                // three slices of the long body.
+                const auto pivot = mapLogicalPointToRect(logicalHead, playfieldRect);
+                QTransform transform;
+                transform.rotate(-visual.angle);
+                for (int i = first; i < layerState.sprites.size(); ++i) {
+                    auto& sprite = layerState.sprites[i];
+                    sprite.center = pivot + transform.map((sprite.center - pivot) * visual.sizeY);
+                    applyAlphaVisual(sprite, visual);
+                }
+            }
             continue;
         }
 
@@ -529,11 +546,12 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         const bool headIsMine = slideLike ? marker.headMine : marker.isMine;
 
         const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
-        if (slideLike ? deltaSeconds >= 0.0 : deltaSeconds > 0.0) {
+        if (marker.fakeHead ? deltaSeconds > 0.15 : (slideLike ? deltaSeconds >= 0.0 : deltaSeconds > 0.0)) {
             continue;
         }
         const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-        const TapApproachSample approach = tapApproachWith(tapTiming, deltaSeconds);
+        const TapApproachSample approach = state.alphaScene
+            ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
         if (approach.scale <= 0.0) {
             continue;
         }
@@ -599,6 +617,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         qreal targetHeight = 0.0;
         qreal rotation = laneRotationDegrees(marker.lane);
         if (starMaterialHead) {
+            const double life = state.alphaScene ? marker.second - alphaAppearance(state, marker)
+                                                 : tapTiming.lifecycleDurationSeconds;
             const qreal baseWidth = (!state.skin.tapImage.isNull() ? state.skin.tapImage.width() * kSkinAssetScale : headImage->width() * kStarAssetScale)
                 * kSlideSpawnStarRelativeScale;
             const qreal baseHeight = (!state.skin.tapImage.isNull() ? state.skin.tapImage.height() * kSkinAssetScale : headImage->height() * kStarAssetScale)
@@ -608,8 +628,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             rotation = mirroredStarAngleDegrees(
                 laneRotationDegrees(marker.lane)
                 + (slideLike
-                    ? slideHeadFallRotationDegrees(marker, deltaSeconds, tapTiming.lifecycleDurationSeconds)
-                    : (marker.tapStarDouble ? tapDoubleStarRotationDegrees(deltaSeconds, tapTiming.lifecycleDurationSeconds) : 0.0))
+                    ? slideHeadFallRotationDegrees(marker, deltaSeconds, life)
+                    : (marker.tapStarDouble ? tapDoubleStarRotationDegrees(deltaSeconds, life) : 0.0))
             );
         } else {
             const qreal imageScale = canvasScale * approach.scale * kSkinAssetScale;
@@ -629,6 +649,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             headEffect,
             headImageCacheable
         );
+        if (state.alphaScene && !layerState.sprites.isEmpty())
+            applyAlphaVisual(layerState.sprites.last(), alphaVisual(state, marker));
     }
 
     return layerState;

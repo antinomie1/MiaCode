@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QPointF>
 #include <QRectF>
 #include <QVector>
@@ -20,6 +21,7 @@ struct PreviewSpriteDescriptor {
     QRectF sourceRect;
     PreviewAnimatedSpriteEffect effect = PreviewAnimatedSpriteEffect::None;
     bool cacheable = true;
+    QColor tint;
 };
 
 using PreviewSpriteDescriptors = QVector<PreviewSpriteDescriptor>;

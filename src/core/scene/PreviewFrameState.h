@@ -23,6 +23,8 @@
 
 namespace miacode::preview::scene {
 
+class AlphaScene;
+struct AlphaDisplayFrame;
 class PreviewStandardFireworkEffect;
 
 struct PreviewSkinAssets {
@@ -256,6 +258,8 @@ struct PreviewRenderState {
 
 struct PreviewFrameState {
     PreviewHudFontSettings hudFontSettings;
+    std::shared_ptr<const AlphaScene> alphaScene;
+    std::shared_ptr<const AlphaDisplayFrame> alphaDisplay;
     QVector<miacode::alpha::Event> alphaEvents;
     QString chartDirectory;
     QVector<TimelineNoteMarker> noteMarkers;

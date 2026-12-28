@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewSlideMotionLayerState.h"
 
 #include "core/scene/PreviewAnimatedSpriteHelpers.h"
@@ -97,7 +98,8 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
     }
 
     const qreal canvasScale = playfieldRect.width() / kLogicalCanvasSize;
-    const auto appendSprite = [&layerState, &playfieldRect, canvasScale](
+    AlphaVisual visual;
+    const auto appendSprite = [&layerState, &playfieldRect, canvasScale, &state, &visual](
                                   const QImage* image,
                                   const QPointF& logicalPoint,
                                   qreal angleDegrees,
@@ -121,6 +123,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         sprite.opacity = imageOpacity;
         sprite.effect = effect;
         sprite.cacheable = cacheable;
+        if (state.alphaScene) applyAlphaVisual(sprite, visual);
         layerState.sprites.append(sprite);
     };
 
@@ -131,6 +134,9 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         const TimelineNoteMarker& marker = usesPreparedDrawOrder
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
+        const double slideSecond = alphaSlideSecond(state, marker);
+        if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::SlideStar);
+        if (marker.headlessImmediate && slideSecond < marker.slideTraceSecond) continue;
         if (marker.type != QLatin1String("slide") && marker.type != QLatin1String("wifi")) {
             continue;
         }
@@ -143,7 +149,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         if ((slideMarker && marker.slideSegmentPoints.isEmpty()) || (!slideMarker && marker.wifiLanePoints.isEmpty())) {
             continue;
         }
-        if (state.playheadSeconds < marker.second || state.playheadSeconds > marker.endSecond) {
+        if (slideSecond < marker.second || slideSecond > marker.endSecond) {
             continue;
         }
 
@@ -163,7 +169,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             qreal imageScale = kStarAssetScale;
             qreal imageOpacity = 1.0;
 
-            if (state.playheadSeconds < marker.slideTraceSecond) {
+            if (slideSecond < marker.slideTraceSecond) {
                 const QVector<QPointF>& points = marker.slideSegmentPoints.constFirst();
                 const QVector<double>& angles = marker.slideSegmentAngles.constFirst();
                 if (points.isEmpty()) {
@@ -175,7 +181,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
                     const qreal waitDuration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.slideTraceSecond - marker.second));
                     const qreal waitT = qBound<qreal>(
                         0.0,
-                        static_cast<qreal>((state.playheadSeconds - marker.second) / waitDuration),
+                        static_cast<qreal>((slideSecond - marker.second) / waitDuration),
                         1.0
                     );
                     const qreal startScale = slideStartupStarInitialScale(state.skin, *renderImage);
@@ -189,7 +195,7 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
                 qreal proportion = 1.0;
                 previewSlideStarSegment(
                     marker,
-                    state.playheadSeconds,
+                    slideSecond,
                     marker.slideSegmentPoints.size(),
                     &segmentIndex,
                     &proportion
@@ -218,13 +224,13 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
         qreal imageScale = kStarAssetScale;
         qreal imageOpacity = 1.0;
         qreal proportion = 0.0;
-        const bool waiting = state.playheadSeconds < marker.slideTraceSecond;
+        const bool waiting = slideSecond < marker.slideTraceSecond;
         if (waiting) {
             if (!marker.headlessImmediate) {
                 const qreal waitDuration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.slideTraceSecond - marker.second));
                 const qreal waitT = qBound<qreal>(
                     0.0,
-                    static_cast<qreal>((state.playheadSeconds - marker.second) / waitDuration),
+                    static_cast<qreal>((slideSecond - marker.second) / waitDuration),
                     1.0
                 );
                 const qreal startScale = slideStartupStarInitialScale(state.skin, *renderImage);
@@ -235,14 +241,14 @@ PreviewSlideMotionLayerState buildPreviewSlideMotionLayerState(
             const qreal duration = qMax<qreal>(kRenderDurationEpsilon, marker.slideSegmentDurations.constFirst());
             proportion = qBound<qreal>(
                 0.0,
-                static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / duration),
+                static_cast<qreal>((slideSecond - marker.slideTraceSecond) / duration),
                 1.0
             );
         } else if (marker.endSecond > marker.slideTraceSecond) {
             const qreal duration = qMax<qreal>(kRenderDurationEpsilon, static_cast<qreal>(marker.endSecond - marker.slideTraceSecond));
             proportion = qBound<qreal>(
                 0.0,
-                static_cast<qreal>((state.playheadSeconds - marker.slideTraceSecond) / duration),
+                static_cast<qreal>((slideSecond - marker.slideTraceSecond) / duration),
                 1.0
             );
         }

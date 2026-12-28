@@ -6,6 +6,8 @@ layout(location = 2) in float vWave;
 layout(location = 3) in float vAbsWave;
 layout(location = 4) in float vEffect;
 
+layout(location = 5) in vec3 vTint;
+
 layout(location = 0) out vec4 fragColor;
 
 layout(binding = 1) uniform sampler2D source;
@@ -30,6 +32,24 @@ vec4 sampleFootprintAverage(sampler2D tex, vec2 uv)
     return (c0 + c1 + c2 + c3) * 0.25;
 }
 
+// Adapted from MajdataViewAlpha NoteColorTint. Recolour chromatic detail,
+// retaining white edges and dark contours, including for a grey target.
+vec3 tintNote(vec3 original, vec3 target)
+{
+    float value = max(original.r, max(original.g, original.b));
+    float saturation = 1.0 - min(original.r, min(original.g, original.b)) / max(value, 0.0001);
+    float level = max(target.r, max(target.g, target.b));
+    float chroma = 1.0 - min(target.r, min(target.g, target.b)) / max(level, 0.0001);
+    float luma = dot(original, vec3(0.299, 0.587, 0.114));
+    float guard = smoothstep(0.04, 0.16, value);
+    float detail = 0.35 * (1.0 - level);
+    float brightness = clamp(value * level + detail * (value - 0.5), 0.0, 1.0);
+    vec3 hue = mix(vec3(1.0), target / max(level, 0.0001), saturation);
+    vec3 tint = mix(original, hue * brightness, guard * smoothstep(0.05, 0.25, saturation));
+    float grey = clamp(luma * level * 2.0 + detail * (luma - 0.5), 0.0, 1.0);
+    return mix(mix(original, vec3(grey), guard), tint, smoothstep(0.05, 0.20, chroma));
+}
+
 void main()
 {
     if (vOpacity <= 0.0) {
@@ -45,7 +65,9 @@ void main()
 
     vec3 color = texel.rgb / texel.a;
 
-    if (vEffect > 1.5) {
+    if (vEffect < 0.0) {
+        color = tintNote(color, vTint);
+    } else if (vEffect > 1.5) {
         float brightness = 0.95 + max(vWave * 0.65, 0.0);
         float contrast = 1.0 + min(vWave * -0.55, 0.0);
         color *= brightness;

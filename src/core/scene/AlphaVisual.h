@@ -1,0 +1,32 @@
+#pragma once
+
+#include "core/chart/alpha/AlphaNotes.h"
+#include "core/scene/PreviewOpacityCurves.h"
+
+#include <QColor>
+#include <memory>
+
+namespace miacode::preview::scene {
+
+struct PreviewFrameState;
+struct PreviewSpriteDescriptor;
+class AlphaScene;
+
+struct AlphaVisual {
+    QColor color;
+    double sizeX = 1, sizeY = 1, opacity = 1, angle = 0;
+};
+
+std::shared_ptr<const AlphaScene> prepareAlphaScene(const PreviewFrameState& state);
+double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaVisibleStart(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMarker& marker, bool tail = false);
+double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaTouchDelta(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+PreviewSlideTrackTiming alphaTrackTiming(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+double alphaSlideSecond(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+AlphaVisual alphaVisual(const PreviewFrameState& state, const TimelineNoteMarker& marker,
+                        alpha::Target component = alpha::Target::Global);
+void applyAlphaVisual(PreviewSpriteDescriptor& sprite, const AlphaVisual& visual);
+
+}  // namespace miacode::preview::scene

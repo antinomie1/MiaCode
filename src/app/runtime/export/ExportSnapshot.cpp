@@ -909,6 +909,7 @@ bool miacode::runtime::VideoExportHost::exportPreviewVideoFromCli(
     task.chartPath = session_.currentFilePath_;
     task.trackPath = session_.resolveDefaultTrackPath();
     task.skinDirectory = previewSkinDir;
+    task.alphaEvents = session_.state_.timeline_.latestAlphaEvents_;
     task.noteMarkers = session_.state_.timeline_.latestTimelineNoteMarkers_;
     task.muriAnalysisReport = session_.muriAnalysisReport_;
     task.muriRenderOptions = session_.muriRenderOptions_;

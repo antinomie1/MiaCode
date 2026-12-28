@@ -1,3 +1,4 @@
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 
 #include "common/DebugLog.h"
@@ -283,10 +284,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
         return previewTapTimingForEffectiveFlowSpeed(
             static_cast<qreal>(state.render.tapFlowSpeed * hsMultiplier));
     };
-    const auto markerTrackTiming = [&state](double hsMultiplier) {
-        return previewSlideTrackTimingForEffectiveFlowSpeed(
-            static_cast<qreal>(state.render.tapFlowSpeed * hsMultiplier));
-    };
     // Per-type sign policy: touch takes the HS magnitude (never reverses).
     const auto markerTouchTiming = [&state](double hsMultiplier) {
         return previewTouchTimingForEffectiveFlowSpeed(
@@ -306,7 +303,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
 
         const QString type = marker.type.toLower();
         const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-        const PreviewSlideTrackTiming trackTiming = markerTrackTiming(marker.hsMultiplier);
+        const PreviewSlideTrackTiming trackTiming = alphaTrackTiming(state, marker);
         const PreviewTouchTiming touchTiming = markerTouchTiming(marker.hsMultiplier);
         int headRepresentativeMarkerIndex = markerIndex;
         if ((type == QLatin1String("slide") || type == QLatin1String("wifi")) && marker.hasHeadStar) {
@@ -319,14 +316,14 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             appendPreparedMarkerEntry(
                 &guideLayer_,
                 markerIndex,
-                marker.second - tapTiming.lifecycleDurationSeconds,
-                marker.second
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
+                marker.second + (marker.fakeHead ? .15 : 0.)
             );
             appendPreparedMarkerEntry(
                 &headLayer_,
                 markerIndex,
-                marker.second - tapTiming.lifecycleDurationSeconds,
-                marker.second,
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
+                marker.second + (marker.fakeHead ? .15 : 0.),
                 headRepresentativeMarkerIndex
             );
             appendPreparedMarkerEntry(
@@ -342,13 +339,13 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             appendPreparedMarkerEntry(
                 &guideLayer_,
                 markerIndex,
-                marker.second - tapTiming.lifecycleDurationSeconds,
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
                 qMax(marker.second, marker.endSecond)
             );
             appendPreparedMarkerEntry(
                 &headLayer_,
                 markerIndex,
-                marker.second - tapTiming.lifecycleDurationSeconds,
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
                 qMax(marker.second, marker.endSecond),
                 headRepresentativeMarkerIndex
             );
@@ -366,15 +363,15 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 appendPreparedMarkerEntry(
                     &guideLayer_,
                     markerIndex,
-                    marker.second - tapTiming.lifecycleDurationSeconds,
-                    marker.second,
+                    state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
+                    marker.second + (marker.fakeHead ? .15 : 0.),
                     headRepresentativeMarkerIndex
                 );
                 appendPreparedMarkerEntry(
                     &headLayer_,
                     markerIndex,
-                    marker.second - tapTiming.lifecycleDurationSeconds,
-                    marker.second,
+                    state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
+                    marker.second + (marker.fakeHead ? .15 : 0.),
                     headRepresentativeMarkerIndex
                 );
                 appendPreparedMarkerEntry(
@@ -397,8 +394,8 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             appendPreparedMarkerEntry(
                 &touchLayer_,
                 markerIndex,
-                marker.second - touchTiming.durationSeconds,
-                marker.second
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - touchTiming.durationSeconds,
+                marker.second + (marker.fakeHead ? .15 : 0.)
             );
             appendPreparedMarkerEntry(
                 &touchJudgeLayer_,
@@ -423,7 +420,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             appendPreparedMarkerEntry(
                 &touchHoldLayer_,
                 markerIndex,
-                marker.second - touchTiming.durationSeconds,
+                state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - touchTiming.durationSeconds,
                 qMax(marker.second, marker.endSecond)
             );
             appendPreparedMarkerEntry(

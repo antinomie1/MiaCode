@@ -1,3 +1,5 @@
+#include "core/scene/AlphaVisual.h"
+#include "core/scene/PreviewFrameState.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/parser/SimaiParser.h"
@@ -54,6 +56,24 @@ int main(int argc, char** argv)
                && check.alphaEvents.size() == 3 && check.alphaEvents[0].subtitle.text == u"1, [ } > ||"
                && qAbs(check.alphaEvents[1].second - 4. / 256) < 1e-7
                && qAbs(check.alphaEvents[2].second - 6. / 256) < 1e-7, "transform shifted a command: " + variant);
+    }
+    {
+        using namespace miacode::preview::scene;
+        const auto motion = SimaiParser::parseForTimeline(QStringLiteral(
+            "(120){4}<SV*0.5><COLOR*FF0000>,<SV*0><ALPHAV*(0,1,4:1,linear)>,<SV*1>1,E"));
+        PreviewFrameState state;
+        state.alphaEvents = motion.alphaEvents;
+        state.noteMarkers = motion.noteMarkers;
+        state.alphaScene = prepareAlphaScene(state);
+        const auto& note = state.noteMarkers.front();
+        state.playheadSeconds = .75;
+        const auto middle = alphaRing(state, note);
+        const auto look = alphaVisual(state, note);
+        expect(look.color == QColor(Qt::red) && qAbs(look.opacity - .5) < 1e-6, "live alpha and frozen RGB");
+        state.playheadSeconds = .95;
+        expect(alphaRing(state, note).distance == middle.distance, "zero SV stops motion");
+        state.playheadSeconds = .75;
+        expect(alphaVisual(state, note).opacity == look.opacity, "seek is a function of chart time");
     }
     return failures ? 1 : 0;
 }

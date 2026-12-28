@@ -155,6 +155,10 @@ private:
     // sprites sit below notes/judge-text as in MajdataPlay.
     PreviewQuickChartReviewLayer chartReviewShapeLayer_;
     PreviewQuickMaimuriDxJudgeLayer maimuriDxJudgeShapeLayer_;
+    std::shared_ptr<const miacode::preview::scene::AlphaScene> alphaScene_;
+    quint64 alphaRevision_ = 0;
+    double alphaTapSpeed_ = 0;
+    double alphaTouchSpeed_ = 0;
     miacode::preview::scene::PreviewPreparedSceneCache preparedCache_;
     std::optional<miacode::preview::scene::PreviewNoteMarkerSpan> cachedNoteMarkerSpan_;
     miacode::preview::scene::PreviewLayerWindowCursor muriPadCursor_;

@@ -107,6 +107,14 @@ QPointF rotateLocalPoint(const QPointF& point, qreal degrees)
     );
 }
 
+// Negative values carry exact RGB24 in the existing float attribute. This
+// keeps the vertex layout, atlas and batch boundaries of ordinary charts.
+float spriteEffect(const PreviewSpriteDescriptor& sprite)
+{
+    if (!sprite.tint.isValid()) return float(sprite.effect);
+    return -float(1u + (sprite.tint.rgb() & 0xffffffu));
+}
+
 void writeSpriteVertices(
     PreviewQuickSpriteVertex* vertices,
     int baseIndex,
@@ -135,7 +143,7 @@ void writeSpriteVertices(
     const float topV = static_cast<float>(uvRect.top());
     const float bottomV = static_cast<float>(uvRect.top() + uvRect.height());
     const float opacity = static_cast<float>(sprite.opacity);
-    const float effect = static_cast<float>(sprite.effect);
+    const float effect = spriteEffect(sprite);
 
     vertices[baseIndex + 0] = {static_cast<float>(topLeft.x()), static_cast<float>(topLeft.y()), leftU, topV, opacity, effect};
     vertices[baseIndex + 1] = {static_cast<float>(topRight.x()), static_cast<float>(topRight.y()), rightU, topV, opacity, effect};
@@ -318,7 +326,7 @@ bool buildRepeatedRun(
     for (int index = 0; index < repetition.period; ++index) {
         const auto& sprite = sprites[first + index];
         if (sprite.image == nullptr || sprite.image->isNull() || sprite.width <= 0 || sprite.height <= 0
-            || sprite.opacity <= 0 || !sprite.cacheable) return false;
+            || sprite.opacity <= 0 || sprite.tint.isValid() || !sprite.cacheable) return false;
         const auto atlasIt = root.atlasRects.constFind(sprite.image->cacheKey());
         const bool usesAtlas = atlasTexture != nullptr && atlasIt != root.atlasRects.constEnd();
         QSGTexture* texture = usesAtlas ? atlasTexture : textures->textureForImage(*sprite.image);
@@ -768,7 +776,7 @@ QSGNode* buildPreviewSpriteNodeTree(
                                      float(sprite.center.y() + sine * x + cosine * y),
                                      float(uvRect.x() + point.x() * uvRect.width()),
                                      float(uvRect.y() + point.y() * uvRect.height()),
-                                     float(sprite.opacity), float(sprite.effect)};
+                                     float(sprite.opacity), spriteEffect(sprite)};
             }
         } else {
             writeSpriteVertices(run.vertices.data(), baseVertexIndex, sprite, uvRect);

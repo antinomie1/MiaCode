@@ -11,6 +11,8 @@ layout(location = 2) out float vWave;
 layout(location = 3) out float vAbsWave;
 layout(location = 4) out float vEffect;
 
+layout(location = 5) out vec3 vTint;
+
 layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
@@ -26,5 +28,7 @@ void main()
     vWave = wave;
     vAbsWave = absWave;
     vEffect = aEffect + effect * 0.0;
+    float rgb = -aEffect - 1.0;
+    vTint = mod(floor(rgb / vec3(65536.0, 256.0, 1.0)), 256.0) / 255.0;
     gl_Position = qt_Matrix * vec4(aPosition, 0.0, 1.0);
 }
