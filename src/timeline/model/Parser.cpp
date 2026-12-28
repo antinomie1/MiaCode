@@ -750,6 +750,14 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             index = close;
             continue;
         }
+        if (ch == u'~') {
+            const int end = miacode::alpha::decorationEnd(lineState->text, index);
+            if (end >= 0) {
+                token.append(lineState->text.mid(index, end - index + 1));
+                index = end;
+                continue;
+            }
+        }
         if (ch == QLatin1Char('/')) {
             flushToken();
             continue;

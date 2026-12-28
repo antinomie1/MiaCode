@@ -719,6 +719,7 @@ void PreviewRuntime::setNoteMarkers(const QVector<TimelineNoteMarker>& notes,
     frameState_.alphaEvents = events;
     frameState_.chartDirectory = chartPath.isEmpty() ? QString() : QFileInfo(chartPath).absolutePath();
     frameState_.noteMarkers = notes;
+    frameState_.setDecorations(frameState_.noteMarkers);
     // Keep the firework warm-up marker alive across marker refreshes until
     // it has actually been presented — otherwise a marker push that lands
     // between arming and the warm-up render would drop it (and updates
@@ -1175,6 +1176,7 @@ void PreviewRuntime::reset(bool releaseStorage)
             .arg(frameState_.chartTitle.size())
             .arg(frameState_.render.showChartInfoHud ? 1 : 0));
     const auto presentationMode = frameState_.media.presentationMode;
+    frameState_.hasNoteDecorations = false;
     frameState_.alphaEvents.clear();
     frameState_.chartDirectory.clear();
     if (releaseStorage) {

@@ -633,6 +633,24 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
         }
     }
 
+    if (token.contains(u"~[")) {
+        const auto inheritance = miacode::alpha::parseInheritance(token, state->second, state->bpm,
+                                                                  parseSlideWaitAndDuration);
+        if (!inheritance.error.isEmpty()) {
+            const int start = column + inheritance.offset;
+            appendTokenError(state, lineNumber, start, inheritance.error, start + inheritance.length - 1);
+            return;
+        }
+        const int first = state->result.noteMarkers.size();
+        parseToken(state, inheritance.baseToken, lineNumber, column, groupIndices);
+        for (int i = first; i < state->result.noteMarkers.size(); ++i) {
+            auto& marker = state->result.noteMarkers[i];
+            miacode::alpha::applyInheritance(marker, inheritance);
+            state->result.durationSeconds = qMax(state->result.durationSeconds, marker.endSecond);
+        }
+        return;
+    }
+
     if (miacode::alpha::isExtendedSlide(token)) {
         parseAlphaSlide(state, token, lineNumber, column, groupIndices);
         return;
@@ -1145,6 +1163,14 @@ SimaiParseResult parseInternal(
                 continue;
             }
 
+            if (ch == u'~') {
+                const int end = miacode::alpha::decorationEnd(line, i);
+                if (end >= 0) {
+                    token.append(line.mid(i, end - i + 1));
+                    i = end;
+                    continue;
+                }
+            }
             if (ch == QChar('/')) {
                 if (strictMode && i + 1 < line.size() && line.at(i + 1) == QChar('/')) {
                     flushToken(lineNumber);
@@ -1300,7 +1326,7 @@ SimaiParseResult parseInternal(
         }
     );
 
-    if (!state.result.alphaEvents.isEmpty() || streamCount > 0)
+    if (!state.result.alphaEvents.isEmpty() || streamCount > 0 || text.contains(u"~["))
         state.result.alphaSource = sourceText;
 
     QHash<int, QHash<qint64, QVector<int>>> slideTraceGroups;
@@ -1577,7 +1603,7 @@ QString localizeValidationDetail(QString detail, SimaiValidationLocale locale)
         return detail;
     }
     const bool japanese = locale == SimaiValidationLocale::Japanese;
-    const QString pathMessage = miacode::alpha::localizePathError(detail, japanese);
+    const QString pathMessage = miacode::alpha::localizeInheritanceError(detail, japanese);
     if (!pathMessage.isEmpty()) return pathMessage;
     const QString alphaMessage = miacode::alpha::localize(detail, japanese);
     if (!alphaMessage.isEmpty()) return alphaMessage;

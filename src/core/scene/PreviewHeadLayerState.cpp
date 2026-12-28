@@ -1,3 +1,4 @@
+#include "core/scene/AlphaCarrier.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewHeadLayerState.h"
 
@@ -399,6 +400,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             const PreviewAnimatedSpriteEffect holdEffect = marker.isBreak
                 ? PreviewAnimatedSpriteEffect::BreakAnimate
                 : (holdActive ? PreviewAnimatedSpriteEffect::HoldShine : PreviewAnimatedSpriteEffect::None);
+            if (const auto* custom = alphaImage(state, marker.headImagePath)) holdImage = custom;
             const QImage* renderHoldImage = holdImage;
             bool renderHoldImageCacheable = true;
             if (marker.isEx && !state.skin.holdExImage.isNull()) {
@@ -569,8 +571,10 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             continue;
         }
         const QImage* headImage = baseImage;
+        const auto* custom = alphaImage(state, marker.headImagePath);
+        if (custom) headImage = custom;
         bool headImageCacheable = true;
-        const bool showExOverlay = headEx && (!headIsMine || !state.render.useMineSkin);
+        const bool showExOverlay = !custom && headEx && (!headIsMine || !state.render.useMineSkin);
         if (starMaterialHead && showExOverlay) {
             const QImage& overlay = (doubleStarHead && !state.skin.starExDoubleImage.isNull())
                 ? state.skin.starExDoubleImage
@@ -633,8 +637,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             );
         } else {
             const qreal imageScale = canvasScale * approach.scale * kSkinAssetScale;
-            targetWidth = qMax<qreal>(1.0, qRound(headImage->width() * imageScale));
-            targetHeight = qMax<qreal>(1.0, qRound(headImage->height() * imageScale));
+            targetWidth = qMax<qreal>(1.0, qRound((custom ? baseImage : headImage)->width() * imageScale));
+            targetHeight = qMax<qreal>(1.0, qRound((custom ? baseImage : headImage)->height() * imageScale));
         }
 
         appendSprite(
@@ -653,6 +657,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             applyAlphaVisual(layerState.sprites.last(), alphaVisual(state, marker));
     }
 
+    appendAlphaCarriers(state, playfieldRect, layerState, renderAssetCache);
     return layerState;
 }
 

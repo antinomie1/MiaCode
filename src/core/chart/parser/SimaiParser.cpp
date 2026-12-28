@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/chart/parser/SimaiParser.h"
 
 #include "core/chart/alpha/AlphaNotes.h"
@@ -780,7 +781,7 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices)
         // no isEach/headEach/slideEach, not counted toward "is this an each?",
         // and no each-line connector is drawn to them. Matches MajdataPlay,
         // whose each calc is gated `!isMine`.
-        if (marker.isMine || marker.trackMine) {
+        if (marker.isMine || marker.trackMine || marker.borrowedPath) {
             continue;
         }
         (*noteMarkers)[index].eachGroupId = eachGroupId;

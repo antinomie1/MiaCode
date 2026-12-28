@@ -173,5 +173,26 @@ int main(int argc, char** argv)
             "(120){4}<SHAKE*(True,0.5,12,,0.2)>,<SHAKE*(True,0.5,12,30,8:1)>,E"));
         expect(shake.ok && shake.alphaEvents.size() == 2, "SHAKE with omitted and explicit angle");
     }
+    {
+        const auto chart = QStringLiteral(
+            "(120){4}1~[skin/tap.png]~[5-7[4:2]],1xh[2:1]~[1<5[4:2]],"
+            "E1~[4.8]/A5~[4.8]b,1~[img/star.png]-5~[img/arrow.png][4:2],E");
+        for (const auto& text : {chart, normalizeChartText(chart).text,
+                                  transformChartText(chart, ChartTransformOp::MirrorLeftRight)}) {
+            const auto parsed = SimaiParser::validateSyntax(text);
+            const auto& notes = parsed.noteMarkers;
+            expect(parsed.ok && notes.size() == 5 && notes[0].borrowedPath
+                       && notes[0].headImagePath == u"skin/tap.png" && notes[1].carrierHoldSeconds == 1.
+                       && notes[1].endSecond == 1.5 && notes[2].touchRadius == 4.8
+                       && notes[4].headImagePath == u"img/star.png" && notes[4].trackImagePath == u"img/arrow.png",
+                   "decorated notes must survive transforms: " + text);
+            expect(miacode::alpha::judgeableNotes(notes).size() == 3, "only trajectory carriers are display-only");
+            stats.rebuild(notes);
+            expect(stats.snapshotAt(5).totalCount == 4, "real slide counts as head and body");
+        }
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}C~[3.5],1~[1w5[8:1]],A3~[11],2~[../tap.png],E"));
+        expect(bad.errors.size() == 4, "reject unsafe images, bad distances and Wifi carriers");
+    }
     return failures ? 1 : 0;
 }

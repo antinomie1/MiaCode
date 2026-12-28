@@ -127,7 +127,8 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
     };
 
     AlphaVisual visual;
-    const auto appendSprite = [&layerState, &playfieldRect, canvasScale, &state, &visual](
+    const QImage* custom = nullptr;
+    const auto appendSprite = [&layerState, &playfieldRect, canvasScale, &state, &visual, &custom](
                                   const QImage* image,
                                   const QPointF& logicalPoint,
                                   qreal rotationDegrees,
@@ -139,7 +140,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             return;
         }
         PreviewSpriteDescriptor sprite;
-        sprite.image = image;
+        sprite.image = custom ? custom : image;
         sprite.center = mapLogicalPointToRect(
             QPointF(kLogicalCanvasCenter + logicalPoint.x(), kLogicalCanvasCenter + logicalPoint.y()),
             playfieldRect
@@ -245,6 +246,7 @@ PreviewTrackLayerState buildPreviewTrackLayerState(
             ? markers.markerForPreparedIndex(preparedIndex)
             : markers.markerAt(markerViewIndex);
         const double slideSecond = alphaSlideSecond(state, marker);
+        custom = alphaImage(state, marker.trackImagePath);
         if (state.alphaScene) visual = alphaVisual(state, marker, alpha::Target::Slide);
         if (marker.type == QLatin1String("slide")) {
             if (!state.muriRenderOptions.showSlideTracks) {

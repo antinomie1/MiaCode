@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
@@ -75,6 +76,11 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
             return token;
         }
 
+        if (token.contains(u"~[")) {
+            const auto mapped = alpha::transformInheritedNote(token, op);
+            if (mapped != token) ++changed;
+            return mapped;
+        }
         if (alpha::isExtendedSlide(token)) {
             const auto mapped = alpha::transformExtendedSlide(token, op);
             if (mapped != token) ++changed;
@@ -357,6 +363,14 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
+            if (ch == u'~') {
+                const int end = miacode::alpha::decorationEnd(line, i);
+                if (end >= 0) {
+                    token.append(line.mid(i, end - i + 1));
+                    i = end;
+                    continue;
+                }
+            }
             if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
                 flushToken();
                 transformed.append(line.mid(i));

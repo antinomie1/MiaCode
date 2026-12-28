@@ -7,6 +7,7 @@
 #include <QtGlobal>
 #include <QtMath>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -260,6 +261,14 @@ struct PreviewFrameState {
     PreviewHudFontSettings hudFontSettings;
     std::shared_ptr<const AlphaScene> alphaScene;
     std::shared_ptr<const AlphaDisplayFrame> alphaDisplay;
+    bool hasNoteDecorations = false;
+    void setDecorations(const QVector<TimelineNoteMarker>& markers)
+    {
+        hasNoteDecorations = std::any_of(markers.cbegin(), markers.cend(), [](const auto& marker) {
+            return marker.borrowedPath || marker.touchRadius >= 0
+                || !marker.headImagePath.isEmpty() || !marker.trackImagePath.isEmpty();
+        });
+    }
     QVector<miacode::alpha::Event> alphaEvents;
     QString chartDirectory;
     QVector<TimelineNoteMarker> noteMarkers;

@@ -35,6 +35,20 @@ int commandEnd(const Text& text, int start)
     return -1;
 }
 
+// Return the final bracket of a ~[...] decoration. A borrowed slide
+// includes its own duration, and relative skin paths may contain '/'.
+inline int decorationEnd(QStringView text, int i)
+{
+    if (text.mid(i, 2) != u"~[") return -1;
+    int depth = 1;
+    for (int j = i + 2; j < text.size(); ++j) {
+        if (text.at(j) == u'[') ++depth;
+        if (text.at(j) == u']' && --depth == 0) return j;
+        if (text.at(j) == u',' || text.at(j) == u'\n') break;
+    }
+    return -1;
+}
+
 QString maskCommands(QString text);
 int commandAt(QStringView text, int position);
 QStringList chartLines(const QString& text);

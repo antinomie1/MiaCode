@@ -84,6 +84,8 @@ miacode_add_module(miacode_chart
         src/core/chart/alpha/AlphaPathInternal.h
         src/core/chart/alpha/AlphaPathJudgment.cpp
         src/core/chart/alpha/AlphaSensors.h
+        src/core/chart/alpha/AlphaInheritance.cpp
+        src/core/chart/alpha/AlphaInheritance.h
         src/core/chart/alpha/AlphaPath.cpp
         src/core/chart/alpha/AlphaPath.h
         src/core/chart/alpha/AlphaSource.cpp
@@ -193,6 +195,8 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewFrameState.h
         src/core/scene/PreviewGuideLayerState.cpp
         src/core/scene/PreviewGuideLayerState.h
+        src/core/scene/AlphaCarrier.cpp
+        src/core/scene/AlphaCarrier.h
         src/core/scene/AlphaVisual.cpp
         src/core/scene/AlphaVisual.h
         src/core/scene/AlphaFilterTimeline.cpp

@@ -1104,7 +1104,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
     // Project effects onto a frame-local copy. Pausing and seeking never
     // mutate the runtime snapshot or the user's preview settings.
     std::optional<miacode::preview::scene::PreviewFrameState> alphaFrame;
-    if (!state->alphaEvents.isEmpty()) {
+    if (state->hasNoteDecorations || !state->alphaEvents.isEmpty()) {
         if (!alphaScene_ || alphaRevision_ != state->sceneContentRevision
             || alphaTapSpeed_ != state->render.tapFlowSpeed || alphaTouchSpeed_ != state->render.touchFlowSpeed) {
             alphaScene_ = miacode::preview::scene::prepareAlphaScene(*state);

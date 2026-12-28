@@ -53,6 +53,7 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     frameState_.alphaEvents = task.alphaEvents;
     frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = task.noteMarkers;
+    frameState_.setDecorations(frameState_.noteMarkers);
     auto cache = std::make_shared<miacode::preview::scene::PreviewProgressStatsCache>();
     cache->rebuild(task.noteMarkers);
     frameState_.progressStatsCache = cache;

@@ -4,6 +4,7 @@
 #include "core/scene/PreviewOpacityCurves.h"
 
 #include <QColor>
+#include <QImage>
 #include <memory>
 
 namespace miacode::preview::scene {
@@ -18,6 +19,10 @@ struct AlphaVisual {
 };
 
 std::shared_ptr<const AlphaScene> prepareAlphaScene(const PreviewFrameState& state);
+const QImage* alphaImage(const PreviewFrameState& state, const QString& path);
+const QVector<int>& alphaCarrierIndices(const PreviewFrameState& state);
+double alphaHoldLength(const PreviewFrameState& state, const TimelineNoteMarker& marker);
+bool alphaSlideBackward(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaVisibleStart(const PreviewFrameState& state, const TimelineNoteMarker& marker);
 double alphaDestroyDistance(const PreviewFrameState& state, const TimelineNoteMarker& marker);

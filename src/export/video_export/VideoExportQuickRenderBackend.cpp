@@ -76,6 +76,7 @@ bool VideoExportQuickRenderBackend::bootstrap(
     frameState_.alphaEvents = task.alphaEvents;
     frameState_.chartDirectory = task.chartPath.isEmpty() ? QString() : QFileInfo(task.chartPath).absolutePath();
     frameState_.noteMarkers = noteMarkers;
+    frameState_.setDecorations(frameState_.noteMarkers);
     frameState_.progressStatsCache = buildProgressStatsCache(noteMarkers);
     frameState_.muriAnalysisReport = muriAnalysisReport;
     frameState_.muriRenderOptions = task.muriRenderOptions;
@@ -285,6 +286,7 @@ void VideoExportQuickRenderBackend::setShowObjectStatsHud(bool show)
 void VideoExportQuickRenderBackend::setNoteMarkers(const QVector<TimelineNoteMarker>& notes)
 {
     frameState_.noteMarkers = notes;
+    frameState_.setDecorations(frameState_.noteMarkers);
     frameState_.progressStatsCache = buildProgressStatsCache(notes);
     frameState_.sceneContentRevision += 1;
     syncSessionStateIfInitialized();

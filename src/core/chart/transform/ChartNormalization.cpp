@@ -713,7 +713,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
 
 QString canonicalizeToken(const QString& token)
 {
-    if (alpha::isExtendedSlide(token)) return token;
+    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
@@ -739,7 +739,7 @@ QString canonicalizeToken(const QString& token)
 
 QString renderTokenForGrid(const QString& token, int gridBeats, bool reduceTo384Grid)
 {
-    if (alpha::isExtendedSlide(token)) return token;
+    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     const QString trimmed = token.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
@@ -1792,6 +1792,14 @@ ChartNormalizationResult normalizeChartFragment(
                 continue;
             }
 
+            if (ch == u'~') {
+                const int end = miacode::alpha::decorationEnd(line, index);
+                if (end >= 0) {
+                    token.append(line.mid(index, end - index + 1));
+                    index = end;
+                    continue;
+                }
+            }
             if (ch == QLatin1Char('/')) {
                 flushToken();
                 continue;

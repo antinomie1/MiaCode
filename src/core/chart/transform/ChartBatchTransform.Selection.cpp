@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/alpha/AlphaSyntax.h"
@@ -24,6 +25,14 @@ static void scanNoteTokens(const QString& input, const std::function<void(const 
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
+            if (ch == u'~') {
+                const int end = miacode::alpha::decorationEnd(line, i);
+                if (end >= 0) {
+                    token.append(line.mid(i, end - i + 1));
+                    i = end;
+                    continue;
+                }
+            }
             if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
                 flushToken();
                 break;
@@ -83,6 +92,14 @@ static QString rewriteNoteTokens(const QString& input, const std::function<QStri
 
         for (int i = 0; i < line.size(); ++i) {
             const QChar ch = line.at(i);
+            if (ch == u'~') {
+                const int end = miacode::alpha::decorationEnd(line, i);
+                if (end >= 0) {
+                    token.append(line.mid(i, end - i + 1));
+                    i = end;
+                    continue;
+                }
+            }
             if (ch == QChar('|') && i + 1 < line.size() && line.at(i + 1) == QChar('|')) {
                 flushToken();
                 transformed.append(line.mid(i));
@@ -283,7 +300,7 @@ ToggleStats collectFireworkStats(const QString& input)
 
 QString toggleBreakToken(const QString& token, bool enable, int* changedCount)
 {
-    if (alpha::isExtendedSlide(token)) return token;
+    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     if (isSimpleDigitCluster(token)) {
         if (!enable) {
             return token;
@@ -343,7 +360,7 @@ QString toggleBreakToken(const QString& token, bool enable, int* changedCount)
 
 QString toggleExToken(const QString& token, bool enable, int* changedCount)
 {
-    if (alpha::isExtendedSlide(token)) return token;
+    if (token.contains(u"~[") || alpha::isExtendedSlide(token)) return token;
     if (isSimpleDigitCluster(token)) {
         if (!enable) {
             return token;
@@ -401,11 +418,11 @@ QString toggleFireworkToken(const QString& token, bool enable, int* changedCount
 
 QString rotateRandomToken(const QString& token, const std::function<int()>& nextStep, int* changedCount)
 {
-    if (nextStep && alpha::isExtendedSlide(token)) {
+    if (nextStep && (token.contains(u"~[") || alpha::isExtendedSlide(token))) {
         auto rotated = token;
         const int steps = (nextStep() % 8 + 8) % 8;
         for (int i = 0; i < steps; ++i)
-            rotated = alpha::transformExtendedSlide(rotated, ChartTransformOp::Rotate45Clockwise);
+            rotated = alpha::transformInheritedNote(rotated, ChartTransformOp::Rotate45Clockwise);
         if (changedCount && rotated != token) ++*changedCount;
         return rotated;
     }

@@ -27,7 +27,7 @@ bool needsNoteProjection(const QString& text)
     // endpoints through the full path parser.
     static const QRegularExpression extensions(QStringLiteral(
         R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
-    return text.contains(extensions);
+    return text.contains(u"~[") || text.contains(extensions);
 }
 
 void applyInitialTimingMetadata(

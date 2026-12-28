@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewTouchLayerState.h"
 
@@ -122,13 +123,18 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
             : PreviewAnimatedSpriteEffect::None;
         const bool cornerImageCacheable = true;
 
-        const QPointF point = mapLogicalPointToRect(marker.touchPoint, playfieldRect);
+        const QPointF point = mapLogicalPointToRect(alpha::displayTouchPoint(marker), playfieldRect);
         if (state.alphaScene) {
             visual = alphaVisual(state, marker);
             origin = point;
         }
         const qreal alpha =
             touchPreHitAlpha(deltaSeconds, touchTiming.durationSeconds, touchTiming.showDurationSeconds);
+        if (const auto* custom = alphaImage(state, marker.headImagePath)) {
+            const auto width = mapLogicalLengthToRect(48, playfieldRect);
+            appendSprite(custom, point, width, width * custom->height() / custom->width(), 0., alpha);
+            continue;
+        }
         const qreal logicalOffset = touchLogicalOffsetForDelta(
             deltaSeconds,
             kTouchStartOffset,

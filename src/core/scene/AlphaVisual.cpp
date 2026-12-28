@@ -1,8 +1,11 @@
 #include "core/scene/AlphaVisual.h"
 
+#include "core/chart/alpha/AlphaMedia.h"
+
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewSpriteDescriptor.h"
 
+#include <QImageReader>
 #include <QHash>
 
 #include <algorithm>
@@ -247,6 +250,8 @@ public:
 
     QVector<Event> events;
     Tracks tracks;
+    QHash<QString, QImage> images;
+    QVector<int> carriers;
     QVector<Motion> motions;
     double ringSpeed = 0;
 };
@@ -318,7 +323,17 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
             tracks[key(event.stream, event.kind, event.target)].append(&event);
     }
     QHash<quint64, std::shared_ptr<const Scroll>> curves;
-    for (const auto& marker : state.noteMarkers) {
+    for (int index = 0; index < state.noteMarkers.size(); ++index) {
+        const auto& marker = state.noteMarkers.at(index);
+        if (marker.borrowedPath) carriers.append(index);
+        for (const auto& relative : {marker.headImagePath, marker.trackImagePath}) {
+            if (relative.isEmpty() || images.contains(relative)) continue;
+            const auto file = alpha::mediaFile(state.chartDirectory, relative);
+            if (file.isEmpty()) continue;
+            QImageReader reader(file);
+            reader.setAutoTransform(true);
+            images.insert(relative, reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied));
+        }
         if (marker.parseOrder < 0) continue;
         if (marker.parseOrder >= motions.size()) motions.resize(marker.parseOrder + 1);
         auto& motion = motions[marker.parseOrder];
@@ -376,7 +391,8 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
             motion.visible = motion.scroll->crossing(judge, motion.bounce, motion.hs * motion.direction, true);
             motion.appearance = motion.visible;
         }
-        if (marker.type == u"slide" || marker.type == u"wifi") {
+        if (marker.borrowedPath) motion.visible = motion.appearance = marker.second;
+        if (marker.borrowedPath || marker.type == u"slide" || marker.type == u"wifi") {
             const auto* hs = find(Kind::Hs, noteKey(marker, Target::Slide));
             const double speed = ringSpeed * std::abs(hs ? hs->curve.from.x : 1.);
             const double lead = speed < .0001 ? 0 : 3.926913 / speed;
@@ -389,6 +405,35 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
 std::shared_ptr<const AlphaScene> prepareAlphaScene(const PreviewFrameState& state)
 {
     return std::make_shared<AlphaScene>(state);
+}
+
+const QImage* alphaImage(const PreviewFrameState& state, const QString& path)
+{
+    if (path.isEmpty() || !state.alphaScene) return nullptr;
+    const auto& images = state.alphaScene->images;
+    const auto found = images.constFind(path);
+    return found == images.cend() || found->isNull() ? nullptr : &found.value();
+}
+
+const QVector<int>& alphaCarrierIndices(const PreviewFrameState& state)
+{
+    static const QVector<int> empty;
+    return state.alphaScene ? state.alphaScene->carriers : empty;
+}
+
+double alphaHoldLength(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    const auto* m = motionOf(state, marker);
+    if (!m) return 0;
+    const auto delta = m->scroll->integral(marker.second + marker.carrierHoldSeconds)
+                     - m->scroll->integral(marker.second);
+    return std::abs(delta * m->hs * state.alphaScene->ringSpeed * pixelsPerUnit);
+}
+
+bool alphaSlideBackward(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    const auto* m = motionOf(state, marker);
+    return m && m->slide && m->slide->velocity(state.playheadSeconds) < 0;
 }
 
 double alphaAppearance(const PreviewFrameState& state, const TimelineNoteMarker& marker)

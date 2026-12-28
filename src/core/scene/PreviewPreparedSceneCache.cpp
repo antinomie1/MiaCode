@@ -297,6 +297,7 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
 
     for (int markerIndex = 0; markerIndex < state.noteMarkers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = state.noteMarkers.at(markerIndex);
+        if (marker.borrowedPath) continue;
         markerIndexByKey.insert(makeMarkerAnalysisKey(marker), markerIndex);
         if ((marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) && marker.hasHeadStar) {
             markerIndexByKey.insert(slideHeadEventKey(marker), markerIndex);
