@@ -286,6 +286,7 @@ const QHash<QString, QString>& zhExactMap()
         {QStringLiteral("Expected a non-negative Hold duration such as [8:1] or [#0.5]"), QStringLiteral("噪域时长须用非负的 Hold 时值，例如 [8:1] 或 [#0.5]")},
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D 区标记 d 只能写一次，紧跟键位数字")},
+        {QStringLiteral("A star tap accepts one or two dollar signs"), QStringLiteral("星形 TAP 只能写一个或两个 $")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("每个音符只能写一个烟花标记 f")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("滑条的烟花标记 f 必须写在起点后，不能写在轨迹上")},
@@ -347,6 +348,7 @@ const QHash<QString, QString>& jaExactMap()
         {QStringLiteral("Expected a non-negative Hold duration such as [8:1] or [#0.5]"), QStringLiteral("ノイズ領域に 0 以上の Hold 長を指定してください（例 [8:1] または [#0.5]）")},
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D エリアの d はレーン番号の直後に 1 回だけ書いてください")},
+        {QStringLiteral("A star tap accepts one or two dollar signs"), QStringLiteral("星形 TAP の $ は 1 個または 2 個です")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
         {QStringLiteral("Write f only once per note"), QStringLiteral("花火の f はノーツごとに 1 回だけ書いてください")},
         {QStringLiteral("Place f on the slide head"), QStringLiteral("花火の f はスライドの始点の直後に書いてください")},
@@ -716,7 +718,8 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
             appendTokenError(state, lineNumber, column, msg, column + token.size() - 1);
         }
         if (const QString msg = detectMisplacedTapStarModifierMessage(token); !msg.isEmpty()) {
-            appendTokenError(state, lineNumber, column, msg, column + token.size() - 1);
+            appendTokenError(state, lineNumber, column + token.indexOf(u'$'), msg);
+            return;
         }
         if (const QString msg = ValidationMessage::detectShortHoldCompatibilityWarning(token); !msg.isEmpty()) {
             appendTokenWarning(state, lineNumber, column, msg, column + token.size() - 1);

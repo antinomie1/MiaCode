@@ -116,14 +116,11 @@ QHash<QString, SlideHeadRepresentative> buildSlideHeadRepresentatives(
     return representatives;
 }
 
-qreal tapDoubleStarRotationDegrees(qreal deltaSeconds, qreal tapLifecycleDurationSeconds)
+// StarDrop rotates a forced star counterclockwise at 400 degrees/s.
+// Derive the phase from its appearance instead of accumulating frame deltas.
+qreal tapStarRotationDegrees(qreal deltaSeconds, qreal lifetime)
 {
-    if (deltaSeconds >= 0.0 || tapLifecycleDurationSeconds <= 0.0) {
-        return 0.0;
-    }
-    const qreal elapsedSeconds =
-        qBound<qreal>(0.0, deltaSeconds + tapLifecycleDurationSeconds, tapLifecycleDurationSeconds);
-    return -360.0 * elapsedSeconds;
+    return -400.0 * qMax<qreal>(0, deltaSeconds + lifetime);
 }
 
 QColor exTintColor(bool isBreak, bool isEach)
@@ -547,7 +544,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         const bool headBreak = slideLike ? marker.headBreak : marker.isBreak;
         const bool headEach = slideLike ? marker.headEach : marker.isEach;
         const bool headEx = slideLike ? marker.headEx : marker.isEx;
-        const bool doubleStarHead = starMaterialHead && (slideLike ? marker.sameHeadSlide : marker.tapStarDouble);
+        const bool doubleStarHead = starMaterialHead && slideLike && marker.sameHeadSlide;
         // A mine head uses its dedicated sprite (selectTap/SlideStarImage) and
         // suppresses the EX overlay, matching MajdataPlay (EX visual is `!isMine`).
         const bool headIsMine = slideLike ? marker.headMine : marker.isMine;
@@ -634,12 +631,13 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 * kSlideSpawnStarRelativeScale;
             targetWidth = qMax<qreal>(1.0, qRound(baseWidth * canvasScale * approach.scale));
             targetHeight = qMax<qreal>(1.0, qRound(baseHeight * canvasScale * approach.scale));
-            rotation = mirroredStarAngleDegrees(
-                laneRotationDegrees(marker.lane, marker.dZone)
-                + (slideLike
-                    ? slideHeadFallRotationDegrees(marker, deltaSeconds, life)
-                    : (marker.tapStarDouble ? tapDoubleStarRotationDegrees(deltaSeconds, life) : 0.0))
-            );
+            if (slideLike) {
+                rotation = mirroredStarAngleDegrees(
+                    laneRotationDegrees(marker.lane, marker.dZone)
+                    + slideHeadFallRotationDegrees(marker, deltaSeconds, life));
+            } else {
+                rotation = marker.tapStarDouble ? tapStarRotationDegrees(deltaSeconds, life) : 0.0;
+            }
         } else {
             const qreal imageScale = canvasScale * approach.scale * kSkinAssetScale;
             targetWidth = qMax<qreal>(1.0, qRound((custom ? baseImage : headImage)->width() * imageScale));

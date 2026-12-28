@@ -348,5 +348,19 @@ int main(int argc, char** argv)
         expect(transformChartText(mixed, ChartTransformOp::MirrorLeftRight) == mixed,
                "an unrepresentable mirror must not corrupt a D/key fan or thunder slide");
     }
+    {
+        const auto chart = QStringLiteral("(120){4}1$,2$$,3$b$,E");
+        for (const auto& text : {chart, normalizeChartText(chart).text,
+                                  transformChartText(chart, ChartTransformOp::Rotate180)}) {
+            const auto stars = SimaiParser::validateSyntax(text);
+            expect(stars.ok && stars.noteMarkers.size() == 3 && stars.noteMarkers[0].tapUsesStarMaterial
+                       && !stars.noteMarkers[0].tapStarDouble && stars.noteMarkers[1].tapStarDouble
+                       && stars.noteMarkers[2].tapStarDouble && stars.noteMarkers[2].isBreak,
+                   "a second dollar rotates one star: " + text);
+        }
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral("(120){4}1$$$,2,E"));
+        expect(bad.errors.size() == 1 && bad.noteMarkers.size() == 1,
+               "a third star modifier is invalid and must not suppress the next note");
+    }
     return failures ? 1 : 0;
 }

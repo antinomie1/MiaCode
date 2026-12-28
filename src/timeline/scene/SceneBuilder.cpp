@@ -1129,7 +1129,7 @@ Scene SceneBuilder::build(const BuildRequest& request)
                     miacode::timeline::model::flagSet(note, miacode::timeline::model::IsBreak),
                     miacode::timeline::model::flagSet(note, miacode::timeline::model::IsEach),
                     miacode::timeline::model::flagSet(note, miacode::timeline::model::IsEx),
-                    miacode::timeline::model::flagSet(note, miacode::timeline::model::TapStarDouble));
+                    false);  // A rotating star tap still has one star.
             } else {
                 iconType = tapIconTypeForFlags(
                     miacode::timeline::model::flagSet(note, miacode::timeline::model::IsBreak),

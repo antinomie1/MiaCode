@@ -155,16 +155,10 @@ bool parseNoteTokenParts(const QString& token, NoteTokenParts* parts)
             parts->hasFirework = true;
             ++i;
         } else if (ch == QChar('$')) {
-            if (parts->tapUsesStarMaterial) {
-                return false;
-            }
+            if (parts->tapStarDouble) return false;
+            parts->tapStarDouble = parts->tapUsesStarMaterial;
             parts->tapUsesStarMaterial = true;
-            if (i + 1 < core.size() && core.at(i + 1) == QChar('$')) {
-                parts->tapStarDouble = true;
-                i += 2;
-            } else {
-                ++i;
-            }
+            ++i;
         } else if (!ch.isSpace()) {
             return false;
         } else {

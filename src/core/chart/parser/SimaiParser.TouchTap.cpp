@@ -147,6 +147,14 @@ void parseTapOrHoldToken(ParseState* state, const QString& token, int lineNumber
         return;
     }
 
+    if (token.count(u'$') > 2) {
+        int third = token.indexOf(u'$');
+        third = token.indexOf(u'$', third + 1);
+        third = token.indexOf(u'$', third + 1);
+        appendTokenError(state, lineNumber, column + third, QStringLiteral("A star tap accepts one or two dollar signs"));
+        return;
+    }
+
     TapModifierState modifierState;
     if (!parseTapModifierSequence(prefixModifiers, suffixModifiers, &modifierState)) {
         appendTokenError(state, lineNumber, column, QString("Invalid hold modifier sequence: %1").arg(token));

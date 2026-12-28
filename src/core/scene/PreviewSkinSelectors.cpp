@@ -88,7 +88,8 @@ const QImage* selectSlideStarImage(const PreviewSkinAssets& skin, const Timeline
     const bool useHeadFlags = slideLike && !marker.slideHeadUsesTapMaterial;
     const bool isBreak = useHeadFlags ? marker.headBreak : marker.isBreak;
     const bool isEach = useHeadFlags ? marker.headEach : marker.isEach;
-    const bool useDouble = useHeadFlags ? marker.sameHeadSlide : marker.tapStarDouble;
+    // A second '$' spins one star. Only sameHeadSlide uses the double-star image.
+    const bool useDouble = useHeadFlags && marker.sameHeadSlide;
     const bool isMine = useHeadFlags ? marker.headMine : marker.isMine;
     if (useMineSkin && isMine && !skin.starMineImage.isNull()) {
         if (useDouble && !skin.starMineDoubleImage.isNull()) {

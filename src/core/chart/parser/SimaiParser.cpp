@@ -200,16 +200,10 @@ bool parseTapModifierSequence(
                 continue;
             }
             if (ch == QChar('$')) {
-                if (state->tapUsesStarMaterial) {
-                    return false;
-                }
+                if (state->tapStarDouble) return false;
+                state->tapStarDouble = state->tapUsesStarMaterial;
                 state->tapUsesStarMaterial = true;
-                if (i + 1 < part.size() && part.at(i + 1) == QChar('$')) {
-                    state->tapStarDouble = true;
-                    i += 2;
-                } else {
-                    i += 1;
-                }
+                ++i;
                 continue;
             }
             return false;
