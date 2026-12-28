@@ -24,7 +24,6 @@ QStringList choices(Kind kind, const QString& command, const QString& first, int
     }
     if (!index) {
         if (kind == Kind::Filter) {
-            if (command == u"FLIP") return {"Instant"};
             return {"True", "False", "Instant"};
         }
         if (kind == Kind::Toggle) return {"True", "False", "Default"};
@@ -46,6 +45,7 @@ QStringList choices(Kind kind, const QString& command, const QString& first, int
         return {};
     }
     if (kind == Kind::Filter) {
+        if (command == u"FLIP" && first != u"INSTANT") return {};
         if (first == u"FALSE") return index == 1 ? times : QStringList{};
         if (command == u"VIGNETTE" && index == 3) return switches;
         if (command == u"SHAKE") return index == 4 || (index == 3 && first == u"INSTANT")

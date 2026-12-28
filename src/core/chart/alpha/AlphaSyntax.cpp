@@ -138,7 +138,9 @@ const Message direction{"Expected 1, -1, CW or CCW", "方向应为 1、-1、CW �
 const Message lineStyle{"Expected 0–4, False or Default", "判定线样式应为 0–4、False 或 Default", "判定線は 0～4、False または Default です"};
 const Message combo{"Unknown combo display mode", "未知的中央显示模式", "不明な中央表示モードです"};
 const Message filterMode{"Expected True, False or Instant", "滤镜模式应为 True、False 或 Instant", "効果は True、False または Instant です"};
-const Message flip{"FLIP requires Instant", "FLIP 需要 Instant", "FLIP には Instant を指定してください"};
+const Message flip{"Use FLIP with (True,angle), (False) or (Instant,angle,duration)",
+                   "FLIP 应写成 (True,角度)、(False) 或 (Instant,角度,时长)",
+                   "FLIP には (True,角度)、(False) または (Instant,角度,時間) を指定してください"};
 const Message frequency{"SHAKE frequency must be positive", "SHAKE 频率应大于零", "SHAKE の周波数は正の値です"};
 const Message zoom{"Zoom must be between 0.1 and 8", "缩放倍率应在 0.1 到 8 之间", "拡大率は 0.1～8 です"};
 const Message lens{"Lens distortion must be between -1 and 1", "镜头畸变强度应在 -1 到 1 之间", "歪みの強さは -1～1 です"};
@@ -469,9 +471,10 @@ bool Reader::filter(Args args)
     double value = 0;
     quint32 packed = 0;
     if (name == u"FLIP") {
+        if (off) return arity(args, 1, 1);
+        if (on) return arity(args, 2, 2) && numeric(args[1], value);
         if (!instant) return fail(args[0], flip);
-        if (!arity(args, 3, 3)) return false;
-        return numeric(args[1], value) && time(args[2], value);
+        return arity(args, 3, 3) && numeric(args[1], value) && time(args[2], value);
     }
     if (name == u"VIGNETTE" && args.size() >= 3
         && (args.last().isEmpty() || oneOf(args.last(), u"True False"))) {

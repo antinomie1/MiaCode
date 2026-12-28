@@ -330,5 +330,16 @@ int main(int argc, char** argv)
         expect(plain.noteMarkers.size() == 3 && plain.noteMarkers[1].second == 0.
                    && plain.noteMarkers[2].second == .5, "legacy Each separation is unchanged");
     }
+    {
+        const auto flip = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<FLIP*(True,45)>1,<FLIP*(False)>2,<FLIP*(Instant,30,8:1)>3,E"));
+        miacode::preview::scene::AlphaFilterTimeline effects;
+        effects.sync(flip.alphaEvents);
+        expect(flip.ok && effects.frameAt(.2).mirrored && !effects.frameAt(.5).mirrored
+                   && effects.frameAt(1.1).mirrored && !effects.frameAt(1.3).mirrored,
+               "FLIP switches are instantaneous and finite envelopes expire");
+        expect(!SimaiParser::validateSyntax(QStringLiteral("(120){4}<FLIP*(True,45,1)>1,E")).ok,
+               "FLIP cannot tween");
+    }
     return failures ? 1 : 0;
 }
