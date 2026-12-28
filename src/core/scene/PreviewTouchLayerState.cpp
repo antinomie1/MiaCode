@@ -123,7 +123,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         // The JUST frame belongs to the feedback plane, outside the
         // petals' warning window. It follows ALPHA but not COLOR/SIZE/ANGLE.
         const auto& just = state.skin.touchJustImage;
-        if (state.alphaScene && !just.isNull() && alphaTouchJustVisible(state, marker)) {
+        if (marker.alphaTouchLayout && !just.isNull() && alphaTouchJustVisible(state, marker)) {
             PreviewSpriteDescriptor sprite;
             sprite.image = &just;
             sprite.center = mapLogicalPointToRect(alpha::displayTouchPoint(marker), playfieldRect);

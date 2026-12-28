@@ -1433,13 +1433,24 @@ SimaiParseResult parseInternal(
         }
     );
 
-    if (!state.result.alphaEvents.isEmpty() || streamCount > 0 || text.contains(u"~[") || text.contains(u'X'))
-        state.result.alphaSource = sourceText;
-
+    // Classic charts, including scalar nonzero <HS*N>, use MiaCode's
+    // existing pad centers. A View chart must line up with its Touch Slides
+    // even before the first Alpha command.
+    bool usesAlphaScene = streamCount > 0 || std::any_of(
+        state.result.alphaEvents.cbegin(), state.result.alphaEvents.cend(), [](const auto& event) {
+            return event.kind != miacode::alpha::Kind::Hs || event.target != miacode::alpha::Target::Global
+                || event.reset || !event.curve.easing.isEmpty() || event.curve.to.x == 0;
+        });
     QHash<int, QHash<qint64, QVector<int>>> slideTraceGroups;
     for (int i = 0; i < state.result.noteMarkers.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
         const TimelineNoteMarker& marker = state.result.noteMarkers.at(i);
+        if (!usesAlphaScene) {
+            usesAlphaScene = marker.touchSlide || marker.dZone || !marker.slideJudgeSequences.isEmpty()
+                || marker.borrowedPath || marker.touchRadius >= 0 || !marker.headImagePath.isEmpty()
+                || !marker.trackImagePath.isEmpty() || marker.type == u"noise"
+                || (marker.isFirework && marker.touchPad.isEmpty());
+        }
         if ((marker.type != "slide" && marker.type != "wifi") || marker.slideTraceSecond < 0.0) {
             continue;
         }
@@ -1464,6 +1475,7 @@ SimaiParseResult parseInternal(
         }
     }
 
+    if (usesAlphaScene) state.result.alphaSource = sourceText;
     miacode::alpha::applyFakeFlags(state.result.noteMarkers, state.result.alphaEvents);
     // The main scan masks stream bodies. A gate from any stream covers
     // the same physical sensor for all simultaneous streams.
@@ -1480,7 +1492,11 @@ SimaiParseResult parseInternal(
 
     for (int i = 0; i < state.result.noteMarkers.size(); ++i) {
         miacode::task::CancellationScope::checkpoint();
-        const TimelineNoteMarker& marker = state.result.noteMarkers.at(i);
+        TimelineNoteMarker& marker = state.result.noteMarkers[i];
+        if (usesAlphaScene && (marker.type == u"touch" || marker.type == u"touch_hold")) {
+            marker.touchPoint = miacode::alpha::touchPadCenter(marker.touchPad);
+            marker.alphaTouchLayout = true;
+        }
         if (marker.isMine || (marker.fakeHead && !markerIsSlideLike(marker))) continue;
         if (marker.fakeTrack || marker.trackMine) {
             if (!marker.fakeHead && !marker.headMine && marker.hasHeadStar)
@@ -1771,6 +1787,12 @@ QString validationSeverityPrefix(SimaiValidationSeverity severity, SimaiValidati
 }
 
 }  // namespace
+
+QVector<miacode::alpha::Event> SimaiParseResult::playbackEvents(double firstSeconds) const
+{
+    if (alphaSource.isEmpty()) return {};
+    return miacode::alpha::shiftedEvents(alphaEvents, firstSeconds);
+}
 
 bool SimaiParser::isValidHoldDurationSignature(const QString& signature)
 {

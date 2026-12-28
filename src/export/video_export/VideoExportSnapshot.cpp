@@ -472,7 +472,7 @@ bool buildVideoExportTaskFromSnapshot(
     const auto range = miacode::alpha::exportRange(nativeResult, firstSeconds);
     built.chartRangeStart = range.start;
     built.chartRangeEnd = range.end;
-    built.alphaEvents = miacode::alpha::shiftedEvents(nativeResult.alphaEvents, firstSeconds);
+    built.alphaEvents = nativeResult.playbackEvents(firstSeconds);
     built.noteMarkers =
         shiftedNoteMarkers(nativeResult.noteMarkers, firstSeconds, NonFiniteHandling::Propagate);
     built.audioSettings = snapshot.audioSettings;

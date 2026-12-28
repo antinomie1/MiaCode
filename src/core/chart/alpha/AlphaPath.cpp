@@ -360,8 +360,8 @@ void setHead(const Reader& reader, PathResult& result)
         head.type = QStringLiteral("touch");
         head.lane = head.endLane = 9;
         head.touchPad = start.text();
-        const QPointF point = start.point();
-        head.touchPoint = QPointF(270 + point.x() * kWorldScale, 270 - point.y() * kWorldScale);
+        head.touchPoint = touchPadCenter(head.touchPad);
+        head.alphaTouchLayout = true;
         head.isBreak = modifiers.contains(u'b');
         head.isMine = modifiers.contains(u'm');
         head.isFirework = modifiers.contains(u'f');
@@ -381,6 +381,17 @@ void reflect(QChar& shape)
 
 }  // namespace
 }  // namespace path
+
+QPointF touchPadCenter(QStringView pad)
+{
+    // View's TouchDrop, TouchHoldDrop and TouchSlideDrop share one
+    // layout. Keep this in step with the route and its sensor lookup.
+    if (pad == u"C") return {270, 270};
+    if (pad.size() != 2 || !QStringView(u"ABDE").contains(pad.front())
+        || pad.back() < u'1' || pad.back() > u'8') return {};
+    const auto point = path::Position{pad.front().toLatin1(), pad.back().digitValue()}.point();
+    return {270 + point.x() * path::kWorldScale, 270 - point.y() * path::kWorldScale};
+}
 
 int mappedLane(int lane, bool shifted, chart_transform::ChartTransformOp op)
 {

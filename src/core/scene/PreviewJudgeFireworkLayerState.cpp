@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/scene/PreviewJudgeFireworkLayerState.h"
 #include "core/scene/PreviewJudgeOverlayShared.h"
 
@@ -203,7 +204,7 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
     const auto& note = *latestTriggerMarker;
     const QPointF logicalCenter(kLogicalCanvasCenter, kLogicalCanvasCenter);
     const QPointF origin = (note.type == u"touch" || note.type == u"touch_hold")
-        ? note.touchPoint
+        ? alpha::displayTouchPoint(note)
         : logicalCenter + laneUnitVector(note.lane, note.dZone) * alphaDestroyDistance(state, note);
     layerState.clipCenter = mapLogicalPointToRect(logicalCenter, playfieldRect);
     const qreal clipRadius = qMax<qreal>(1.0, mapLogicalLengthToRect(kLogicalCanvasCenter, playfieldRect));

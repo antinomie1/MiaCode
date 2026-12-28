@@ -23,6 +23,7 @@ using SlideLookup = bool (*)(const QString&, TimelineNoteMarker*);
 
 // Sensor identities distinguish a key from its D neighbour and a
 // touch-start slide from a ring slide with the same numeric position.
+QPointF touchPadCenter(QStringView pad);
 int startSensor(const TimelineNoteMarker& marker);
 int endSensor(const TimelineNoteMarker& marker);
 QString sensorPad(int sensor);

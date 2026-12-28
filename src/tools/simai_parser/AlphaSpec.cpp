@@ -8,6 +8,8 @@
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewTouchLayerState.h"
 #include "core/scene/PreviewGuideLayerState.h"
+#include "core/scene/PreviewJudgeFireworkLayerState.h"
+#include "core/scene/PreviewTouchJudgeLayerState.h"
 #include "core/scene/PreviewHeadLayerState.h"
 #include <QLineF>
 #include "core/analysis/MuriAnalyzer.h"
@@ -629,8 +631,13 @@ int main(int argc, char** argv)
         };
         expect(just(1.5) && !just(.97) && just(.99) && just(2.9) && !just(3.1),
                "Touch JUST survives an SV reversal and follows alpha only, including seeks");
-        reverse.alphaScene.reset();
-        expect(!just(.99), "no JUST frame in the unmodified renderer");
+        auto classic = load(QStringLiteral("(120){4}<HS*2>,,B4,E"));
+        classic.skin.touchJustImage = reverse.skin.touchJustImage;
+        classic.playheadSeconds = .99;
+        expect(!classic.noteMarkers.first().alphaTouchLayout
+                   && buildPreviewTouchLayerState(classic, PreviewActiveMarkerView(classic.noteMarkers),
+                                                  QRectF(0, 0, 540, 540)).sprites.isEmpty(),
+               "a classic scalar HS chart does not acquire a JUST frame");
 
         auto hold = load(QStringLiteral("(120){4}<BOUNCE*hold=1>,,1h[16:1],E"));
         const auto h = hold.noteMarkers.value(0);
@@ -754,6 +761,59 @@ int main(int argc, char** argv)
         expect(chart.ok && count(.99, 3, 4, 6) && count(1.15 + 1e-12, 3, 3, 6)
                    && count(1.151, 0, 0, 0) && count(1.1, 3, 3, 6),
                "FAKE heads, arcs and JUST survive the exact miss boundary; Each connectors stop at the beat");
+    }
+    {
+        using namespace miacode::preview::scene;
+        const QPointF center(270, 270);
+        const auto atRadius = [&](QPointF point, double r) {
+            return qAbs(QLineF(center, point).length() - r) < 1e-5;
+        };
+        const auto scalar = SimaiParser::parseForTimeline(
+            QStringLiteral("(120){4}<HS*1.35>1,<HS*0.6>2-6[4:2],<HS*-1>A1,E"));
+        expect(scalar.ok && scalar.alphaEvents.size() == 3 && scalar.playbackEvents(1.).isEmpty()
+                   && scalar.noteMarkers.at(1).hsMultiplier == .6 && scalar.noteMarkers.last().hsMultiplier == -1.,
+               "scalar HS retains the original preview speeds and remains available for transforms");
+        const auto typed = SimaiParser::parseForTimeline(
+            QStringLiteral("(120){4}<HS*1.5>1,<HS*slide=0.6>2-6[4:2],E"));
+        expect(typed.ok && typed.playbackEvents(1.).size() == 2
+                   && typed.playbackEvents(1.).at(1).second == 1.5,
+               "typed HS enables the full event timeline including preceding global changes");
+        const auto stock = SimaiParser::validateSyntax(QStringLiteral("(120){4}A1,B2,D3,E4,C,E"));
+        const auto alpha = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}A1,B2h[8:1],D3,E4,C,<COLOR*touch=44AACC>B2-E4[8:1],E"));
+        const auto& notes = alpha.noteMarkers;
+        expect(stock.ok && stock.noteMarkers.size() == 5
+                   && atRadius(stock.noteMarkers[0].touchPoint, 200)
+                   && atRadius(stock.noteMarkers[1].touchPoint, 110)
+                   && atRadius(stock.noteMarkers[3].touchPoint, 155), "native Touch centers remain unchanged");
+        expect(alpha.ok && notes.size() == 7
+                   && atRadius(notes[0].touchPoint, 205) && atRadius(notes[1].touchPoint, 115)
+                   && atRadius(notes[2].touchPoint, 205) && atRadius(notes[3].touchPoint, 150)
+                   && notes[4].touchPoint == center, "Touch and TouchHold use View centers throughout an Alpha chart");
+        for (const auto& note : notes) {
+            if (note.type == u"slide" && !note.slideSegmentPoints.isEmpty() && !note.slideSegmentPoints.first().isEmpty())
+                expect(QLineF(center + note.slideSegmentPoints.first().first(), notes[1].touchPoint).length() < 1e-5
+                           && QLineF(center + note.slideSegmentPoints.last().last(), notes[3].touchPoint).length() < 1e-5,
+                       "Touch Slide endpoints coincide with Touch centers");
+        }
+
+        const auto shifted = SimaiParser::validateSyntax(QStringLiteral("(120){4}B2~[4.8]f,C,E"));
+        PreviewFrameState frame;
+        frame.noteMarkers = shifted.noteMarkers;
+        frame.render.fireworkStyle = PreviewFireworkStyle::Standard;
+        frame.playheadSeconds = .04;
+        const QRectF square(0, 0, 540, 540);
+        const PreviewActiveMarkerView view(frame.noteMarkers);
+        const auto hit = buildPreviewTouchJudgeLayerState(frame, view, square);
+        const auto firework = buildPreviewJudgeFireworkLayerState(frame, view, square);
+        const auto labels = buildPreviewChartReviewPreparedEvents(frame.noteMarkers, false, false, false, true);
+        expect(shifted.ok && frame.noteMarkers.size() == 2 && frame.noteMarkers.front().touchPad == u"B2"
+                   && atRadius(frame.noteMarkers.front().touchPoint, 115)
+                   && !hit.sprites.isEmpty() && atRadius(hit.sprites.first().center, 240)
+                   && firework.active && atRadius(firework.center, 240)
+                   && labels.size() == 2 && atRadius(labels[0].placement.logicalCenter, 217)
+                   && labels[1].placement.logicalCenter == QPointF(270, 300),
+               "radius inheritance moves visible feedback without changing the physical pad");
     }
     return failures ? 1 : 0;
 }

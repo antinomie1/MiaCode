@@ -358,7 +358,7 @@ VideoExportTask assembleSeedTask(
     task.outlineImagePath = outlineImagePath;
     task.contentDurationSeconds = unifiedExportEndSecond;
     const double first = miacode::timeline::offset::parsedFirstSeconds(document.first);
-    task.alphaEvents = miacode::alpha::shiftedEvents(parsed.alphaEvents, first);
+    task.alphaEvents = parsed.playbackEvents(first);
     const auto range = miacode::alpha::exportRange(parsed, first);
     task.chartRangeStart = range.start;
     task.chartRangeEnd = range.end;

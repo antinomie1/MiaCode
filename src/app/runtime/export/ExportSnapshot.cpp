@@ -280,8 +280,7 @@ QVector<TimelineNoteMarker> miacode::runtime::VideoExportHost::parseAndPublishTi
     session_.state_.timeline_.lastTimelineParseChartText_ = difficulty->chart;
     session_.state_.timeline_.lastTimelineParseTimingMetadata_ = timingMetadata;
     session_.state_.timeline_.lastTimelineParseResult_ = parseResult;
-    session_.state_.timeline_.latestAlphaEvents_ = alpha::shiftedEvents(
-        parseResult.alphaEvents, firstOk ? firstSeconds : 0.0);
+    session_.state_.timeline_.latestAlphaEvents_ = parseResult.playbackEvents(firstOk ? firstSeconds : 0.0);
     session_.state_.timeline_.latestTimelineNoteMarkers_ = previewState.shiftedNoteMarkers;
     session_.state_.timeline_.latestTimelineNoteMarkerSignature_ = previewState.noteMarkerSignature;
     session_.state_.timeline_.latestTimelinePreviewSnapshotReady_ = true;

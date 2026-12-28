@@ -77,6 +77,7 @@ struct TimelineNoteMarker {
     // streams are merged into a visual Each. A yellow slide trail is separate.
     bool eachInStream = false;
     bool touchSlide = false;
+    bool alphaTouchLayout = false;
     bool isBreak = false;
     bool isEx = false;
     bool isFirework = false;

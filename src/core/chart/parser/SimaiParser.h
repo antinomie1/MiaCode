@@ -21,6 +21,9 @@ struct SimaiParseResult {
     QVector<double> measureLineSeconds;
     QVector<TimelineBeatMarker> beatMarkers;
     QVector<TimelineNoteMarker> noteMarkers;
+    // Keep scalar HS events for source transforms. When they are the only
+    // directives, hsMultiplier already drives the original renderer.
+    QVector<miacode::alpha::Event> playbackEvents(double firstSeconds) const;
     QString alphaSource;
     QVector<miacode::alpha::Event> alphaEvents;
     double durationSeconds = 0.0;

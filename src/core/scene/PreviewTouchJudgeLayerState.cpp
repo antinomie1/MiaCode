@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/scene/PreviewTouchJudgeLayerState.h"
 #include "core/scene/PreviewJudgeOverlayShared.h"
 
@@ -313,7 +314,7 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
         if (elapsedSeconds < 0.0 || elapsedSeconds > kJudgeEffectTouchDurationSeconds) {
             continue;
         }
-        const quint64 key = touchPointKey(marker.touchPoint);
+        const quint64 key = touchPointKey(alpha::displayTouchPoint(marker));
         const auto existing = positionTriggers.constFind(key);
         if (existing == positionTriggers.constEnd() || alpha::keyJudgeSecond(marker) >= existing->second) {
             TouchJudgeTrigger trigger;
@@ -389,7 +390,7 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
         // over the clip), so one value drives the circle and all sparkles.
         const qreal clipFade = qBound<qreal>(0.0, 1.0 - clipTime / kJudgeEffectTouchFadeEndSeconds, 1.0);
         const qreal circleAlpha = qBound<qreal>(0.0, 1.0 - clipTime / kJudgeEffectTouchCircleFadeEndSeconds, 1.0);
-        const QPointF center = mapLogicalPointToRect(marker.touchPoint, playfieldRect);
+        const QPointF center = mapLogicalPointToRect(alpha::displayTouchPoint(marker), playfieldRect);
         const qreal layoutRotationDegrees = touchJudgeLayoutRotationDegrees(trigger.second);
 
         appendSprite(

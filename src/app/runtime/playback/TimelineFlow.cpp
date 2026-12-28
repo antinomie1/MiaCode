@@ -902,7 +902,7 @@ void miacode::runtime::PlaybackCoordinator::dispatchTimelineSlowRefresh()
     state_.timeline_.lastTimelineParseChartText_ = request.chartText;
     state_.timeline_.lastTimelineParseTimingMetadata_ = request.timingMetadata;
     state_.timeline_.lastTimelineParseResult_ = parseResult;
-    state_.timeline_.latestAlphaEvents_ = alpha::shiftedEvents(parseResult.alphaEvents, request.firstSeconds);
+    state_.timeline_.latestAlphaEvents_ = parseResult.playbackEvents(request.firstSeconds);
     state_.timeline_.latestTimelineNoteMarkers_ = previewState.shiftedNoteMarkers;
     state_.timeline_.latestTimelineNoteMarkerSignature_ = previewState.noteMarkerSignature;
     state_.timeline_.latestTimelinePreviewRevision_ = request.revision;

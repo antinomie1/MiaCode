@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaInheritance.h"
 #include "core/scene/PreviewChartReviewLayerState.h"
 
 #include "core/scene/AlphaDisplayState.h"
@@ -5,6 +6,7 @@
 #include "core/scene/PreviewOpacityCurves.h"
 
 #include <QSet>
+#include <cmath>
 
 namespace {
 
@@ -45,6 +47,20 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     const auto placeRingJudge = [&](const TimelineNoteMarker& marker, int lane, PreviewJudgeOverlayPlacement* placement) {
         const auto radius = frame && frame->alphaScene ? alphaDestroyDistance(*frame, marker) : kLogicalDistanceEdge;
         return buildJudgeOverlayRingPlacement(lane, marker.dZone, radius, tapJudgeTextDistance, placement);
+    };
+
+    const auto placeTouchJudge = [&](const TimelineNoteMarker& marker, PreviewJudgeOverlayPlacement* placement) {
+        if (!buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, placement)) return false;
+        if (marker.alphaTouchLayout) {
+            // TouchDrop.PlayJudgeEffect places the text 0.46 world units
+            // inward, or 0.6 units below C, on the visual feedback plane.
+            const QPointF center(kLogicalCanvasCenter, kLogicalCanvasCenter);
+            const auto radial = alpha::displayTouchPoint(marker) - center;
+            const double radius = std::hypot(radial.x(), radial.y());
+            if (marker.touchPad == u"C") placement->logicalCenter = center + QPointF(0, 30);
+            else placement->logicalCenter = center + (radius > 23 ? radial * (1 - 23 / radius) : QPointF());
+        }
+        return true;
     };
 
     QSet<QString> emittedHeadEvents;
@@ -113,7 +129,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleTouch;
             event.second = alpha::keyJudgeSecond(marker);
-            if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
+            if (placeTouchJudge(marker, &event.placement)) {
                 appendReview(event);
             }
             continue;
@@ -130,7 +146,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleTouch;
             event.second = alpha::holdJudgeSecond(marker);
-            if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
+            if (placeTouchJudge(marker, &event.placement)) {
                 appendReview(event);
             }
             continue;

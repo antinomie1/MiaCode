@@ -543,7 +543,7 @@ AlphaScene::AlphaScene(const PreviewFrameState& state)
             motion.visible = motion.appearance;
             if (touch) motion.touchDuration = physicalDistance();
         }
-        if (note.type == Target::Touch && !marker.borrowedPath) {
+        if (note.type == Target::Touch && marker.alphaTouchLayout && !marker.borrowedPath) {
             // TouchDrop latches its JUST frame on the first approach within
             // 20 ms of scroll, even if an SV reversal opens the petals again.
             // Bake that crossing once so seeking needs no prior frames.
@@ -715,7 +715,9 @@ double alphaTouchWarningProgress(const PreviewFrameState& state, const TimelineN
 bool alphaTouchJustVisible(const PreviewFrameState& state, const TimelineNoteMarker& marker)
 {
     const auto* motion = motionOf(state, marker);
-    if (!motion || state.playheadSeconds < motion->touchJustSecond) return false;
+    if (!marker.alphaTouchLayout || marker.borrowedPath) return false;
+    if (motion ? state.playheadSeconds < motion->touchJustSecond
+               : state.playheadSeconds <= marker.second - .02) return false;
     const double end = alpha::headDisplayEnd(marker);
     return marker.fakeHead ? state.playheadSeconds <= end : state.playheadSeconds < end;
 }

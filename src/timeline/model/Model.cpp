@@ -65,7 +65,7 @@ preview::scene::PreviewFrameState motionFrame(const SimaiParseResult& parsed, do
 {
     preview::scene::PreviewFrameState frame;
     frame.noteMarkers = offset::shiftedNoteMarkers(parsed.noteMarkers, first, offset::NonFiniteHandling::PassThrough);
-    frame.alphaEvents = alpha::shiftedEvents(parsed.alphaEvents, first);
+    frame.alphaEvents = parsed.playbackEvents(first);
     frame.render.tapFlowSpeed = tapSpeed;
     frame.render.touchFlowSpeed = touchSpeed;
     frame.alphaScene = preview::scene::prepareAlphaScene(frame);
@@ -80,7 +80,9 @@ QHash<quint64, double> selectionOnsets(const QString& text, const simai::SimaiTi
     static const QRegularExpression motion(QStringLiteral(R"(<(?:SV|HS|SPAWN|SPAWNMODE|DESTROY|BOUNCE)\*|~\[)"),
                                            QRegularExpression::CaseInsensitiveOption);
     if (!text.contains(motion)) return {};
-    const auto frame = motionFrame(SimaiParser::parseForTimeline(text, metadata), first, tapSpeed, touchSpeed);
+    const auto parsed = SimaiParser::parseForTimeline(text, metadata);
+    if (parsed.alphaSource.isEmpty()) return {}; // Use the original per-marker HS lead-in.
+    const auto frame = motionFrame(parsed, first, tapSpeed, touchSpeed);
     QHash<quint64, double> onsets;
     for (const auto& marker : frame.noteMarkers) {
         double start = preview::scene::alphaVisibleStart(frame, marker);
