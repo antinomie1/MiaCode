@@ -480,7 +480,7 @@ bool Reader::filter(Args args)
     if (off) return arity(args, 1, 2) && (args.size() == 1 || time(args[1], value));
     if (on || instant) {
         const int required = (shake || move || tint ? 3 : 2) + int(instant);
-        if (!arity(args, required, required + (shake ? 1 : int(on)))) return false;
+        if (!arity(args, required, required + int(shake) + int(on))) return false;
         if (tint && !color(args[1], packed)) return false;
         if ((move || shake) && !numeric(args[2], value)) return false;
         if (shake && value <= 0) return fail(args[2], frequency);

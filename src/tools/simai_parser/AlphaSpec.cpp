@@ -168,5 +168,10 @@ int main(int argc, char** argv)
         const auto bad = SimaiParser::validateSyntax(QStringLiteral("(120){4}1ff,1-5f[4:1],E"));
         expect(bad.errors.size() == 2, "reject duplicate and misplaced fireworks");
     }
+    {
+        const auto shake = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<SHAKE*(True,0.5,12,,0.2)>,<SHAKE*(True,0.5,12,30,8:1)>,E"));
+        expect(shake.ok && shake.alphaEvents.size() == 2, "SHAKE with omitted and explicit angle");
+    }
     return failures ? 1 : 0;
 }
