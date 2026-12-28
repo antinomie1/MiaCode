@@ -26,6 +26,27 @@ namespace {
 constexpr int kDefaultMeterNumerator = 4;
 constexpr int kDefaultMeterDenominator = 4;
 
+// The line scanner cannot see a quoted command ending on another line.
+// Hide its payload without changing the row lengths or cursor offsets.
+void maskMultilineCommands(QString& text)
+{
+    if (!text.contains(u'"')) return;
+    for (int i = 0; i < text.size(); ++i) {
+        if (QStringView(text).mid(i, 2) == u"||") {
+            i = text.indexOf(u'\n', i);
+            if (i < 0) return;
+        } else if (alpha::startsCommand(text, i)) {
+            const int close = alpha::commandEnd(text, i);
+            if (close < 0) continue;
+            if (QStringView(text).mid(i, close - i).contains(u'\n')) {
+                for (int j = i; j <= close; ++j)
+                    if (text.at(j) != u'\n' && text.at(j) != u'\r') text[j] = u' ';
+            }
+            i = close;
+        }
+    }
+}
+
 bool needsNoteProjection(const QString& text)
 {
     // The incremental scanner handles standard simai. Only route extended
@@ -33,6 +54,7 @@ bool needsNoteProjection(const QString& text)
     static const QRegularExpression extensions(QStringLiteral(
         R"([1-8]d|[1-8][?b!fmx@]*[PQK]|[A-E][1-8]?[?b!fmx]*[-<>^vVpqPQAK]|[-<>^vVpqPQ][A-E]|r[pq]|[A-C][0-9]*[A-CK]|[0-9]K)"));
     return alpha::usesStaggeredNotes(text) || text.contains(u"<BOUNCE*", Qt::CaseInsensitive)
+        || (text.contains(u'"') && text.contains(u'<'))
         || text.contains(u"~[") || text.contains(u'X') || text.contains(extensions);
 }
 
@@ -132,15 +154,43 @@ bool Model::rebuildFromText(
             source.mainText.replace(span.start, span.end - span.start, text.mid(span.start, span.end - span.start));
         streams |= span.kind == alpha::RegionKind::Stream;
     }
+    maskMultilineCommands(source.mainText);
     QVector<QString> lines = source.mainText.split(QLatin1Char('\n')).toVector();
     if (lines.isEmpty()) {
         lines.append(QString());
     }
     const bool rebuilt = rebuildFromLineTexts(lines, firstSeconds, timingMetadata);
     if (streams || needsNoteProjection(text)) {
+        if (streams) {
+            // Restore stream bodies for editor following after the main
+            // clock has advanced. Keep comments and delimiters masked.
+            for (const auto& span : std::as_const(source.regions)) {
+                if (span.kind != alpha::RegionKind::Stream) continue;
+                const int length = span.contentEnd - span.contentStart;
+                const auto body = alpha::scanSource(text.mid(span.contentStart, length)).mainText;
+                source.mainText.replace(span.contentStart, length, body);
+            }
+            maskMultilineCommands(source.mainText);
+            for (auto& row : lines_)
+                row.text = source.mainText.mid(row.startPosition, row.text.size());
+        }
         projectExtendedNotes(SimaiParser::parseForTimeline(text, timingMetadata), firstSeconds);
         rebuildAnchorLineIndices();
         rebuildFollowSelectionSpans();
+        if (streams) {
+            // Spans were found in document order. The main line can start
+            // before the last overlay anchor. Follow a visible body on ties.
+            std::stable_sort(previewFollowBindings_.begin(), previewFollowBindings_.end(),
+                [](const auto& a, const auto& b) {
+                    if (a.startSecond != b.startSecond) return a.startSecond < b.startSecond;
+                    return !a.span.hasVisibleBody && b.span.hasVisibleBody;
+                });
+            double next = std::numeric_limits<double>::infinity();
+            for (auto it = previewFollowBindings_.rbegin(); it != previewFollowBindings_.rend(); ++it) {
+                it->endSecondExclusive = next;
+                next = it->startSecond;
+            }
+        }
         rebuildSnapshotDuration();
     }
     sourceText_ = text;
@@ -233,11 +283,28 @@ void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSec
     for (const auto& beat : parsed.streamBeats) {
         if (beat.sourceLine < 1 || beat.sourceLine > lines_.size()) continue;
         auto& row = lines_[beat.sourceLine - 1];
-        row.cursorCache.segmentStarts.append({beat.sourceCol + 1, -1,
-            beat.second + firstSeconds - row.render.startSecond});
+        auto& anchors = row.cursorCache.segmentStarts;
+        const double offset = beat.second + firstSeconds - row.render.startSecond;
+        if (beat.sourceCol == 1 && !anchors.isEmpty() && anchors.front().sourceCol == 1)
+            anchors.front().secondOffset = offset;
+        else
+            anchors.append({beat.sourceCol, -1, offset});
     }
     for (auto& row : lines_) {
         auto& anchors = row.cursorCache.segmentStarts;
+        // An Alpha backtick delays the next group only within its slot.
+        if (row.text.contains(u'`')) {
+            int last = -1;
+            for (const auto& note : std::as_const(row.render.notes)) {
+                if (last == note.sourceCol) continue;
+                int at = note.sourceCol - 2;
+                while (at >= 0 && row.text.at(at).isSpace()) --at;
+                if (at >= 0 && row.text.at(at) == u'`') {
+                    anchors.append({note.sourceCol, -1, note.secondOffset});
+                    last = note.sourceCol;
+                }
+            }
+        }
         std::stable_sort(anchors.begin(), anchors.end(), [](const auto& a, const auto& b) {
             return a.sourceCol < b.sourceCol;
         });
@@ -642,6 +709,12 @@ bool Model::resolveNearestTimelineNote(double second, int lane, int* line, int* 
 
     const auto findCandidate = [&](int laneFilter) -> Candidate {
         Candidate best;
+        if (sourceText_.contains(u"@{") || sourceText_.contains(u"@*")) {
+            // Independent streams overlap, so the line end times no
+            // longer form the ordered intervals used by the binary search.
+            for (const int index : linesWithNotes_) inspectLine(lines_.at(index), laneFilter, &best);
+            return best;
+        }
         int right = static_cast<int>(std::lower_bound(
                         linesWithNotes_.cbegin(),
                         linesWithNotes_.cend(),

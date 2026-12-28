@@ -157,6 +157,27 @@ void ScintillaDslStyler::style()
         bool comment = false;
         for (int i = 0; i < text.size(); ++i) {
             const char ch = text[i];
+            // Scintilla stores offsets in UTF-8. Carry only the quote
+            // state, so editing a multiline caption restyles its suffix.
+            const bool continuation = stack.endsWith('"');
+            if (continuation || (!comment && !stack.endsWith('|') && alpha::startsCommand(text, i))) {
+                bool quoted = continuation;
+                if (continuation) stack.chop(1);
+                else styles[i++] = 6;
+                for (; i < text.size(); ++i) {
+                    const auto c = text.at(i);
+                    if (!quoted && (c == '<' || c == '\n' || c == '\r')) {
+                        --i;
+                        break;
+                    }
+                    styles[i] = 6;
+                    if (c == '"') quoted = !quoted;
+                    else if (quoted && c == '\\' && i + 1 < text.size()) styles[++i] = 6;
+                    else if (!quoted && c == '>') break;
+                }
+                if (quoted) stack.append('"');
+                continue;
+            }
             if (stack.endsWith('|')) {
                 styles[i] = 3;
                 if (ch == '*' && i + 1 < text.size() && text[i + 1] == '|') {
@@ -179,15 +200,6 @@ void ScintillaDslStyler::style()
                 || QByteArrayLiteral("-^<>*").contains(ch);
             styles[i] = stack.isEmpty() ? (noteCharacter ? 5 : 0)
                 : stack.back() == ']' ? 2 : stack.back() == '}' ? 4 : 1;
-            if (miacode::alpha::startsCommand(text, i)) {
-                const int close = miacode::alpha::commandEnd(text, i);
-                const int newline = text.indexOf('\n', i + 1);
-                if (close >= 0 && (newline < 0 || close < newline)) {
-                    for (; i <= close; ++i) styles[i] = 6;
-                    --i;
-                    continue;
-                }
-            }
             if (ch == '(' || ch == '{' || ch == '[') {
                 stack.append(ch == '(' ? ')' : ch == '{' ? '}' : ']');
                 styles[i] = ch == '[' ? 2 : ch == '{' ? 4 : 1;
@@ -197,7 +209,8 @@ void ScintillaDslStyler::style()
                 if (matching >= 0) stack.truncate(matching);
             }
         }
-        const auto bookmark = miacode::editor::parseBookmarkComment(source.toString());
+        const auto bookmark = inputStack.endsWith('"') || inputStack.endsWith('|')
+            ? std::nullopt : miacode::editor::parseBookmarkComment(source.toString());
         const QString title = bookmark && !bookmark->control ? bookmark->title : QString{};
         if (!cached.valid || cached.bookmark != title) {
             editor_.send(SCI_MARKERDELETE, line, bookmarkMarker);

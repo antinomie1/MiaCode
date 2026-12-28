@@ -2260,6 +2260,35 @@ int main(int argc, char** argv)
     }
 
     {
+        const auto chart = QStringLiteral("(120){4},\n<TEXT*(\"a,1\n|| <HS*0>\nb,5\",4:1)>1,2,\n"
+                                          "@*\n{4}3,4,\n5,6,\n*@\n{8}7,8,1,2,\nE");
+        miacode::timeline::model::Model model;
+        model.rebuildFromText(chart, 0.);
+        const auto& rows = model.snapshot().lines;
+        expect(rows.at(3).beats.size() == 2 && nearlyEqual(rows.at(3).startSecond, .5),
+               QStringLiteral("only commas outside the multiline subtitle advance the timeline"));
+        expect(nearlyEqual(model.timelineSecondForCursor(7, 1), 2.5)
+               && nearlyEqual(model.timelineSecondForCursor(7, 3), 3.)
+               && nearlyEqual(model.timelineSecondForCursor(9, 1), 1.5),
+               QStringLiteral("a stream continuation retains its own clock and the main line resumes"));
+        int line = 0, col = 0;
+        double second = 0;
+        expect(model.resolveNearestTimelineNote(3., 6, &line, &col, &second)
+                   && line == 7 && col == 3 && nearlyEqual(second, 3.),
+               QStringLiteral("a stream may outlast the following main line"));
+        miacode::timeline::model::Model::FollowBinding binding;
+        expect(model.resolvePreviewFollowBinding(3.1, &binding)
+                   && binding.anchorLine == 7 && binding.span.hasVisibleBody
+                   && chart.mid(binding.span.startPosition,
+                                binding.span.endPositionExclusive - binding.span.startPosition) == u"6",
+               QStringLiteral("preview follows the last active stream in time order"));
+        const auto staggered = QStringLiteral("(120){4}<SV*1>1`2,3,E");
+        model.updateFromText(staggered, 0., {});
+        expect(nearlyEqual(model.timelineSecondForCursor(1, staggered.indexOf(u"2,3") + 1), 2. / 128),
+               QStringLiteral("a backtick lands on the delayed note, not the previous comma"));
+    }
+
+    {
         const auto chart = QStringLiteral("(120){4}<BOUNCE*8:1><SV*1>,,<SV*-1>,<SV*1>,3,E");
         miacode::timeline::model::Model model;
         model.rebuildFromText(chart, .25);

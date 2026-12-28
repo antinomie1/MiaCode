@@ -1031,6 +1031,10 @@ SimaiParseResult parseInternal(
             line.chop(1);
         }
         const int lineNumber = lineIndex + 1;
+        // An overlay line starts at its own stream clock. These anchors
+        // only navigate the editor, never the main waveform or metronome.
+        if (stream && lineIndex > 0)
+            state.result.streamBeats.append({state.second, false, lineNumber, 1});
         // Each-groups never span a line break, so a separator's operands are
         // scoped to the current line.
         eachOperandPending = false;
@@ -1082,10 +1086,8 @@ SimaiParseResult parseInternal(
                         state.result.noteMarkers.append(std::move(marker));
                     }
                     state.nextEachGroupId += local.noteMarkers.size();
-                    for (auto& beat : local.beatMarkers) {
-                        beat.sourceLine += lineIndex;
-                        state.result.streamBeats.append(beat);
-                    }
+                    for (auto& anchor : local.streamBeats) anchor.sourceLine += lineIndex;
+                    state.result.streamBeats += local.streamBeats;
                     for (auto& event : local.alphaEvents) event.sourceLine += lineIndex;
                     for (auto& message : local.errors) message.line += lineIndex;
                     for (auto& message : local.warnings) message.line += lineIndex;
@@ -1321,10 +1323,10 @@ SimaiParseResult parseInternal(
                 marker.sourceLine = qMax(1, lineNumber);
                 marker.sourceCol = qMax(1, i + 1);
                 marker.major = false;
-                if (stream != 0) marker.second += noteStepSeconds(state.bpm, state.beats);
-                state.result.beatMarkers.append(marker);
+                if (!stream) state.result.beatMarkers.append(marker);
                 state.result.durationSeconds = qMax(state.result.durationSeconds, state.second);
                 state.second += noteStepSeconds(state.bpm, state.beats);
+                if (stream) state.result.streamBeats.append({state.second, false, lineNumber, i + 2});
                 advanceMeasureLinesTo(state.second);
                 continue;
             }
