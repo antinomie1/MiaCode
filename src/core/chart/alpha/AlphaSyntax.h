@@ -97,7 +97,6 @@ struct Command {
     QString error;
     int offset = 0;
     int length = 1;
-    QString warning;
 };
 
 Command parseCommand(QStringView token, double second, double bpm, bool afterNote = false);

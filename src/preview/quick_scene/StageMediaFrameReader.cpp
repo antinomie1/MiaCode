@@ -1,4 +1,4 @@
-#include "export/video_export/VideoExportStageMediaSource.h"
+#include "preview/quick_scene/StageMediaFrameReader.h"
 
 #include <QImageReader>
 #include <QTransform>
@@ -23,7 +23,7 @@ QString decodeError(const char* operation, int code)
 }
 }
 
-struct VideoExportStageMediaSource::Data
+struct StageMediaFrameReader::Data
 {
     AVFormatContext* format = nullptr;
     AVCodecContext* codec = nullptr;
@@ -34,6 +34,7 @@ struct VideoExportStageMediaSource::Data
     int streamIndex = -1;
     QSize outputSize;
     double startSecond = 0.0;
+    double duration = 0.0;
     double nextSecond = 0.0;
     double currentSecond = -1.0;
     double requestedSecond = -1.0;
@@ -78,16 +79,16 @@ struct VideoExportStageMediaSource::Data
     }
 };
 
-VideoExportStageMediaSource::VideoExportStageMediaSource() : d(std::make_unique<Data>()) {}
-VideoExportStageMediaSource::~VideoExportStageMediaSource() = default;
+StageMediaFrameReader::StageMediaFrameReader() : d(std::make_unique<Data>()) {}
+StageMediaFrameReader::~StageMediaFrameReader() = default;
 
-bool VideoExportStageMediaSource::open(const QString& path, const QSize& outputSize, QString* errorMessage)
+bool StageMediaFrameReader::open(const QString& path, const QSize& outputSize, QString* errorMessage, bool localMp4)
 {
     d = std::make_unique<Data>();
     d->outputSize = outputSize;
     if (path.isEmpty()) return true;
     QImageReader reader(path);
-    if (reader.canRead()) {
+    if (!localMp4 && reader.canRead()) {
         reader.setAutoTransform(true);
         d->image = reader.read();
         if (d->image.isNull()) {
@@ -98,7 +99,13 @@ bool VideoExportStageMediaSource::open(const QString& path, const QSize& outputS
         return true;
     }
     const QByteArray encodedPath = path.toUtf8();
-    int status = avformat_open_input(&d->format, encodedPath.constData(), nullptr, nullptr);
+    // A chart may only point PVOVERLAY at a local MP4, never an input
+    // playlist whose nested URLs would be resolved by the demuxer.
+    AVDictionary* options = nullptr;
+    if (localMp4) av_dict_set(&options, "protocol_whitelist", "file", 0);
+    int status = avformat_open_input(&d->format, encodedPath.constData(),
+        localMp4 ? av_find_input_format("mov") : nullptr, &options);
+    av_dict_free(&options);
     if (status >= 0) status = avformat_find_stream_info(d->format, nullptr);
     if (status >= 0) status = av_find_best_stream(d->format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
     if (status < 0) {
@@ -131,6 +138,10 @@ bool VideoExportStageMediaSource::open(const QString& path, const QSize& outputS
     if (stream->duration == AV_NOPTS_VALUE && stream->start_time != AV_NOPTS_VALUE) {
         d->startSecond = stream->start_time * av_q2d(stream->time_base);
     }
+    if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0)
+        d->duration = stream->duration * av_q2d(stream->time_base);
+    else if (d->format->duration != AV_NOPTS_VALUE && d->format->duration > 0)
+        d->duration = static_cast<double>(d->format->duration) / AV_TIME_BASE;
     const AVRational aspect = av_guess_sample_aspect_ratio(d->format, stream, nullptr);
     if (aspect.num > 0 && aspect.den > 0) d->pixelAspect = av_q2d(aspect);
     const auto* matrix = av_packet_side_data_get(stream->codecpar->coded_side_data,
@@ -142,9 +153,10 @@ bool VideoExportStageMediaSource::open(const QString& path, const QSize& outputS
     return true;
 }
 
-bool VideoExportStageMediaSource::isStaticImage() const { return d->still; }
+bool StageMediaFrameReader::isStaticImage() const { return d->still; }
+double StageMediaFrameReader::durationSeconds() const { return d->duration; }
 
-QImage VideoExportStageMediaSource::frameAt(double seconds, QString* errorMessage)
+QImage StageMediaFrameReader::frameAt(double seconds, QString* errorMessage)
 {
     errorMessage->clear();
     if (d->still || !d->format) return d->image;
@@ -173,6 +185,11 @@ QImage VideoExportStageMediaSource::frameAt(double seconds, QString* errorMessag
             const int status = d->decodeNext();
             if (status == AVERROR_EOF) {
                 d->eof = true;
+                if (d->duration <= 0 && d->currentReady) {
+                    const AVRational rate = av_guess_frame_rate(d->format, stream, d->current);
+                    d->duration = d->currentSecond +
+                        (rate.num > 0 && rate.den > 0 ? av_q2d(av_inv_q(rate)) : 1.0 / 30.0);
+                }
                 break;
             }
             if (status < 0) {

@@ -154,6 +154,7 @@ struct Scene {
     QVector<Line> touchHoldLines;
     QVector<Sprite> noteSprites;
     QVector<Glyph> muriDots;
+    QVector<Glyph> mediaMarkers;
     bool hasEntryMarker = false;
     Triangle entryMarker;
     bool hasCursorMarker = false;

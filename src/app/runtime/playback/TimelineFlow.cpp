@@ -837,7 +837,8 @@ void miacode::runtime::PlaybackCoordinator::applyLatestTimelinePreviewStateToPau
             noteMarkersChanged,
             state_.pauseSecond_,
             state_.previewPlaybackRate_,
-            state_.previewTimingSettings_).accepted;
+            state_.previewTimingSettings_,
+            state_.timeline_.latestAlphaEvents_).accepted;
     }
 
     refreshPreviewObjectStatsTotals(state_.timeline_.latestTimelineNoteMarkers_);

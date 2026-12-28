@@ -572,6 +572,7 @@ double BassPreviewAudioBackend::preparePreviewPlaybackTransaction(
     preparedPlayback_.pending = true;
     preparedPlayback_.resumeFromPause = resumeFromPause;
     preparedPlayback_.startSecond = clampTimelineSecond(startSecond);
+    prepareAdditionalAudio(preparedPlayback_.startSecond);
     logPreparedEventWindow(preparedPlayback_.startSecond);
     appendAudioDebugLog(
         QString("bass_prepare txn=%1 start=%2 resume=%3 rate=%4 groups=%5")
@@ -605,6 +606,7 @@ void BassPreviewAudioBackend::commitPreparedPreviewPlayback()
     playbackSession_.masterRunning = true;
     audioHealthPlaybackRunning_.store(true, std::memory_order_release);
     playbackSession_.lastAuthoritativeSecond = preparedPlayback_.startSecond;
+    mediaTrack_.play();
     if (backgroundTrackSample_ != nullptr
         && !playbackSession_.backgroundTrackPendingStart
         && !playbackSession_.backgroundTrackPastEnd) {

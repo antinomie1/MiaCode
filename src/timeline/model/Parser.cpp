@@ -576,6 +576,7 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
     lineState->render.measureLineBeatStepSeconds.clear();
     lineState->render.beats.clear();
     lineState->render.notes.clear();
+    lineState->render.media.clear();
     lineState->cursorCache.segmentStarts.clear();
     lineState->cursorCache.followSelectionRanges.clear();
     lineState->cursorCache.followSelectionSpans.clear();
@@ -726,10 +727,13 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             const int close = alpha::commandEnd(lineState->text, index);
             if (close < 0) break;
             const auto command = alpha::parseCommand(
-                QStringView(lineState->text).mid(index, close - index + 1), state.second, state.bpm);
+                QStringView(lineState->text).mid(index, close - index + 1),
+                state.second, state.bpm, state.slotHasNote);
             for (const auto& event : command.events) {
                 if (event.kind == alpha::Kind::Hs && event.target == alpha::Target::Global)
                     state.hsMultiplier = event.curve.to.x;
+                else if (event.kind == alpha::Kind::Media)
+                    appendMediaMarker(lineState->render, event, 0.0);
             }
             index = close;
             continue;
@@ -749,6 +753,7 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             continue;
         }
         if (ch == QLatin1Char(',')) {
+            state.slotHasNote = false;
             flushToken();
             finalizeEachGroup(lineState, currentGroup);
             currentGroup.clear();
@@ -783,6 +788,7 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
         if (token.isEmpty()) {
             tokenColumn = index + 1;
         }
+        state.slotHasNote = true;
         token.append(ch);
     }
 

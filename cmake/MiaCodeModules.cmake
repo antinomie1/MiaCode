@@ -82,6 +82,7 @@ miacode_add_module(miacode_chart
         src/core/chart/alpha/AlphaNotes.h
         src/core/chart/alpha/AlphaSource.cpp
         src/core/chart/alpha/AlphaSource.h
+        src/core/chart/alpha/AlphaMedia.h
         src/core/chart/alpha/AlphaSyntax.cpp
         src/core/chart/alpha/AlphaSyntax.h
         src/core/chart/parser/SimaiParser.Driver.cpp
@@ -299,6 +300,8 @@ if(MIACODE_BUILD_APP)
 miacode_add_module(miacode_audio_bass
     SOURCES
         src/audio/bass/BassFlacPlugin.h
+        src/audio/bass/BassMediaTrack.cpp
+        src/audio/bass/BassMediaTrack.h
         src/audio/bass/BassPreviewAudioBackend.cpp
         src/audio/bass/BassPreviewAudioBackend.h
         src/audio/bass/BassPreviewAudioBackendImpl.h
@@ -469,6 +472,8 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewAlphaDisplayLayer.h
         src/preview/quick_scene/PreviewQuickSpriteNodes.cpp
         src/preview/quick_scene/PreviewQuickSpriteNodes.h
+        src/preview/quick_scene/PreviewAlphaOverlayNode.cpp
+        src/preview/quick_scene/PreviewAlphaOverlayNode.h
         src/preview/quick_scene/PreviewQuickStageBackgroundLayer.cpp
         src/preview/quick_scene/PreviewQuickStageBackgroundLayer.h
         src/preview/quick_scene/PreviewQuickTouchHoldLayer.cpp
@@ -493,6 +498,21 @@ miacode_add_module(miacode_preview_quick
     PUBLIC miacode_scene miacode_quick_presentation Qt6::Quick Qt6::Qml
     QRC resources/preview_judge_effects.qrc
 )
+# The desktop preview and exporter select the same MP4 frame by PTS.
+# Standalone preview hosts stay independent of the FFmpeg SDK.
+if(MIACODE_BUILD_APP)
+    target_sources(miacode_preview_quick PRIVATE
+        src/preview/quick_scene/StageMediaFrameReader.cpp
+        src/preview/quick_scene/StageMediaFrameReader.h)
+    target_compile_definitions(miacode_preview_quick PRIVATE MIACODE_PREVIEW_FRAME_READER=1)
+    if(WIN32 OR APPLE)
+        target_include_directories(miacode_preview_quick PRIVATE "${MIACODE_FFMPEG_DEV_DIR}/include")
+    else()
+        target_include_directories(miacode_preview_quick PRIVATE ${MIACODE_FFMPEG_INCLUDE_DIRS})
+    endif()
+    target_link_libraries(miacode_preview_quick PRIVATE
+        ${AVFORMAT_LIBRARY} ${AVCODEC_LIBRARY} ${AVUTIL_LIBRARY} ${SWSCALE_LIBRARY})
+endif()
 if(MIACODE_PREVIEW_MULTIMEDIA)
     target_link_libraries(miacode_preview_quick PUBLIC Qt6::Multimedia)
     target_compile_definitions(miacode_preview_quick PRIVATE HAVE_QT_MULTIMEDIA=1)
@@ -613,8 +633,6 @@ miacode_add_module(miacode_export
         src/export/cover_export/SceneFrameRenderer.h
         src/export/session/ExportQuickBackgroundItem.cpp
         src/export/session/ExportQuickBackgroundItem.h
-        src/export/video_export/VideoExportStageMediaSource.cpp
-        src/export/video_export/VideoExportStageMediaSource.h
         src/export/session/PreviewQuickD3D11ExportSession.cpp
         src/export/session/PreviewQuickD3D11ExportSession.h
         src/export/session/PreviewQuickExportSession.cpp

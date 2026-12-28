@@ -628,12 +628,14 @@ void PreviewAudioWorker::execute(
             backend->applyLevels(command.settings);
             break;
         case CommandKind::ConfigureTimeline:
+            backend->setAdditionalAudio(command.additionalAudio);
             backend->configureTimeline(command.noteMarkers, command.rate, command.timingSettings);
             break;
         case CommandKind::ClearTimeline:
             backend->clearTimeline();
             break;
         case CommandKind::ApplyPausedState:
+            backend->setAdditionalAudio(command.additionalAudio);
             backend->applyPausedPreviewState(
                 command.noteMarkers,
                 command.option,

@@ -7,7 +7,7 @@
 
 #include "core/video/PreviewRenderSettings.h"
 #include "export/video_export/VideoExportController.h"
-#include "export/video_export/VideoExportStageMediaSource.h"
+#include "preview/quick_scene/StageMediaFrameReader.h"
 #include "export/session/PreviewQuickD3D11ExportSession.h"
 #include "export/session/PreviewQuickExportSession.h"
 #include "preview/runtime/PreviewSceneAssetRepository.h"
@@ -146,7 +146,7 @@ private:
         double hudPlayheadSecondsOverride = std::numeric_limits<double>::quiet_NaN());
 
     QString stageMediaPath_;
-    VideoExportStageMediaSource stageMedia_;
+    StageMediaFrameReader stageMedia_;
     bool backgroundFade_ = false;
     bool introPvPreview_ = false;
     double introPvStartSecond_ = 0.0;

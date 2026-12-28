@@ -305,7 +305,8 @@ void LatencySandboxController::restoreOriginalTimeline()
         owner_->state_.previewSfxRuntime_->configureTimeline(
             cachedNoteMarkers_,
             owner_->state_.previewPlaybackRate_ > 0.0 ? owner_->state_.previewPlaybackRate_ : 1.0,
-            owner_->state_.previewTimingSettings_);
+            owner_->state_.previewTimingSettings_,
+            owner_->state_.timeline_.latestAlphaEvents_);
     }
     cachedAlphaEvents_.clear();
     cachedNoteMarkers_.clear();

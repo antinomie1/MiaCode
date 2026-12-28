@@ -134,6 +134,13 @@ void TimelineItem::hoverMoveEvent(QHoverEvent* event)
             break;
         }
     }
+    if (event->position().x() >= state.timelineLeft) {
+        for (const auto& glyph : state.mediaMarkers) {
+            if (!glyph.rect.adjusted(-1, -1, 1, 1).contains(hitPosition)) continue;
+            if (!tooltipText.isEmpty()) tooltipText.append(u'\n');
+            tooltipText += glyph.tooltipText;
+        }
+    }
     updateHoverTooltip(tooltipText, event->position());
     QQuickItem::hoverMoveEvent(event);
 }

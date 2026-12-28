@@ -494,6 +494,14 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
             return false;
         }
     }
+    for (const auto& audio : plan.additionalAudio) {
+        if (!addScheduledFile(audio.path, audio.mixStartSecond, audio.sourceStartSecond,
+                              audio.durationSeconds, audio.gain, QStringLiteral("alpha_audio"))) {
+            BASS_StreamFree(masterMixer);
+            cleanupPlugins();
+            return false;
+        }
+    }
     if (plan.introPreviewTrack.enabled) {
         if (!addScheduledFile(
                 plan.introPreviewTrack.path,

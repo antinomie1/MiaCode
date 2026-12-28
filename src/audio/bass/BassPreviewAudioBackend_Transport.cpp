@@ -48,6 +48,7 @@ void BassPreviewAudioBackend::suspendPlaybackTransport()
     const double pauseSecond = authoritativeSecond();
     playbackSession_.lastAuthoritativeSecond = pauseSecond;
     disarmSfxScheduler("suspend_transport");
+    mediaTrack_.pause();
     // G1 Commit 6 (corrected post-test): master mixer stays ACTIVE_PLAYING for the
     // engine's lifetime — what makes the BGM go silent is *this* call, setting
     // BASS_MIXER_CHAN_PAUSE on the BGM source. Pre-G1, BASS_ChannelPause on the
@@ -168,6 +169,7 @@ void BassPreviewAudioBackend::repositionPausedTransportToSecond(double targetSec
     const double repositionedSecond = clampTimelineSecond(targetSecond);
     preparedPlayback_ = PreparedPlaybackState();
     disarmSfxScheduler("reposition_paused_transport");
+    mediaTrack_.stop();
     clearResidualVoicesForPausedReposition();
     repositionMasterTransportClock(repositionedSecond);
     configureBackgroundTrackForSecond(
@@ -196,6 +198,7 @@ void BassPreviewAudioBackend::startTransportFromCurrentAnchor()
         return;
     }
     const RetainedPlaybackMode retainedMode = retainedPlaybackMode_;
+    prepareAdditionalAudio(playbackSession_.lastAuthoritativeSecond);
     logTrackFileMissingAfterLoadIfNeeded();
     // G1 Commit 6: master mixer was started at engine init and stays running.
     // Resume is now purely the act of unsetting BASS_MIXER_CHAN_PAUSE on each
@@ -203,6 +206,7 @@ void BassPreviewAudioBackend::startTransportFromCurrentAnchor()
     playbackSession_.masterRunning = true;
     audioHealthPlaybackRunning_.store(true, std::memory_order_release);
     playbackSession_.lastAuthoritativeSecond = authoritativeSecond();
+    mediaTrack_.play();
     // G1 followup: bass_play also fires on the retained-resume path (the
     // common case for ▶ after ⏸). The cold-start path emits it from
     // commitPreparedPreviewPlayback; without this line, the row never
@@ -273,6 +277,7 @@ void BassPreviewAudioBackend::setBackgroundTrackPlaybackRate(double rate)
     }
     if (qAbs(playbackSession_.backgroundTrackPlaybackRate - normalizedRate) > kBassPreviewEpsilonSeconds) {
         invalidateRetainedPlaybackState(QStringLiteral("background_track_rate_changed"));
+        mediaTrack_.stop();
     }
     playbackSession_.backgroundTrackPlaybackRate = normalizedRate;
     setBackgroundTrackSampleSpeed(playbackSession_.backgroundTrackPlaybackRate);
@@ -302,6 +307,8 @@ void BassPreviewAudioBackend::applyPlaybackRateAtChartSecond(double rate, double
     const bool rearmScheduler = playbackSession_.masterRunning;
     if (rearmScheduler) {
         disarmSfxScheduler("live_rate_change");
+        mediaTrack_.stop();
+        mediaTrack_.prepare(masterMixer_, preparedAssets_.chartPath, sanitizedChart, normalizedRate, previewTrackVolume(settings_));
     }
     if (backgroundTrackSample_ == nullptr) {
         // No BGM loaded — just record the rate so the next sample creation
@@ -311,6 +318,7 @@ void BassPreviewAudioBackend::applyPlaybackRateAtChartSecond(double rate, double
         playbackSession_.backgroundTrackPlaybackRate = normalizedRate;
         playbackSession_.sessionPlaybackRate = normalizedRate;
         if (rearmScheduler) {
+            mediaTrack_.play();
             anchorSfxScheduler(sanitizedChart);
         }
         miacode::oplog::appendStartupBeaconLine(
@@ -368,6 +376,7 @@ void BassPreviewAudioBackend::applyPlaybackRateAtChartSecond(double rate, double
         playbackSession_.backgroundTrackRunning = false;
     }
     if (rearmScheduler) {
+        mediaTrack_.play();
         anchorSfxScheduler(sanitizedChart);
     }
     miacode::oplog::appendStartupBeaconLine("audio/rate/bass_exit reason=ok");
@@ -415,6 +424,7 @@ void BassPreviewAudioBackend::resetMasterMixerClock(double startSecond)
 
 void BassPreviewAudioBackend::stopAllSamples()
 {
+    mediaTrack_.stop();
     const Sample* uniqueSamples[] = {
         answerSample_.get(),
         judgeSample_.get(),
@@ -685,6 +695,7 @@ void BassPreviewAudioBackend::pauseBackgroundTrack()
     // after, which tears the re-anchor down again -- harmless.)
     const double liveChartSecond = liveChartSecondEstimate();
     disarmSfxScheduler("pause_background_track");
+    mediaTrack_.pause();
     if (backgroundTrackSample_ != nullptr) {
         backgroundTrackSample_->pause();
     }

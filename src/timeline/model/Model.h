@@ -8,6 +8,7 @@
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "timeline/model/Snapshot.h"
 
+namespace miacode::alpha { struct Event; }
 struct SimaiParseResult;
 class QTextDocument;
 
@@ -119,6 +120,7 @@ private:
         int meterDenominator = 4;
         double currentMeasureStartSecond = 0.0;
         double hsMultiplier = 1.0;
+        bool slotHasNote = false;
         // Whether the chart-start measure line has been emitted yet. Mirrors the
         // strict parser's `initializedMeasureLines`: the very first NON-terminal
         // line seeds it, so a leading terminal `E` line no longer suppresses the
@@ -165,6 +167,7 @@ private:
         double lastNoteSecond = 0.0;
     };
 
+    static void appendMediaMarker(Line& row, const alpha::Event& event, double firstSeconds);
     void projectExtendedNotes(const SimaiParseResult& parsed, double firstSeconds);
     bool rebuildFromLineTexts(
         const QVector<QString>& lines,

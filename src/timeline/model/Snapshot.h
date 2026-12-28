@@ -49,6 +49,12 @@ struct Beat {
     bool major = false;
 };
 
+struct MediaMarker {
+    double secondOffset = 0.0;
+    QString command;
+    QString path; // empty for False
+};
+
 struct Note {
     double secondOffset = 0.0;
     double endSecondOffset = -1.0;
@@ -95,6 +101,7 @@ struct Line {
     QVector<double> measureLineBeatStepSeconds;
     QVector<Beat> beats;
     QVector<Note> notes;
+    QVector<MediaMarker> media;
 };
 
 struct Snapshot {

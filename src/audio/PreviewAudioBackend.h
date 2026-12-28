@@ -3,6 +3,7 @@
 #include <QString>
 #include <QVector>
 
+#include "core/chart/alpha/AlphaMedia.h"
 #include "core/scene/PreviewSfxTimeline.h"
 #include "core/video/PreviewTimingSettings.h"
 #include "audio/PreviewAudioSettings.h"
@@ -80,6 +81,7 @@ public:
         setBackgroundTrackPlaybackRate(rate);
     }
     virtual void applyLevels(const PreviewAudioSettings& settings) = 0;
+    virtual void setAdditionalAudio(const QVector<alpha::AudioClip>&) {}
     virtual void configureTimeline(
         const QVector<TimelineNoteMarker>& noteMarkers,
         double playbackRate,

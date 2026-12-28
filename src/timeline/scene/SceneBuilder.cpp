@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <tuple>
+#include <utility>
 
 #include "core/video/PreviewSkinConfig.h"
 #include "timeline/scene/Theme.h"
@@ -671,6 +672,12 @@ Scene SceneBuilder::build(const BuildRequest& request)
         request.measureLineBrightness,
         theme.base);
 
+    struct MediaLabel {
+        qreal x;
+        QString command;
+        QColor ink;
+    };
+    QVector<MediaLabel> mediaLabels;
     miacode::timeline::model::VisibleLineRange beatRange;
     beatRange.begin = 0;
     beatRange.end = static_cast<int>(request.snapshot.lines.size());
@@ -682,6 +689,23 @@ Scene SceneBuilder::build(const BuildRequest& request)
                 addGridLine(miacode::timeline::model::absoluteSecond(line, marker.secondOffset), commaLineColor, 1.0,
                             timelineGridLineHeightFraction(kTimelineGridHeightFractionComma));
             }
+        }
+        // Separate rails keep simultaneous AUDIO and PVOVERLAY events legible.
+        // Unlike notes, markers remain visible even without a decoded waveform.
+        for (const auto& event : line.media) {
+            const qreal x = secondToXExact(state, model::absoluteSecond(line, event.secondOffset));
+            if (x < gridCullMinX || x > gridCullMaxX) continue;
+            const bool audio = event.command == u"AUDIO";
+            const bool enabled = !event.path.isEmpty();
+            const QColor ink = audio ? theme.touch : theme.fireworkBands[1];
+            const qreal side = qMax(6.0, scaledMetric(9.0, state.contentScale));
+            const qreal top = state.timelineTop + (audio ? 1 : state.timelineHeight - side - 1);
+            appendGlyph(&state.mediaMarkers, QRectF(x - side * .5, top, side, side),
+                enabled ? GlyphShape::Diamond : GlyphShape::RoundedRect,
+                enabled ? ink : theme.base, ink, enabled ? 0.0 : 1.5, 1.5);
+            state.mediaMarkers.last().tooltipText = event.command
+                + (enabled ? QStringLiteral("  ") + event.path : QStringLiteral("  False"));
+            if (headerLabelEmitSpanFits(x, 0)) mediaLabels.append({x, event.command, ink});
         }
     }
 
@@ -891,6 +915,30 @@ Scene SceneBuilder::build(const BuildRequest& request)
             hasLastHeaderMarker = true;
             lastHeaderMarkerX = label.screenX;
         }
+    }
+
+    // Reserve the existing line numbers first. Only add a media caption in
+    // a free gap; on dense charts the glyph still carries the full tooltip.
+    std::stable_sort(mediaLabels.begin(), mediaLabels.end(),
+        [](const MediaLabel& a, const MediaLabel& b) { return a.x < b.x; });
+    const int lineLabelCount = int(state.headerLabels.size());
+    int lineLabel = 0;
+    qreal captionRight = -std::numeric_limits<qreal>::infinity();
+    for (const auto& label : std::as_const(mediaLabels)) {
+        qreal left = label.x + 4;
+        while (lineLabel < lineLabelCount && state.headerLabels.at(lineLabel).topLeft.x() <= left) {
+            const auto& number = state.headerLabels.at(lineLabel++);
+            captionRight = qMax(captionRight, number.topLeft.x() + number.logicalSize.width() + 2);
+        }
+        if (captionRight > left + 16) continue;
+        left = qMax(left, captionRight);
+        const auto size = timelineTextLogicalSize(headerFont, label.command);
+        const qreal right = left + size.width() + 2;
+        if (lineLabel < lineLabelCount && state.headerLabels.at(lineLabel).topLeft.x() < right) continue;
+        state.headerLabels.append({label.command,
+            QPointF(left, headerTextBottom - headerMetrics.height() - kTimelineTextVerticalPadding),
+            headerFont, label.ink, size});
+        captionRight = right;
     }
 
     // Include note tails that cross into the padded viewport.

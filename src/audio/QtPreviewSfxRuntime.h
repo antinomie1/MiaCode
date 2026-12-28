@@ -76,7 +76,8 @@ public:
     void configureTimeline(
         const QVector<TimelineNoteMarker>& noteMarkers,
         double playbackRate,
-        const PreviewTimingSettings& timingSettings);
+        const PreviewTimingSettings& timingSettings,
+        const QVector<miacode::alpha::Event>& alphaEvents = {});
     void clearTimeline();
     void setPlaybackTransactionId(quint64 transactionId);
 
@@ -94,7 +95,8 @@ public:
         bool noteMarkersChanged,
         double pauseSecond,
         double playbackRate,
-        const PreviewTimingSettings& timingSettings);
+        const PreviewTimingSettings& timingSettings,
+        const QVector<miacode::alpha::Event>& alphaEvents = {});
     double startPreviewPlaybackTransaction(double startSecond, bool resumeFromPause, double playbackRate);
     PausePreviewResult capturePausedPreviewTransaction();
     PausePreviewResult pausePreviewPlaybackTransaction();

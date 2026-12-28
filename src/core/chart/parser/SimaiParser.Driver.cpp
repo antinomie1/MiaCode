@@ -1063,8 +1063,6 @@ SimaiParseResult parseInternal(
                     appendTokenError(&state, lineNumber + prefix.count(u'\n'), col, command.error,
                                      col + command.length - 1);
                 } else {
-                    if (strictMode && !command.warning.isEmpty())
-                        appendTokenWarning(&state, lineNumber, i + 1, command.warning, end);
                     for (auto event : command.events) {
                         event.stream = stream;
                         event.sourceLine = lineNumber;

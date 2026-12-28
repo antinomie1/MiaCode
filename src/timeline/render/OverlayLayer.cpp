@@ -7,6 +7,7 @@
 #include <QSGNode>
 #include <QSGSimpleRectNode>
 #include <QSGTransformNode>
+#include <QtMath>
 
 #include "timeline/render/Batches.h"
 #include "timeline/render/TextureCache.h"
@@ -202,6 +203,15 @@ QSGNode* OverlayLayer::updateNode(
         if (textures != nullptr) {
             SpriteBatch batch(transformedStaticRoot);
             QHash<QString, QSGTexture*> glyphTextures;
+            for (const auto& glyph : state.mediaMarkers) {
+                const QString key = QStringLiteral("media|%1|%2|%3|%4")
+                    .arg(int(glyph.shape)).arg(qCeil(glyph.rect.width()))
+                    .arg(glyph.fillColor.name(QColor::HexArgb), glyph.strokeColor.name(QColor::HexArgb));
+                auto texture = glyphTextures.constFind(key);
+                if (texture == glyphTextures.constEnd())
+                    texture = glyphTextures.insert(key, textures->textureForKey(key, glyphImage(glyph)));
+                batch.appendQuad(texture.value(), glyph.rect);
+            }
             for (const auto& glyph : state.muriDots) {
                 const QString key = QStringLiteral("muri_dot|%1|%2|%3")
                                         .arg(qRound(glyph.rect.width()))

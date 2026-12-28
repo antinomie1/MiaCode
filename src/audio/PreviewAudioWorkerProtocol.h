@@ -102,6 +102,7 @@ struct PreviewAudioCommand {
     QString outputDeviceId;
     QString auditionKind;
     QVector<TimelineNoteMarker> noteMarkers;
+    QVector<alpha::AudioClip> additionalAudio;
     PreviewAudioSettings settings;
     PreviewTimingSettings timingSettings;
 

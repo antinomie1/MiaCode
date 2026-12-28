@@ -376,7 +376,8 @@ void miacode::runtime::VideoExportHost::installExportPreviewAuditionScene(int di
         session_.previewSfxRuntime_->configureTimeline(
             previewState.shiftedNoteMarkers,
             session_.previewPlaybackRate_ > 0.0 ? session_.previewPlaybackRate_ : 1.0,
-            session_.previewTimingSettings_);
+            session_.previewTimingSettings_,
+            session_.state_.timeline_.latestAlphaEvents_);
     }
     // The count-in follows the page's clock_count checkbox so the audition matches
     // the export; the value and BPM come from the chart.

@@ -2,6 +2,7 @@
 
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
+#include "preview/quick_scene/PreviewAlphaOverlayNode.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
 #include <QColor>
@@ -251,6 +252,7 @@ public:
     QSGSimpleRectNode* baseNode = nullptr;
     QSGSimpleTextureNode* mediaNode = nullptr;
     StageBackgroundCircleMediaNode* innerCircleMediaNode = nullptr;
+    PreviewAlphaOverlayNode* overlay = nullptr;
     StageBackgroundDimNode* dimNode = nullptr;
 };
 
@@ -305,7 +307,9 @@ QSGSimpleTextureNode* ensureMediaNode(StageBackgroundRootNode* root)
     Q_ASSERT(root != nullptr);
     if (root->mediaNode == nullptr) {
         root->mediaNode = new QSGSimpleTextureNode();
-        if (root->dimNode != nullptr) {
+        if (root->overlay != nullptr) {
+            root->insertChildNodeBefore(root->mediaNode, root->overlay);
+        } else if (root->dimNode != nullptr) {
             root->insertChildNodeBefore(root->mediaNode, root->dimNode);
         } else {
             root->appendChildNode(root->mediaNode);
@@ -329,7 +333,9 @@ StageBackgroundCircleMediaNode* ensureInnerCircleMediaNode(StageBackgroundRootNo
     Q_ASSERT(root != nullptr);
     if (root->innerCircleMediaNode == nullptr) {
         root->innerCircleMediaNode = new StageBackgroundCircleMediaNode();
-        if (root->dimNode != nullptr) {
+        if (root->overlay != nullptr) {
+            root->insertChildNodeBefore(root->innerCircleMediaNode, root->overlay);
+        } else if (root->dimNode != nullptr) {
             root->insertChildNodeBefore(root->innerCircleMediaNode, root->dimNode);
         } else {
             root->appendChildNode(root->innerCircleMediaNode);
@@ -393,7 +399,15 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
         state.media.presentationMode == miacode::preview::scene::PreviewStageMediaPresentationMode::ExternalQuickMediaItem;
     const QImage mediaImage = usesExternalMedia ? QImage() : media.image;
     const bool hasMedia = !mediaImage.isNull();
-    const bool hasVisibleStageMedia = hasMedia || (usesExternalMedia && state.media.stageMediaAvailable);
+    // Cut-ins cover both the internal export image and the external preview
+    // video. Dim the composite exactly once, before drawing the note layers.
+    if (!root->overlay && !state.alphaEvents.isEmpty()) {
+        root->overlay = new PreviewAlphaOverlayNode();
+        if (root->dimNode) root->insertChildNodeBefore(root->overlay, root->dimNode);
+        else root->appendChildNode(root->overlay);
+    }
+    const bool hasOverlay = root->overlay && root->overlay->update(state, renderSize, textures);
+    const bool hasVisibleStageMedia = hasMedia || hasOverlay || (usesExternalMedia && state.media.stageMediaAvailable);
     // 媒体显示状态决定内圈亮度，涵盖暂停设置、Alt 切换和导出。
     // 缺少可见媒体时使用不透明黑色圆盘，隔离主题与窗口背景。
     const double innerBrightness = hasVisibleStageMedia

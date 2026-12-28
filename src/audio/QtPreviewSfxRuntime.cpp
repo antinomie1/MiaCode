@@ -187,10 +187,12 @@ void QtPreviewSfxRuntime::applyLevels(const PreviewAudioSettings& settings)
 void QtPreviewSfxRuntime::configureTimeline(
     const QVector<TimelineNoteMarker>& noteMarkers,
     double playbackRate,
-    const PreviewTimingSettings& timingSettings)
+    const PreviewTimingSettings& timingSettings,
+    const QVector<miacode::alpha::Event>& alphaEvents)
 {
     PreviewAudioCommand command = makeCommand(CommandKind::ConfigureTimeline);
     command.noteMarkers = noteMarkers;
+    command.additionalAudio = miacode::alpha::audioClips(alphaEvents);
     command.rate = playbackRate;
     command.timingSettings = timingSettings;
     post(std::move(command));
@@ -245,10 +247,12 @@ WorkerPostResult QtPreviewSfxRuntime::applyPausedPreviewState(
     bool noteMarkersChanged,
     double pauseSecond,
     double playbackRate,
-    const PreviewTimingSettings& timingSettings)
+    const PreviewTimingSettings& timingSettings,
+    const QVector<miacode::alpha::Event>& alphaEvents)
 {
     PreviewAudioCommand command = makeCommand(CommandKind::ApplyPausedState);
     command.noteMarkers = noteMarkers;
+    command.additionalAudio = miacode::alpha::audioClips(alphaEvents);
     command.option = noteMarkersChanged;
     command.second = pauseSecond;
     command.rate = playbackRate;

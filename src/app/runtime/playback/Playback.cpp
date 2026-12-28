@@ -336,7 +336,8 @@ void miacode::runtime::PlaybackCoordinator::applyPreviewPlaybackRate(double rate
                     false,
                     state_.pauseSecond_,
                     state_.previewPlaybackRate_,
-                    state_.previewTimingSettings_);
+                    state_.previewTimingSettings_,
+                    state_.timeline_.latestAlphaEvents_);
                 miacode::oplog::appendStartupBeaconLine("ui/rate/bass_apply_paused_returned");
             }
         }

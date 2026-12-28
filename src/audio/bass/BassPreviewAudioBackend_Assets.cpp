@@ -38,6 +38,7 @@ void BassPreviewAudioBackend::refreshPreparedAssets()
 void BassPreviewAudioBackend::resetAssets()
 {
     disarmSfxScheduler("reset_assets");
+    mediaTrack_.stop();
     int releasedSampleCount = 0;
     samplesByKind_.clear();
     backgroundTrackSample_ = nullptr;
@@ -208,6 +209,7 @@ void BassPreviewAudioBackend::applySampleLevels()
     apply(clockSample_.get(), previewSfxVolumeForKind(settings_, QStringLiteral("clock")));
     apply(trackStartSample_.get(), previewSfxVolumeForKind(settings_, QStringLiteral("track_start")));
     apply(backgroundTrackSample_, previewTrackVolume(settings_));
+    mediaTrack_.setGain(previewTrackVolume(settings_));
 }
 
 BassPreviewAudioBackend::Sample* BassPreviewAudioBackend::sampleForKind(const QString& kind) const
@@ -309,6 +311,7 @@ void BassPreviewAudioBackend::applyLevels(const PreviewAudioSettings& settings)
 void BassPreviewAudioBackend::clearPreparedTimeline()
 {
     preparedTimeline_ = TimelineProgramState();
+    mediaTrack_.setClips({});
     preparedGroups_.clear();
 }
 
@@ -367,6 +370,19 @@ void BassPreviewAudioBackend::rebuildPreparedTimeline(
         QString("bass_timeline_built groups=%1 rate=%2")
             .arg(preparedGroups_.size())
             .arg(playbackRate, 0, 'f', 3));
+}
+
+void BassPreviewAudioBackend::setAdditionalAudio(const QVector<miacode::alpha::AudioClip>& clips)
+{
+    if (!mediaTrack_.setClips(clips) || !playbackSession_.masterRunning) return;
+    prepareAdditionalAudio(liveChartSecondEstimate());
+    mediaTrack_.play();
+}
+
+void BassPreviewAudioBackend::prepareAdditionalAudio(double second)
+{
+    mediaTrack_.prepare(masterMixer_, preparedAssets_.chartPath, second,
+                        playbackSession_.backgroundTrackPlaybackRate, previewTrackVolume(settings_));
 }
 
 void BassPreviewAudioBackend::configureTimeline(

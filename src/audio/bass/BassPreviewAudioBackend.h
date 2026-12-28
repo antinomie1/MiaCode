@@ -9,6 +9,7 @@
 #include <QMutex>
 
 #include "audio/PreviewAudioMixConfig.h"
+#include "audio/bass/BassMediaTrack.h"
 #include "audio/bass/BassPreviewDebugLogRouting.h"
 #include "audio/bass/BassPreviewSfxCallbackRing.h"
 #include "audio/bass/BassPreviewOutputGlitchProbeState.h"
@@ -44,6 +45,7 @@ public:
     void setBackgroundTrackPlaybackRate(double rate) override;
     void applyPlaybackRateAtChartSecond(double rate, double chartSecond) override;
     void applyLevels(const PreviewAudioSettings& settings) override;
+    void setAdditionalAudio(const QVector<miacode::alpha::AudioClip>& clips) override;
     void configureTimeline(
         const QVector<TimelineNoteMarker>& noteMarkers,
         double playbackRate,
@@ -186,6 +188,7 @@ private:
         miacode::preview_audio::bass::BassDebugOperation operation,
         const QString& payload = QString(),
         bool initWindowContext = false) const;
+    void prepareAdditionalAudio(double second);
     void setBackgroundTrackSampleSpeed(double rate);
     void invalidateRetainedPlaybackState(const QString& reason);
     void updateRetainedBgmState();
@@ -425,6 +428,7 @@ private:
     miacode::preview_audio::bass::SfxSchedulerAnchor sfxSchedulerAnchor_;
     quint64 sfxSchedulerAnchorDecodePosition_ = 0;
     QHash<QString, Sample*> samplesByKind_;
+    miacode::preview_audio::BassMediaTrack mediaTrack_;
     Sample* backgroundTrackSample_ = nullptr;
     Sample* touchholdSample_ = nullptr;
     int touchholdOwnerSpanIndex_ = -1;

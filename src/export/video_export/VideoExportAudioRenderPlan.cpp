@@ -7,6 +7,7 @@
 #include "core/scene/PreviewSfxSemantics.h"
 #include "core/scene/PreviewSfxTimeline.h"
 #include "core/chart/IntroConfig.h"
+#include "core/chart/alpha/AlphaMedia.h"
 #include "export/video_export/VideoExportConfig.h"
 #include "audio/PreviewAudioSettings.h"
 
@@ -337,6 +338,24 @@ bool buildVideoExportAudioRenderPlan(
             introPlan.fadeOutSeconds = miacode::intro::kPvPreviewAudioFadeOutSeconds;
             built.introPreviewTrack = introPlan;
         }
+    }
+
+    // A partial export freezes the playfield for the lead-in. Slice a
+    // currently playing clip at the range boundary, not the video origin.
+    const double audibleStart = task.fullRangeExport
+        ? built.timelineOriginSecond + built.introLeadSeconds : built.segmentStartSecond;
+    for (const auto& clip : alpha::audioClips(task.alphaEvents)) {
+        const double start = qMax(audibleStart, clip.start);
+        const double end = qMin(built.segmentEndSecond, clip.end);
+        if (end <= start + kTimelineEpsilonSeconds || task.chartPath.isEmpty()) continue;
+        BackgroundTrackRenderPlan audio;
+        audio.enabled = true;
+        audio.path = alpha::mediaFile(QFileInfo(task.chartPath).absolutePath(), clip.path);
+        audio.mixStartSecond = start - built.timelineOriginSecond;
+        audio.sourceStartSecond = start - clip.start;
+        audio.durationSeconds = end - start;
+        audio.gain = previewTrackVolume(normalizedAudioSettings);
+        if (!audio.path.isEmpty() && audio.gain > 0) built.additionalAudio.append(audio);
     }
 
     QVector<miacode::preview_sfx_timeline::Event> events;

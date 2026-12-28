@@ -143,7 +143,6 @@ const Message zoom{"Zoom must be between 0.1 and 8", "缩放倍率应在 0.1 到
 const Message lens{"Lens distortion must be between -1 and 1", "镜头畸变强度应在 -1 到 1 之间", "歪みの強さは -1～1 です"};
 const Message bloom{"Bloom must be between 0 and 4", "泛光强度应在 0 到 4 之间", "ブルームの強さは 0～4 です"};
 const Message path{"Expected a relative media path with a supported extension, without '..'", "媒体路径应为相对路径，扩展名需受支持，不能含 '..'", "対応する拡張子を持ち '..' を含まない相対メディアパスを指定してください"};
-const Message unsupported{"Preview unsupported", "预览不支持", "プレビュー非対応"};
 
 using Args = QVector<QStringView>;
 
@@ -567,7 +566,6 @@ void Reader::read()
         event.bpm = bpm;
         for (auto argument : args) event.arguments.append(argument.toString());
         result.events.append(event);
-        if (event.kind == Kind::Media) result.warning = unsupported.en + QStringLiteral(" — ") + name;
     }
 }
 
@@ -596,11 +594,11 @@ QString localize(const QString& message, bool japanese)
         &unknown, &syntax, &order, &unclosed, &brackets, &count, &target, &duplicate,
         &number, &unit, &duration, &bounce, &rgb, &rgba, &boolean, &mode, &easing, &power,
         &transition, &content, &option, &font, &channel, &style, &origin, &direction,
-        &lineStyle, &combo, &filterMode, &flip, &frequency, &zoom, &lens, &bloom, &path, &unsupported
+        &lineStyle, &combo, &filterMode, &flip, &frequency, &zoom, &lens, &bloom, &path
     };
     for (const auto* entry : messages) {
-        if (message == entry->en || (entry == &unsupported && message.startsWith(entry->en)))
-            return (japanese ? entry->ja : entry->zh) + message.mid(entry->en.size());
+        if (message == entry->en)
+            return japanese ? entry->ja : entry->zh;
     }
     return {};
 }

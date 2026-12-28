@@ -95,13 +95,26 @@ bool Model::rebuildFromText(
     return rebuilt;
 }
 
+void Model::appendMediaMarker(Line& row, const alpha::Event& event, double firstSeconds)
+{
+    const double second = event.second + firstSeconds;
+    const bool enabled = event.arguments.value(0).compare(u"True", Qt::CaseInsensitive) == 0;
+    row.media.append({second - row.startSecond, event.name, enabled ? event.arguments.value(1) : QString()});
+    row.endSecond = qMax(row.endSecond, second);
+}
+
 // Overlay rows may outlast the main row or travel at another subdivision.
 // Project the authoritative markers instead of advancing the main cursor.
 void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSeconds)
 {
     for (auto& line : lines_) {
         line.render.notes.clear();
+        line.render.media.clear();
         line.hasNotes = false;
+    }
+    for (const auto& event : parsed.alphaEvents) {
+        if (event.kind == alpha::Kind::Media && event.sourceLine >= 1 && event.sourceLine <= lines_.size())
+            appendMediaMarker(lines_[event.sourceLine - 1].render, event, firstSeconds);
     }
     for (const auto& m : parsed.noteMarkers) {
         if (m.sourceLine < 1 || m.sourceLine > lines_.size()) continue;
@@ -244,6 +257,7 @@ bool Model::applyTextChange(
             || currentState.subdivisionIndex != oldStartState.subdivisionIndex
             || currentState.meterNumerator != oldStartState.meterNumerator
             || currentState.meterDenominator != oldStartState.meterDenominator
+            || currentState.slotHasNote != oldStartState.slotHasNote
             || qAbs(currentState.hsMultiplier - oldStartState.hsMultiplier) > kTimelineEpsilon
             || qAbs(secondShift - measureShift) > kTimelineEpsilon;
 
@@ -837,6 +851,7 @@ bool Model::parseStatesEqual(const ParseState& a, const ParseState& b)
         && a.meterNumerator == b.meterNumerator
         && a.meterDenominator == b.meterDenominator
         && qAbs(a.currentMeasureStartSecond - b.currentMeasureStartSecond) <= kTimelineEpsilon
+        && a.slotHasNote == b.slotHasNote
         && qAbs(a.hsMultiplier - b.hsMultiplier) <= kTimelineEpsilon
         && a.initialMeasureLineEmitted == b.initialMeasureLineEmitted;
 }
