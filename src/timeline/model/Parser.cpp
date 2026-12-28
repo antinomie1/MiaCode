@@ -1028,7 +1028,9 @@ bool Model::parseNoteToken(
     note.kind = NoteKind::Tap;
     note.flags = 0u;
 
-    const QString suffix = token.mid(1);
+    const bool dZone = token.size() > 1 && token.at(1) == u'd';
+    if (dZone) note.flags |= IsDZone;
+    const QString suffix = token.mid(dZone ? 2 : 1);
     const int openBracket = suffix.indexOf(QLatin1Char('['));
     const int closeBracket = suffix.indexOf(QLatin1Char(']'));
     const bool hasBracket = openBracket >= 0 && closeBracket > openBracket;

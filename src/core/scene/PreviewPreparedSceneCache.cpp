@@ -447,7 +447,8 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
         state.muriRenderOptions.showChartReviewTapJudgeOverlay,
         state.muriRenderOptions.showChartReviewBreakJudgeOverlay,
         state.muriRenderOptions.showChartReviewTouchJudgeOverlay,
-        state.render.tapJudgeTextDistance
+        state.render.tapJudgeTextDistance,
+        &state
     );
     chartReviewLayer_.entries.reserve(chartReviewEvents.size());
     for (const PreviewChartReviewPreparedEvent& event : chartReviewEvents) {

@@ -1,7 +1,7 @@
-#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/parser/SimaiParser.h"
 
 #include "core/chart/alpha/AlphaNotes.h"
+#include "core/chart/alpha/AlphaPath.h"
 #include "core/chart/alpha/AlphaSource.h"
 #include "common/TaskCancellation.h"
 
@@ -791,7 +791,7 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices)
         if (marker.type == "slide" || marker.type == "wifi") {
             slideIndices.append(index);
             if (marker.hasHeadStar) {
-                headStarLanes.insert(marker.lane);
+                headStarLanes.insert(miacode::alpha::startSensor(marker));
             }
         }
     }
@@ -868,7 +868,8 @@ void finalizeEachGroup(ParseState* state, const QVector<int>& groupIndices)
                 continue;
             }
             const TimelineNoteMarker& b = noteMarkers->at(bIndex);
-            if ((b.type == "slide" || b.type == "wifi") && !b.trackMine && b.lane == a.lane) {
+            if ((b.type == "slide" || b.type == "wifi") && !b.trackMine
+                && miacode::alpha::startSensor(b) == miacode::alpha::startSensor(a)) {
                 a.sameHeadSlide = true;
                 break;
             }

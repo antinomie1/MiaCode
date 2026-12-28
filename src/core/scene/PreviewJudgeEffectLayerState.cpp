@@ -1,5 +1,6 @@
 #include "core/scene/PreviewJudgeEffectLayerState.h"
 
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewSceneConstants.h"
 #include "core/scene/PreviewSceneMath.h"
 
@@ -10,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace {
 
@@ -533,19 +535,15 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
     const qreal effectOffsetPixels = qMax<qreal>(kJudgeEffectMinOffsetPixels, tapBasePixels * kJudgeEffectOffsetRelativeToTap);
 
     std::array<LaneJudgeEffectTrigger, 8> laneTriggers;
+    std::optional<decltype(laneTriggers)> dTriggers;
     QVector<JudgeEffectTrigger> freeTriggers;
     freeTriggers.reserve(kPreviewSmallCollectionReserve);
     QHash<quint64, HoldSustainTrigger> holdSustainTriggers;
     holdSustainTriggers.reserve(kPreviewSmallCollectionReserve);
 
-    const auto laneFacingAngleFor = [](int lane) {
-        return kLaneUnitVectorBaseDegrees
-            + (lane - 1) * kLaneAngleStepDegrees
-            + kJudgeEffectLaneFacingAngleOffsetDegrees;
-    };
-
     const auto queueLaneTrigger =
-        [&](int lane, qreal second, bool useBreakShape, qreal visibleStartOffsetSeconds, qreal visibleEndOffsetSeconds, bool useApproxAlpha) {
+        [&](const TimelineNoteMarker& marker, int lane, qreal second, bool useBreakShape,
+            qreal visibleStartOffsetSeconds, qreal visibleEndOffsetSeconds, bool useApproxAlpha) {
             if (lane < 1 || lane > 8) {
                 return;
             }
@@ -562,20 +560,25 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
                 return;
             }
 
-            const QPointF laneUnit = laneUnitVector(lane);
+            const QPointF laneUnit = laneUnitVector(lane, marker.dZone);
+            const qreal radius = state.alphaScene ? alphaDestroyDistance(state, marker) : kLogicalDistanceEdge;
             JudgeEffectTrigger trigger;
             trigger.second = second;
             trigger.logicalCenter = QPointF(
-                kLogicalCanvasCenter + laneUnit.x() * kLogicalDistanceEdge,
-                kLogicalCanvasCenter + laneUnit.y() * kLogicalDistanceEdge
+                kLogicalCanvasCenter + laneUnit.x() * radius,
+                kLogicalCanvasCenter + laneUnit.y() * radius
             );
-            trigger.facingAngle = laneFacingAngleFor(lane);
+            trigger.facingAngle = laneRotationDegrees(lane, marker.dZone)
+                + kLaneUnitVectorBaseDegrees - kLaneRotationBaseDegrees + kJudgeEffectLaneFacingAngleOffsetDegrees;
             trigger.useBreakShape = useBreakShape;
             trigger.visibleStartSecond = visibleStartSecond;
             trigger.visibleEndSecond = visibleEndSecond;
             trigger.useApproxAlpha = useApproxAlpha;
 
-            LaneJudgeEffectTrigger& laneTrigger = laneTriggers[static_cast<std::size_t>(lane - 1)];
+            // A1 and D1 are different inputs and can light up simultaneously.
+            if (marker.dZone && !dTriggers) dTriggers.emplace();
+            auto& triggers = marker.dZone ? *dTriggers : laneTriggers;
+            LaneJudgeEffectTrigger& laneTrigger = triggers[static_cast<std::size_t>(lane - 1)];
             if (!laneTrigger.active || second >= laneTrigger.trigger.second) {
                 laneTrigger.active = true;
                 laneTrigger.trigger = trigger;
@@ -626,7 +629,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
         if (marker.fakeHead) continue;
         if (marker.type == QLatin1String("tap")) {
             queueLaneTrigger(
-                marker.lane,
+                marker, marker.lane,
                 static_cast<qreal>(marker.second),
                 marker.isBreak,
                 static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleStartSeconds),
@@ -638,7 +641,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
         if (marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) {
             if (marker.hasHeadStar) {
                 queueLaneTrigger(
-                    marker.lane,
+                    marker, marker.lane,
                     static_cast<qreal>(marker.second),
                     marker.headBreak,
                     0.0,
@@ -652,7 +655,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
             if (marker.endSecond >= 0.0) {
                 const int holdEndLane = (marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane;
                 queueLaneTrigger(
-                    holdEndLane,
+                    marker, holdEndLane,
                     static_cast<qreal>(marker.endSecond),
                     marker.isBreak,
                     static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleStartSeconds),
@@ -661,11 +664,12 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
                 );
             }
             if (marker.endSecond > marker.second && marker.lane >= 1 && marker.lane <= 8) {
-                const QPointF laneUnit = laneUnitVector(marker.lane);
+                const QPointF laneUnit = laneUnitVector(marker.lane, marker.dZone);
+                const qreal radius = state.alphaScene ? alphaDestroyDistance(state, marker) : kLogicalDistanceEdge;
                 queueHoldSustain(
                     QPointF(
-                        kLogicalCanvasCenter + laneUnit.x() * kLogicalDistanceEdge,
-                        kLogicalCanvasCenter + laneUnit.y() * kLogicalDistanceEdge
+                        kLogicalCanvasCenter + laneUnit.x() * radius,
+                        kLogicalCanvasCenter + laneUnit.y() * radius
                     ),
                     static_cast<qreal>(marker.second),
                     static_cast<qreal>(marker.endSecond)
@@ -946,12 +950,13 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
         }
     };
 
-    for (const LaneJudgeEffectTrigger& laneTrigger : laneTriggers) {
-        if (!laneTrigger.active) {
-            continue;
+    const auto drawLanes = [&](const auto& triggers) {
+        for (const LaneJudgeEffectTrigger& laneTrigger : triggers) {
+            if (laneTrigger.active) drawJudgeEffectTrigger(laneTrigger.trigger);
         }
-        drawJudgeEffectTrigger(laneTrigger.trigger);
-    }
+    };
+    drawLanes(laneTriggers);
+    if (dTriggers) drawLanes(*dTriggers);
     for (const JudgeEffectTrigger& trigger : freeTriggers) {
         drawJudgeEffectTrigger(trigger);
     }

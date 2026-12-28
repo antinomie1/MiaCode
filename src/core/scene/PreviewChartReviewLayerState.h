@@ -31,7 +31,8 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     bool showTapJudgeOverlay,
     bool showBreakJudgeOverlay,
     bool showTouchJudgeOverlay,
-    PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner
+    PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner,
+    const PreviewFrameState* frame = nullptr
 );
 
 PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(

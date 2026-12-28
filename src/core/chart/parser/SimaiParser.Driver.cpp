@@ -283,6 +283,7 @@ const QHash<QString, QString>& zhExactMap()
 {
     static const QHash<QString, QString> map{
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
+        {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D 区标记 d 只能写一次，紧跟键位数字")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("note未指定分音")},
         {kInvalidBeatValue(), QStringLiteral("分拍数值无效")},
@@ -339,6 +340,7 @@ const QHash<QString, QString>& jaExactMap()
 {
     static const QHash<QString, QString> map{
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
+        {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D エリアの d はレーン番号の直後に 1 回だけ書いてください")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("ノートに分音が指定されていません")},
         {kInvalidBeatValue(), QStringLiteral("分音数の値が無効です")},

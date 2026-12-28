@@ -131,8 +131,9 @@ bool parseNoteTokenParts(const QString& token, NoteTokenParts* parts)
     }
 
     parts->lane = core.at(0);
+    parts->dZone = core.size() > 1 && core.at(1) == u'd';
     parts->bracketSuffix = openBracket >= 0 ? token.mid(openBracket) : QString();
-    for (int i = 1; i < core.size();) {
+    for (int i = parts->dZone ? 2 : 1; i < core.size();) {
         const QChar ch = core.at(i);
         const QChar lower = ch.toLower();
         if (ch == QChar('B') || ch == QChar('X') || ch == QChar('M')) {
@@ -185,8 +186,9 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
     }
 
     parts->lane = token.at(0);
+    parts->dZone = token.size() > 1 && token.at(1) == u'd';
 
-    int prefixLength = 0;
+    int prefixLength = parts->dZone ? 1 : 0;
     while ((1 + prefixLength) < token.size()) {
         const QChar ch = token.at(1 + prefixLength);
         const QChar lower = ch.toLower();
@@ -280,6 +282,7 @@ QString buildNoteToken(const NoteTokenParts& parts, bool hasBreak, bool hasEx)
         + (parts.hasHold ? 1 : 0)
         + parts.bracketSuffix.size());
     token.append(parts.lane);
+    if (parts.dZone) token.append(u'd');
     if (hasBreak) {
         token.append(QChar('b'));
     }
@@ -313,6 +316,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
     token.reserve(estimatedSize);
 
     token.append(parts.lane);
+    if (parts.dZone) token.append(u'd');
     if (parts.headBreak) {
         token.append(QChar('b'));
     }

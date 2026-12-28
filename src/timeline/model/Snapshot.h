@@ -39,6 +39,8 @@ enum NoteFlag : quint32 {
     HeadlessImmediate = 1u << 14,
     IsMine = 1u << 15,
     TrackMine = 1u << 16,
+    IsDZone = 1u << 17,
+    EndsInDZone = 1u << 18,
 };
 
 struct Beat {

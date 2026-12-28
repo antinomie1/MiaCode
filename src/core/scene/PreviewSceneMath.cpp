@@ -7,12 +7,12 @@
 
 namespace miacode::preview::scene {
 
-QPointF laneUnitVector(int lane)
+QPointF laneUnitVector(int lane, bool dZone)
 {
     if (lane < 1 || lane > 8) {
         return QPointF(0.0, 0.0);
     }
-    const qreal angleDeg = kLaneUnitVectorBaseDegrees + (lane - 1) * kLaneAngleStepDegrees;
+    const qreal angleDeg = laneRotationDegrees(lane, dZone) + kLaneUnitVectorBaseDegrees - kLaneRotationBaseDegrees;
     const qreal angleRad = qDegreesToRadians(angleDeg);
     return QPointF(qCos(angleRad), qSin(angleRad));
 }
@@ -122,12 +122,12 @@ QString touchPadTokenAtLogicalPoint(const QPointF& logicalPoint)
     return bestPad;
 }
 
-qreal laneRotationDegrees(int lane)
+qreal laneRotationDegrees(int lane, bool dZone)
 {
     if (lane < 1 || lane > 8) {
         return 0.0;
     }
-    return kLaneRotationBaseDegrees + (lane - 1) * kLaneAngleStepDegrees;
+    return laneRotationDegreesForIndex(dZone ? lane - 0.5 : lane);
 }
 
 qreal laneRotationDegreesForIndex(qreal laneIndex)

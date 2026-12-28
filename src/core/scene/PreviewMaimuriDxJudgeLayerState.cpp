@@ -1,5 +1,6 @@
 #include "core/scene/PreviewMaimuriDxJudgeLayerState.h"
 
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewJudgeOverlayShared.h"
 #include "core/scene/PreviewOpacityCurves.h"
 
@@ -51,7 +52,9 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
         markerByKey.insert(markerKey, &marker);
         simpleBreakByKey.insert(markerKey, marker.isBreak);
         if ((marker.type == QLatin1String("slide") || marker.type == QLatin1String("wifi")) && marker.hasHeadStar) {
-            simpleBreakByKey.insert(slideHeadEventKey(marker), marker.headBreak);
+            const auto headKey = slideHeadEventKey(marker);
+            simpleBreakByKey.insert(headKey, marker.headBreak);
+            if (marker.dZone || state.alphaScene) markerByKey.insert(headKey, &marker);
         }
     }
 
@@ -79,7 +82,12 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
 
         switch (event.kind) {
         case MuriJudgeSpriteKind::Simple: {
-            if (!buildJudgeOverlaySimplePlacement(event.pad, PreviewTapJudgeTextDistance::Outer, &placement)) {
+            const auto* marker = (state.alphaScene || event.pad.startsWith(u'D'))
+                ? markerByKey.value(event.markerKey, nullptr) : nullptr;
+            if (marker && marker->type != u"touch" && marker->type != u"touch_hold") {
+                if (!buildJudgeOverlayRingPlacement(marker->lane, marker->dZone, alphaDestroyDistance(state, *marker),
+                                                    PreviewTapJudgeTextDistance::Outer, &placement)) continue;
+            } else if (!buildJudgeOverlaySimplePlacement(event.pad, PreviewTapJudgeTextDistance::Outer, &placement)) {
                 continue;
             }
             if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
@@ -165,8 +173,11 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             );
             break;
         case MuriJudgeSpriteKind::WifiUp:
-            placement = buildJudgeOverlayWifiPlacement(event.lane, true);
-            image = &state.judgeOverlay.fastGood.wifiUpImage;
+        case MuriJudgeSpriteKind::WifiDown: {
+            const auto* marker = markerByKey.value(event.markerKey, nullptr);
+            const bool up = event.kind == MuriJudgeSpriteKind::WifiUp;
+            placement = buildJudgeOverlayWifiPlacement(event.lane, up, marker && marker->dZone);
+            image = up ? &state.judgeOverlay.fastGood.wifiUpImage : &state.judgeOverlay.fastGood.wifiDownImage;
             alpha = maimuriDxSlideJudgeAlpha(
                 elapsedSeconds,
                 kMaimuriDxSlideJudgeLifetimeSeconds,
@@ -175,17 +186,7 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
                 kMaimuriDxSlideJudgeFadeOutEndSeconds
             );
             break;
-        case MuriJudgeSpriteKind::WifiDown:
-            placement = buildJudgeOverlayWifiPlacement(event.lane, false);
-            image = &state.judgeOverlay.fastGood.wifiDownImage;
-            alpha = maimuriDxSlideJudgeAlpha(
-                elapsedSeconds,
-                kMaimuriDxSlideJudgeLifetimeSeconds,
-                kMaimuriDxSlideJudgeFadeInEndSeconds,
-                kMaimuriDxSlideJudgeFadeOutStartSeconds,
-                kMaimuriDxSlideJudgeFadeOutEndSeconds
-            );
-            break;
+        }
         }
 
         const PreviewSpriteDescriptor sprite =

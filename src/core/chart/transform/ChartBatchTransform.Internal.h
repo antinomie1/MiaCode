@@ -22,6 +22,7 @@ struct TouchTokenParts {
 
 struct NoteTokenParts {
     QChar lane;
+    bool dZone = false;
     QString bracketSuffix;
     bool hasHold = false;
     bool hasBreak = false;
@@ -39,6 +40,7 @@ struct SlideSegmentParts {
 
 struct SlideTokenParts {
     QChar lane;
+    bool dZone = false;
     bool headBreak = false;
     bool headEx = false;
     bool headUsesTapMaterial = false;

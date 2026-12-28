@@ -360,6 +360,9 @@ QString makeMarkerAnalysisKey(const TimelineNoteMarker& marker)
                       .arg(marker.sourceLine)
                       .arg(marker.sourceCol)
                       .arg(marker.slideTrackKey);
+    if (marker.dZone) {
+        key += QStringLiteral("|d");
+    }
     if (!marker.slideSegmentKeys.isEmpty()) {
         key += QStringLiteral("|%1").arg(marker.slideSegmentKeys.join(QLatin1Char('/')));
     }

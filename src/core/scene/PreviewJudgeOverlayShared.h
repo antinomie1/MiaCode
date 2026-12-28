@@ -86,6 +86,10 @@ bool buildJudgeOverlaySimplePlacement(
     PreviewTapJudgeTextDistance distance,
     PreviewJudgeOverlayPlacement* placement
 );
+bool buildJudgeOverlayRingPlacement(
+    int lane, bool dZone, qreal destroyDistance, PreviewTapJudgeTextDistance distance,
+    PreviewJudgeOverlayPlacement* placement
+);
 bool buildJudgeOverlayStraightPlacement(
     const TimelineNoteMarker& marker,
     PreviewJudgeOverlayPlacement* placement,
@@ -93,7 +97,7 @@ bool buildJudgeOverlayStraightPlacement(
 );
 PreviewJudgeOverlayPlacement buildJudgeOverlayCircleCcwPlacement(int lane);
 PreviewJudgeOverlayPlacement buildJudgeOverlayCircleCwPlacement(int lane);
-PreviewJudgeOverlayPlacement buildJudgeOverlayWifiPlacement(int lane, bool useUpImage);
+PreviewJudgeOverlayPlacement buildJudgeOverlayWifiPlacement(int lane, bool useUpImage, bool dZone = false);
 PreviewSpriteDescriptor buildJudgeOverlaySpriteDescriptor(
     const QImage* image,
     const QRectF& sourceRect,

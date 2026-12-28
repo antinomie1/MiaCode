@@ -143,5 +143,18 @@ int main(int argc, char** argv)
             "(120){4}A1-A3[4:1]-B5[8:1],1P09K5[4:1],1Q9P0K4[4:1],E"));
         expect(bad.errors.size() == 3, "mixed touch timing or impossible SlideCode orbits");
     }
+    {
+        const auto chart = QStringLiteral("(120){4}1d/1/1d-5d[4:1],2dh[8:1],E");
+        const auto p = SimaiParser::validateSyntax(chart);
+        int offsetLanes = 0;
+        for (const auto& marker : p.noteMarkers)
+            if (marker.dZone) ++offsetLanes;
+        expect(p.ok && offsetLanes == 3, "D lanes are independent of ordinary lanes");
+        const auto mirrored = transformChartText(chart, ChartTransformOp::MirrorLeftRight);
+        expect(mirrored.contains(u"1d/8/1d-5d") && mirrored.contains(u"8dh") &&
+                   SimaiParser::validateSyntax(mirrored).ok, "D lane reflection: " + mirrored);
+        expect(!SimaiParser::validateSyntax(QStringLiteral("(120){4}2dd,E")).ok,
+               "only one d immediately after the key is legal");
+    }
     return failures ? 1 : 0;
 }

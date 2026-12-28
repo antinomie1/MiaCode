@@ -325,7 +325,9 @@ static QString transformNotes(const QString& input, ChartTransformOp op, int* ch
         }
 
         QString out = token;
-        const QChar mapped = laneChar(mapLaneGeneral(token.at(0).digitValue()));
+        const int lane = token.at(0).digitValue();
+        const bool dZone = token.size() > 1 && token.at(1) == u'd';
+        const QChar mapped = laneChar(dZone ? mapLaneTouchDE(lane) : mapLaneGeneral(lane));
         if (mapped != token.at(0)) {
             out[0] = mapped;
             ++changed;

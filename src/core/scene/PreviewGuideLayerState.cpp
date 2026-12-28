@@ -187,7 +187,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
                 selectTapNoteGuideImage(state.skin, marker, state.render.useMineSkin),
                 qAbs(approach.distance),
                 kNoteGuideSourceRadius,
-                laneRotationDegrees(marker.lane),
+                laneRotationDegrees(marker.lane, marker.dZone),
                 playfieldRect, bool(state.alphaScene)
             );
             const bool inEachGroup = slideHeadStar ? marker.headEach : marker.isEach;
@@ -212,7 +212,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
                 selectTapNoteGuideImage(state.skin, marker, state.render.useMineSkin),
                 qAbs(approach.distance),
                 kNoteGuideSourceRadius,
-                laneRotationDegrees(marker.lane),
+                laneRotationDegrees(marker.lane, marker.dZone),
                 playfieldRect, bool(state.alphaScene)
             );
 
@@ -220,7 +220,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             const TapApproachSample tailApproach = state.alphaScene
                 ? alphaRing(state, marker, true) : sampleHoldTailGuideApproach(deltaEndSeconds, tapTiming);
             if (tailApproach.scale > 0.0) {
-                const QPointF unit = laneUnitVector(marker.lane);
+                const QPointF unit = laneUnitVector(marker.lane, marker.dZone);
                 appendGuideSprite(
                     &sprites,
                     selectHoldEndNoteGuideImage(state.skin, marker, state.render.useMineSkin),
@@ -229,7 +229,7 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
                         kLogicalCanvasCenter + unit.y() * tailApproach.distance
                     ),
                     tailApproach.scale,
-                    laneRotationDegrees(marker.lane),
+                    laneRotationDegrees(marker.lane, marker.dZone),
                     playfieldRect
                 );
             }

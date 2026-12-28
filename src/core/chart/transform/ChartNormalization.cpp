@@ -340,6 +340,7 @@ struct TouchTokenParts {
 
 struct NoteTokenParts {
     QChar lane;
+    bool dZone = false;
     QString bracketSuffix;
     QString extraModifiers;
     bool hasHold = false;
@@ -355,6 +356,7 @@ struct SlideSegmentParts {
 
 struct SlideTokenParts {
     QChar lane;
+    bool dZone = false;
     QString headExtraModifiers;  // ?!@ before the first shape char
     bool headBreak = false;      // 'b' in head position (between lane and first shape char)
     bool headEx = false;         // 'x' in head position
@@ -545,8 +547,9 @@ bool parseNoteTokenParts(const QString& token, NoteTokenParts* parts)
     }
 
     parts->lane = core.at(0);
+    parts->dZone = core.size() > 1 && core.at(1) == u'd';
     parts->bracketSuffix = openBracket >= 0 ? token.mid(openBracket) : QString();
-    for (int index = 1; index < core.size(); ++index) {
+    for (int index = parts->dZone ? 2 : 1; index < core.size(); ++index) {
         const QChar ch = core.at(index);
         const QChar lower = ch.toLower();
         if (lower == QLatin1Char('b')) {
@@ -580,8 +583,9 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
     }
 
     parts->lane = token.at(0);
+    parts->dZone = token.size() > 1 && token.at(1) == u'd';
 
-    int prefixLength = 0;
+    int prefixLength = parts->dZone ? 1 : 0;
     while ((1 + prefixLength) < token.size()) {
         const QChar ch = token.at(1 + prefixLength);
         const QChar lower = ch.toLower();
@@ -661,6 +665,7 @@ QString buildNoteToken(const NoteTokenParts& parts)
     QString token;
     token.reserve(1 + parts.extraModifiers.size() + parts.bracketSuffix.size() + 3);
     token.append(parts.lane);
+    if (parts.dZone) token.append(u'd');
     token.append(sortedModifierText(parts.extraModifiers));
     if (parts.hasBreak) {
         token.append(QLatin1Char('b'));
@@ -679,6 +684,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
 {
     QString token;
     token.append(parts.lane);
+    if (parts.dZone) token.append(u'd');
     token.append(sortedModifierText(parts.headExtraModifiers));
     if (parts.headBreak) {
         token.append(QLatin1Char('b'));

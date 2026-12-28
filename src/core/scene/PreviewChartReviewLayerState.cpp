@@ -1,5 +1,6 @@
 #include "core/scene/PreviewChartReviewLayerState.h"
 
+#include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewOpacityCurves.h"
 
 #include <QSet>
@@ -28,7 +29,8 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     bool showTapJudgeOverlay,
     bool showBreakJudgeOverlay,
     bool showTouchJudgeOverlay,
-    PreviewTapJudgeTextDistance tapJudgeTextDistance
+    PreviewTapJudgeTextDistance tapJudgeTextDistance,
+    const PreviewFrameState* frame
 )
 {
     PreviewChartReviewPreparedEvents events;
@@ -38,6 +40,11 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
     }
 
     events.reserve(noteMarkers.size() * 2);
+
+    const auto placeRingJudge = [&](const TimelineNoteMarker& marker, int lane, PreviewJudgeOverlayPlacement* placement) {
+        const auto radius = frame && frame->alphaScene ? alphaDestroyDistance(*frame, marker) : kLogicalDistanceEdge;
+        return buildJudgeOverlayRingPlacement(lane, marker.dZone, radius, tapJudgeTextDistance, placement);
+    };
 
     QSet<QString> emittedHeadEvents;
     emittedHeadEvents.reserve(noteMarkers.size());
@@ -54,7 +61,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
             event.second = static_cast<qreal>(marker.second);
-            if (buildJudgeOverlaySimplePlacement(lanePadToken(marker.lane), tapJudgeTextDistance, &event.placement)) {
+            if (placeRingJudge(marker, marker.lane, &event.placement)) {
                 events.append(event);
             }
             continue;
@@ -70,10 +77,8 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
             event.second = static_cast<qreal>(marker.endSecond);
-            if (buildJudgeOverlaySimplePlacement(
-                    lanePadToken((marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane),
-                    tapJudgeTextDistance,
-                    &event.placement)) {
+            const int lane = (marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane;
+            if (placeRingJudge(marker, lane, &event.placement)) {
                 events.append(event);
             }
             continue;
@@ -125,7 +130,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                     ? PreviewChartReviewPreparedKind::SimpleBreak
                     : PreviewChartReviewPreparedKind::SimpleNormal;
                 headEvent.second = static_cast<qreal>(marker.second);
-                if (buildJudgeOverlaySimplePlacement(lanePadToken(marker.lane), tapJudgeTextDistance, &headEvent.placement)) {
+                if (placeRingJudge(marker, marker.lane, &headEvent.placement)) {
                     events.append(headEvent);
                 }
             }
@@ -142,7 +147,8 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 (lane == 1 || lane == 2 || lane == 7 || lane == 8)
                 ? PreviewChartReviewPreparedKind::WifiUp
                 : PreviewChartReviewPreparedKind::WifiDown;
-            event.placement = buildJudgeOverlayWifiPlacement(lane, event.kind == PreviewChartReviewPreparedKind::WifiUp);
+            event.placement = buildJudgeOverlayWifiPlacement(
+                lane, event.kind == PreviewChartReviewPreparedKind::WifiUp, marker.dZone);
             events.append(event);
             continue;
         }
@@ -200,7 +206,8 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
               showTapJudgeOverlay,
               showBreakJudgeOverlay,
               showTouchJudgeOverlay,
-              state.render.tapJudgeTextDistance);
+              state.render.tapJudgeTextDistance,
+              &state);
     const PreviewChartReviewPreparedEvents& events =
         preparedEvents != nullptr ? *preparedEvents : ownedPreparedEvents;
 

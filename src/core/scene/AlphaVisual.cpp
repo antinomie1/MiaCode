@@ -403,6 +403,12 @@ double alphaVisibleStart(const PreviewFrameState& state, const TimelineNoteMarke
     return marker.second;
 }
 
+double alphaDestroyDistance(const PreviewFrameState& state, const TimelineNoteMarker& marker)
+{
+    if (const auto* motion = motionOf(state, marker)) return motion->destroy * pixelsPerUnit;
+    return miacode::preview_gameplay::kLogicalDistanceEdge;
+}
+
 TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMarker& marker, bool tail)
 {
     const auto* m = motionOf(state, marker);

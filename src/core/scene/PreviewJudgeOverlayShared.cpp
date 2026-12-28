@@ -140,6 +140,23 @@ bool buildJudgeOverlaySimplePlacement(
     return true;
 }
 
+bool buildJudgeOverlayRingPlacement(
+    int lane, bool dZone, qreal destroyDistance, PreviewTapJudgeTextDistance distance,
+    PreviewJudgeOverlayPlacement* placement
+)
+{
+    if (!buildJudgeOverlaySimplePlacement(lanePadToken(lane), distance, placement)) return false;
+    // D-key feedback rotates the A feedback. Touch D uses a different radius.
+    const qreal offset = destroyDistance - kLogicalDistanceEdge;
+    if (dZone || offset != 0.0) {
+        const qreal radius = miacode::muri::kPadDistanceA + offset - judgeSimpleOffsetLogicalForDistance(distance);
+        placement->logicalCenter = QPointF(kLogicalCanvasCenter, kLogicalCanvasCenter)
+            + laneUnitVector(lane, dZone) * radius;
+        if (dZone) placement->angleDegrees += kLaneAngleStepDegrees / 2;
+    }
+    return true;
+}
+
 bool buildJudgeOverlayStraightPlacement(
     const TimelineNoteMarker& marker,
     PreviewJudgeOverlayPlacement* placement,
@@ -200,14 +217,15 @@ PreviewJudgeOverlayPlacement buildJudgeOverlayCircleCwPlacement(int lane)
     return placement;
 }
 
-PreviewJudgeOverlayPlacement buildJudgeOverlayWifiPlacement(int lane, bool useUpImage)
+PreviewJudgeOverlayPlacement buildJudgeOverlayWifiPlacement(int lane, bool useUpImage, bool dZone)
 {
     PreviewJudgeOverlayPlacement placement;
     const int wrapped = wrappedLane(lane);
-    const QPointF unit = laneUnitVector(wrapped);
+    const QPointF unit = laneUnitVector(wrapped, dZone);
     placement.logicalCenter = QPointF(kLogicalCanvasCenter, kLogicalCanvasCenter) + unit * kMaimuriDxJudgeWifiDistanceLogical;
     placement.logicalWidth = kMaimuriDxJudgeWifiWidthLogical;
     placement.angleDegrees = useUpImage ? (22.5 - 45.0 * wrapped) : (202.5 - 45.0 * wrapped);
+    if (dZone) placement.angleDegrees += kLaneAngleStepDegrees / 2;
     return placement;
 }
 

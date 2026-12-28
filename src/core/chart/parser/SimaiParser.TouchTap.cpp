@@ -115,7 +115,13 @@ void parseTapOrHoldToken(ParseState* state, const QString& token, int lineNumber
     marker.lane = token.at(0).digitValue();
     marker.endLane = marker.lane;
     marker.type = "tap";
-    const QString suffix = token.mid(1);
+    marker.dZone = token.size() > 1 && token.at(1) == u'd';
+    const int modifierStart = marker.dZone ? 2 : 1;
+    if (const int misplaced = token.indexOf(u'd', modifierStart); misplaced >= 0) {
+        appendTokenError(state, lineNumber, column + misplaced, QStringLiteral("Place d once immediately after the lane"));
+        return;
+    }
+    const QString suffix = token.mid(modifierStart);
     const int openBracket = suffix.indexOf('[');
     const int closeBracket = suffix.indexOf(']');
     const bool hasOpenBracket = openBracket >= 0;

@@ -377,7 +377,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             if (headApproach.scale <= 0.0) {
                 continue;
             }
-            const QPointF unit = laneUnitVector(marker.lane);
+            const QPointF unit = laneUnitVector(marker.lane, marker.dZone);
             const bool holdActive = deltaSeconds >= 0.0;
             const QImage* holdImage = nullptr;
             if (state.render.useMineSkin && marker.isMine && !state.skin.holdMineImage.isNull()) {
@@ -433,7 +433,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 );
                 const qreal targetBodyHeight = qMax<qreal>(0.0, qRound(bodyLogicalLength * canvasScale * scale));
                 const qreal capOffset = (targetBodyHeight + targetCapHeight) / 2.0;
-                const qreal angle = laneRotationDegrees(marker.lane);
+                const qreal angle = laneRotationDegrees(marker.lane, marker.dZone);
                 const QPointF headCenter = center + unit * capOffset;
                 const QPointF tailCenter = center - unit * capOffset;
                 if (targetBodyHeight > 0.0) {
@@ -556,7 +556,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             continue;
         }
 
-        const QPointF unit = laneUnitVector(marker.lane);
+        const QPointF unit = laneUnitVector(marker.lane, marker.dZone);
         const QPointF logicalPoint(
             kLogicalCanvasCenter + unit.x() * approach.distance,
             kLogicalCanvasCenter + unit.y() * approach.distance
@@ -615,7 +615,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
 
         qreal targetWidth = 0.0;
         qreal targetHeight = 0.0;
-        qreal rotation = laneRotationDegrees(marker.lane);
+        qreal rotation = laneRotationDegrees(marker.lane, marker.dZone);
         if (starMaterialHead) {
             const double life = state.alphaScene ? marker.second - alphaAppearance(state, marker)
                                                  : tapTiming.lifecycleDurationSeconds;
@@ -626,7 +626,7 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             targetWidth = qMax<qreal>(1.0, qRound(baseWidth * canvasScale * approach.scale));
             targetHeight = qMax<qreal>(1.0, qRound(baseHeight * canvasScale * approach.scale));
             rotation = mirroredStarAngleDegrees(
-                laneRotationDegrees(marker.lane)
+                laneRotationDegrees(marker.lane, marker.dZone)
                 + (slideLike
                     ? slideHeadFallRotationDegrees(marker, deltaSeconds, life)
                     : (marker.tapStarDouble ? tapDoubleStarRotationDegrees(deltaSeconds, life) : 0.0))

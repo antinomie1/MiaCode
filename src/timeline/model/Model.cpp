@@ -151,6 +151,18 @@ void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSec
             | (m.tapStarDouble ? TapStarDouble : 0) | (m.slideHeadUsesTapMaterial ? SlideHeadUsesTapMaterial : 0)
             | (m.headlessImmediate ? HeadlessImmediate : 0) | (m.isMine || m.headMine ? IsMine : 0)
             | (m.trackMine ? TrackMine : 0);
+        if (m.dZone) note.flags |= IsDZone;
+        if (note.kind == NoteKind::Slide || note.kind == NoteKind::Wifi) {
+            // The canonical path retains C and distinguishes D1 (Touch)
+            // from 1d (key), unlike the numeric lane fields.
+            const QStringView path(m.slideDisplayKey);
+            if (!path.isEmpty() && QStringView(u"ABCDE").contains(path.front())) note.lane = 9;
+            if (path.endsWith(u'C') || (path.size() >= 2 && QStringView(u"ABDE").contains(path[path.size() - 2]))) {
+                note.endLane = 9;
+            } else if (path.endsWith(u'd')) {
+                note.flags |= EndsInDZone;
+            }
+        }
         row.render.notes.append(note);
         const double second = m.second + firstSeconds;
         if (!row.hasNotes) row.firstNoteSecond = second;

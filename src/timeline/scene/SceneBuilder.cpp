@@ -209,15 +209,24 @@ qreal secondToXExact(const Scene& state, double second)
         + static_cast<qreal>(state.leadingCenteringPadding);
 }
 
+qreal laneTop(const Scene& state, int lane, bool dZone)
+{
+    const qreal top = state.timelineTop + (lane - 1) * state.laneHeight;
+    if (!dZone) return top;
+    // Interleave D keys with the adjacent lanes. Keep 1d below the header.
+    const qreal inset = lane == 1 ? qMin(state.laneHeight / 2, kNoteSize * state.contentScale / 2) : 0.0;
+    return top - state.laneHeight / 2 + inset;
+}
+
 qreal muriMarkerAnchorY(
     const Scene& state,
     const miacode::timeline::model::Line& line,
     const miacode::timeline::model::Note& note,
     double triggerSecond)
 {
-    const int startLane = qBound(1, note.lane, kPlayableLaneCount);
-    const qreal startY = static_cast<qreal>(
-        state.timelineTop + (startLane - 1) * state.laneHeight + state.laneHeight / 2);
+    const int startLane = qBound(1, note.lane, kLaneCount);
+    const qreal startY = laneTop(state, startLane, miacode::timeline::model::flagSet(note, miacode::timeline::model::IsDZone))
+        + state.laneHeight / 2;
     if (note.kind != miacode::timeline::model::NoteKind::Slide && note.kind != miacode::timeline::model::NoteKind::Wifi) {
         return startY;
     }
@@ -233,9 +242,9 @@ qreal muriMarkerAnchorY(
         return startY;
     }
 
-    const int endLane = qBound(1, note.endLane, kPlayableLaneCount);
-    const qreal endY = static_cast<qreal>(
-        state.timelineTop + (endLane - 1) * state.laneHeight + state.laneHeight / 2);
+    const int endLane = qBound(1, note.endLane, kLaneCount);
+    const qreal endY = laneTop(state, endLane, miacode::timeline::model::flagSet(note, miacode::timeline::model::EndsInDZone))
+        + state.laneHeight / 2;
     if (triggerSecond <= traceSecond) {
         return startY;
     }
@@ -1090,7 +1099,8 @@ Scene SceneBuilder::build(const BuildRequest& request)
             return;
         }
 
-        const qreal rowTop = state.timelineTop + (note.lane - 1) * state.laneHeight;
+        const qreal rowTop = laneTop(state, note.lane,
+            miacode::timeline::model::flagSet(note, miacode::timeline::model::IsDZone));
         const qreal rowCenterY = rowTop + (state.laneHeight / 2.0);
         const qreal baseIconScale =
             request.zoomScale <= 0.25 ? qMin<qreal>(0.5, state.contentScale)
@@ -1181,12 +1191,10 @@ Scene SceneBuilder::build(const BuildRequest& request)
                 return;
             }
             const auto& noteMetrics = sceneNoteMetrics(request);
-            const int startLane = qBound(1, note.lane, kPlayableLaneCount);
-            const int endLane = qBound(1, note.endLane, kPlayableLaneCount);
-            const int startY =
-                state.timelineTop + (startLane - 1) * state.laneHeight + state.laneHeight / 2;
-            const int endY =
-                state.timelineTop + (endLane - 1) * state.laneHeight + state.laneHeight / 2;
+            const int endLane = qBound(1, note.endLane, kLaneCount);
+            const int startY = static_cast<int>(rowCenterY);
+            const int endY = static_cast<int>(laneTop(state, endLane,
+                miacode::timeline::model::flagSet(note, miacode::timeline::model::EndsInDZone)) + state.laneHeight / 2);
             const qreal dx = static_cast<qreal>(slideEndX - slideStartX);
             const qreal dy = static_cast<qreal>(endY - startY);
             const qreal length = qSqrt(dx * dx + dy * dy);
