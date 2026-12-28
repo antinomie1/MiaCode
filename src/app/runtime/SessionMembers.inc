@@ -396,6 +396,7 @@
         double previewCanvasAspectRatio_ = 1.0;
         bool previewAutoRestoreSquareAfterExport_ = false;
         bool previewForceLabeledJudgeLineWhenPaused_ = true;
+        bool previewAlphaJudgeAreaWhenPaused_ = false;
         bool previewTouchPadAuthoringShortcutEnabled_ = true;
         bool touchPadAuthoringCtrlHoldActive_ = false;
         // Transient (not persisted): what the last touch-pad authoring click

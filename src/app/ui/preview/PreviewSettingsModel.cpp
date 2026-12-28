@@ -123,6 +123,8 @@ QVariantMap PreviewSettingsModel::labels() const
         {QStringLiteral("showDebugInfo"), text("dialog.render_settings.preview.debug")},
         {QStringLiteral("forceLabeledJudgeLineWhenPaused"),
          text("dialog.render_settings.gameplay.force_labeled_judge_line_when_paused")},
+        {QStringLiteral("alphaJudgeAreaWhenPaused"),
+         text("dialog.render_settings.gameplay.alpha_judge_area_when_paused")},
         {QStringLiteral("tapFlowSpeed"), text("dialog.render_settings.video.tap_flow_speed")},
         {QStringLiteral("touchFlowSpeed"), text("dialog.render_settings.video.touch_flow_speed")},
         {QStringLiteral("judgeEffect"), text("dialog.render_settings.gameplay.judge_effect")},

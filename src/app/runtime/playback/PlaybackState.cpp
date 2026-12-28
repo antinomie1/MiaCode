@@ -834,8 +834,7 @@ void miacode::runtime::PlaybackCoordinator::pauseQtPreviewPlaybackExact(
     // A manual pause can land between ticks. The last rendered frame still
     // includes vsync lookahead, so resolve Alpha effects and PV at the same
     // timestamp as a scrub to the captured pause position.
-    if (!deviceChangePause && (!state_.timeline_.latestAlphaEvents_.isEmpty()
-            || !state_.timeline_.lastTimelineParseResult_.alphaSource.isEmpty())) {
+    if (!deviceChangePause && usesAlphaPreview(state_)) {
         requestPausedPreviewSeek(state_.pauseSecond_, false, true, false);
     } else {
         publishPreviewPlayhead();

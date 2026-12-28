@@ -1610,8 +1610,12 @@ Failed: %2</source>
         <translation>无</translation>
     </message>
     <message id="dialog.render_settings.gameplay.force_labeled_judge_line_when_paused">
-        <source>Show judge area while preview is paused</source>
-        <translation>暂停时显示判定范围</translation>
+        <source>Show judge area when standard charts are paused</source>
+        <translation>普通谱暂停时显示判定范围</translation>
+    </message>
+    <message id="dialog.render_settings.gameplay.alpha_judge_area_when_paused">
+        <source>Show judge area when Alpha charts are paused</source>
+        <translation>Alpha 谱暂停时显示判定范围</translation>
     </message>
     <message id="dialog.render_settings.gameplay.judge_effect">
         <source>Judge Effect Display</source>

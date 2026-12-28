@@ -898,6 +898,7 @@ void miacode::runtime::PlaybackCoordinator::dispatchTimelineSlowRefresh()
     // Keep a shared value across consumer callbacks that may replace the workspace.
     const SimaiParseResult parseResult = parsed.parseResult;
     const TimelinePreviewRefreshState previewState = parsed.previewState;
+    const bool previousJudgeArea = showPausedJudgeArea(state_);
     state_.timeline_.lastTimelineParseDifficultyId_ = request.difficultyId;
     state_.timeline_.lastTimelineParseChartText_ = request.chartText;
     state_.timeline_.lastTimelineParseTimingMetadata_ = request.timingMetadata;
@@ -909,6 +910,12 @@ void miacode::runtime::PlaybackCoordinator::dispatchTimelineSlowRefresh()
     state_.timeline_.latestTimelinePreviewSnapshotReady_ = true;
     if (!state_.playing_) {
         applyLatestTimelinePreviewStateToPausedPreview();
+        // Adding or removing the first effect can switch the pause view
+        // without any transport event.
+        if (previousJudgeArea != showPausedJudgeArea(state_)) {
+            preview_.applyEffectivePreviewOutlineVariantToCanvas();
+            applyPreviewStageMediaRouteVisualSettings(state_);
+        }
     }
     if (state_.pendingDifficultySwitchPreviewRestore_
         && state_.pendingDifficultySwitchPreviewRestoreDifficultyId_ == request.difficultyId) {

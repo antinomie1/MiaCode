@@ -1610,8 +1610,12 @@ Failed: %2</source>
         <translation>なし</translation>
     </message>
     <message id="dialog.render_settings.gameplay.force_labeled_judge_line_when_paused">
-        <source>Show judge area while preview is paused</source>
-        <translation>一時停止中は判定範囲を表示</translation>
+        <source>Show judge area when standard charts are paused</source>
+        <translation>通常譜面の一時停止中に判定範囲を表示</translation>
+    </message>
+    <message id="dialog.render_settings.gameplay.alpha_judge_area_when_paused">
+        <source>Show judge area when Alpha charts are paused</source>
+        <translation>Alpha 譜面の一時停止中に判定範囲を表示</translation>
     </message>
     <message id="dialog.render_settings.gameplay.judge_effect">
         <source>Judge Effect Display</source>

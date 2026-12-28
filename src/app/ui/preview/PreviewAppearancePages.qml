@@ -81,6 +81,12 @@ AppTabPages {
             onToggled: root.put("forceLabeledJudgeLineWhenPaused", checked)
         }
         AppSwitch {
+            objectName: "previewAlphaJudgeAreaSwitch"
+            text: root.labels.alphaJudgeAreaWhenPaused || ""
+            checked: root.values.alphaJudgeAreaWhenPaused === true
+            onToggled: root.put("alphaJudgeAreaWhenPaused", checked)
+        }
+        AppSwitch {
             objectName: "previewShowDebugInfoSwitch"
             text: root.labels.showDebugInfo || ""
             checked: root.values.showDebugInfo === true

@@ -226,6 +226,7 @@ void miacode::runtime::EditorHost::resetPortablePreviewSettingsToDefaults()
     state_.previewCanvasAspectRatio_ = 1.0;
     state_.previewAutoRestoreSquareAfterExport_ = false;
     state_.previewForceLabeledJudgeLineWhenPaused_ = true;
+    state_.previewAlphaJudgeAreaWhenPaused_ = false;
     state_.previewTouchPadAuthoringShortcutEnabled_ = true;
     state_.previewShowDebugInfo_ = false;
     state_.previewShowTimestamp_ = true;
@@ -440,6 +441,8 @@ void miacode::runtime::EditorHost::applyPortablePreviewSettings(const QJsonObjec
             preview.value("hide_stage_media_when_paused")
                 .toBool(state_.previewForceLabeledJudgeLineWhenPaused_);
     }
+    state_.previewAlphaJudgeAreaWhenPaused_ = preview.value("alpha_judge_area_when_paused")
+        .toBool(state_.previewAlphaJudgeAreaWhenPaused_);
     if (preview.value("touch_pad_authoring_shortcut_enabled").isBool()) {
         state_.previewTouchPadAuthoringShortcutEnabled_ =
             preview.value("touch_pad_authoring_shortcut_enabled")
@@ -626,6 +629,7 @@ void miacode::runtime::EditorHost::savePortableState() const
         "force_labeled_judge_line_when_paused",
         state_.previewForceLabeledJudgeLineWhenPaused_
     );
+    preview.insert("alpha_judge_area_when_paused", state_.previewAlphaJudgeAreaWhenPaused_);
     preview.insert(
         "touch_pad_authoring_shortcut_enabled",
         state_.previewTouchPadAuthoringShortcutEnabled_

@@ -148,17 +148,27 @@ void ensurePreviewSfxRuntimePrepared(RuntimeContext::State& state)
     appendStartupTimingStage("mainwindow/preview_sfx_runtime_prepare_on_demand", elapsedMs, elapsedMs);
 }
 
+bool usesAlphaPreview(const RuntimeContext::State& state)
+{
+    // The parser leaves both empty for legacy charts, including scalar HS.
+    return !state.timeline_.latestAlphaEvents_.isEmpty()
+        || !state.timeline_.lastTimelineParseResult_.alphaSource.isEmpty();
+}
+
+bool showPausedJudgeArea(const RuntimeContext::State& state)
+{
+    if (state.playing_ || state.exportPreviewActive_) return false;
+    // Inspecting a paused effect needs the same PV and outline as playback.
+    // Alt inverts the preference for the active chart without saving it.
+    const bool showLabels = usesAlphaPreview(state)
+        ? state.previewAlphaJudgeAreaWhenPaused_
+        : state.previewForceLabeledJudgeLineWhenPaused_;
+    return showLabels != state.pauseDisplayAltHoldActive_;
+}
+
 void applyPreviewStageMediaRouteVisualSettings(RuntimeContext::State& state)
 {
-    // While the export-preview dialog is up, PV/BG stays visible regardless of the
-    // pause-hide option so the user previews exactly what the exported video shows.
-    // Holding Alt while paused inverts the pause-hide option (same effective flag as
-    // effectivePreviewOutlineVariant) so judge area <-> PV/BG flip together.
-    const bool forceJudgeAreaWhenPaused =
-        state.previewForceLabeledJudgeLineWhenPaused_ != state.pauseDisplayAltHoldActive_;
-    const bool mediaVisible = !forceJudgeAreaWhenPaused
-        || state.playing_
-        || state.exportPreviewActive_;
+    const bool mediaVisible = !showPausedJudgeArea(state);
     if (state.previewStageMediaHost_ != nullptr) {
         state.previewStageMediaHost_->setBackgroundScaleMode(state.previewBackgroundScaleMode_);
         state.previewStageMediaHost_->setLayoutSquareScale(state.previewLayoutSquareScale_);

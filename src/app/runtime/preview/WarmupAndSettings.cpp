@@ -366,18 +366,7 @@ PreviewOutlineVariant miacode::runtime::StageMediaHost::autoPreviewOutlineVarian
 
 PreviewOutlineVariant miacode::runtime::StageMediaHost::effectivePreviewOutlineVariant() const
 {
-    // The export-preview dialog ignores the pause-hide option so the on-screen
-    // preview matches the exported video (the user's chosen outline variant, PV/BG
-    // visible) instead of the paused judge-area view.
-    // Holding Alt while paused (pauseDisplayAltHoldActive_) inverts the option
-    // so the user can peek at the other view without opening 视频设置.
-    const bool forceJudgeAreaWhenPaused =
-        state_.previewForceLabeledJudgeLineWhenPaused_ != state_.pauseDisplayAltHoldActive_;
-    if (forceJudgeAreaWhenPaused
-        && !state_.playing_
-        && !state_.exportPreviewActive_) {
-        return PreviewOutlineVariant::JudgeAreaLabeled;
-    }
+    if (showPausedJudgeArea(state_)) return PreviewOutlineVariant::JudgeAreaLabeled;
     return previewAppearanceValues_.outlineVariant;
 }
 
@@ -511,6 +500,7 @@ QVariantMap Session::previewRenderSettings() const
         {QStringLiteral("touchPadAuthoringShortcut"), state_.previewTouchPadAuthoringShortcutEnabled_},
         {QStringLiteral("showDebugInfo"), state_.previewShowDebugInfo_},
         {QStringLiteral("forceLabeledJudgeLineWhenPaused"), state_.previewForceLabeledJudgeLineWhenPaused_},
+        {QStringLiteral("alphaJudgeAreaWhenPaused"), state_.previewAlphaJudgeAreaWhenPaused_},
         // 玩法
         {QStringLiteral("tapFlowSpeed"), snappedFlowSpeed(state_.previewTapFlowSpeed_)},
         {QStringLiteral("touchFlowSpeed"), snappedFlowSpeed(state_.previewTouchFlowSpeed_)},
@@ -588,8 +578,12 @@ void Session::setPreviewRenderSetting(const QString& key, const QVariant& value)
         if (canvas != nullptr) {
             canvas->setShowDebugInfo(state_.previewShowDebugInfo_);
         }
-    } else if (key == QLatin1String("forceLabeledJudgeLineWhenPaused")) {
-        state_.previewForceLabeledJudgeLineWhenPaused_ = value.toBool();
+    } else if (key == QLatin1String("forceLabeledJudgeLineWhenPaused")
+               || key == QLatin1String("alphaJudgeAreaWhenPaused")) {
+        if (key == QLatin1String("alphaJudgeAreaWhenPaused"))
+            state_.previewAlphaJudgeAreaWhenPaused_ = value.toBool();
+        else
+            state_.previewForceLabeledJudgeLineWhenPaused_ = value.toBool();
         applyEffectivePreviewOutlineVariantToCanvas();
         applyPreviewStageMediaRouteVisualSettings();
     } else if (key == QLatin1String("tapFlowSpeed")) {
@@ -677,12 +671,7 @@ void miacode::runtime::StageMediaHost::applyEffectivePreviewOutlineVariantToCanv
         if (!editableAuthoringContext) {
             state_.touchPadAuthoringCtrlHoldActive_ = false;
         }
-        const bool forceJudgeAreaWhenPaused =
-            state_.previewForceLabeledJudgeLineWhenPaused_ != state_.pauseDisplayAltHoldActive_;
-        const bool pausedJudgeAreaView =
-            forceJudgeAreaWhenPaused
-            && !state_.playing_
-            && !state_.exportPreviewActive_;
+        const bool pausedJudgeAreaView = showPausedJudgeArea(state_);
         const QString customOutlinePath = effectivePreviewCustomOutlinePath();
         const auto outlineImageMode =
             pausedJudgeAreaView && !customOutlinePath.isEmpty()
