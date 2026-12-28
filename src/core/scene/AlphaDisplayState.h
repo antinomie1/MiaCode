@@ -1,0 +1,36 @@
+#pragma once
+
+#include "core/chart/alpha/AlphaSyntax.h"
+
+#include <QColor>
+#include <QMap>
+
+namespace miacode::preview::scene {
+
+struct PreviewFrameState;
+
+struct AlphaCaption {
+    alpha::Subtitle subtitle;
+    double opacity = 1;
+};
+
+struct AlphaDisplayFrame {
+    bool lineOverride = false;
+    int style = -1; // -1 follows the selected MiaCode outline
+    double lineOpacity = 1;
+    double areaOpacity = 0;
+    QColor lineColor = Qt::white;
+    bool expanded = false;
+    double expandDegrees = 0;
+    double judgeTextOpacity = 1;
+    double judgeInfoOpacity = 0;
+    double comboInfoOpacity = 0;
+    double centerOpacity = 0;
+    QString centerMode;
+    QMap<int, AlphaCaption> captions;
+};
+
+// Apply to the current frame copy, never to persistent render preferences.
+void applyAlphaDisplay(PreviewFrameState& state);
+
+}  // namespace miacode::preview::scene

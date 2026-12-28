@@ -2,6 +2,7 @@
 
 #include "preview/quick_scene/PreviewQuickSpriteNodes.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
+#include "core/scene/AlphaDisplayState.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "core/scene/PreviewMaimuriDxJudgeLayerState.h"
 #include "core/scene/PreviewSceneGeometry.h"
@@ -25,18 +26,22 @@ QSGNode* PreviewQuickMaimuriDxJudgeLayer::updateNode(
     const miacode::preview::scene::PreviewActiveMarkerView activeMarkers = preparedCache != nullptr && cursor != nullptr
         ? miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers, markerIndices)
         : miacode::preview::scene::PreviewActiveMarkerView(state.noteMarkers);
+    auto sprites = miacode::preview::scene::buildPreviewMaimuriDxJudgeLayerSprites(
+        state,
+        activeMarkers,
+        activeEvents,
+        miacode::preview::scene::playfieldRectForStage(
+            miacode::preview::scene::stageRectForSize(renderSize),
+            state.render.layoutSquareScale
+        ),
+        group
+    );
+    if (state.alphaDisplay && group == miacode::preview::scene::SlideJudgeRenderGroup::JudgeTextOnly) {
+        for (auto& sprite : sprites) sprite.opacity *= state.alphaDisplay->judgeTextOpacity;
+    }
     return buildPreviewSpriteNodeTree(
         oldNode,
-        miacode::preview::scene::buildPreviewMaimuriDxJudgeLayerSprites(
-            state,
-            activeMarkers,
-            activeEvents,
-            miacode::preview::scene::playfieldRectForStage(
-                miacode::preview::scene::stageRectForSize(renderSize),
-                state.render.layoutSquareScale
-            ),
-            group
-        ),
+        sprites,
         window,
         textures,
         state.playheadSeconds,

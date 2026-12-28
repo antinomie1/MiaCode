@@ -516,7 +516,9 @@ VideoExportResult VideoExportController::exportPreparedTask(
         ? audioRenderPlan.backgroundTrack.path
         : QString();
     const bool hasTrack = !trackPath.isEmpty();
-    const QVector<TimelineNoteMarker>& exportMarkers = audioRenderPlan.exportMarkers;
+    // A note outside the audio clip can already be visible under SV, or
+    // still be held when a partial export starts. Use the same scene as seek.
+    const auto& exportMarkers = task.alphaEvents.isEmpty() ? audioRenderPlan.exportMarkers : task.noteMarkers;
     const MuriAnalysisReport exportMuriAnalysisReport = exportMarkers.isEmpty()
         ? MuriAnalysisReport{}
         : MuriAnalyzer::analyze(

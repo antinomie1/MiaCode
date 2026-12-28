@@ -187,6 +187,8 @@ miacode_add_module(miacode_scene
         src/core/scene/AlphaVisual.h
         src/core/scene/AlphaFilterTimeline.cpp
         src/core/scene/AlphaFilterTimeline.h
+        src/core/scene/AlphaDisplayState.cpp
+        src/core/scene/AlphaDisplayState.h
         src/core/scene/PreviewHeadLayerState.cpp
         src/core/scene/PreviewHeadLayerState.h
         src/core/scene/PreviewHudState.cpp
@@ -463,6 +465,8 @@ miacode_add_module(miacode_preview_quick
         src/preview/quick_scene/PreviewAlphaFilters.h
         src/preview/quick_scene/PreviewAlphaGlass.cpp
         src/preview/quick_scene/PreviewAlphaGlass.h
+        src/preview/quick_scene/PreviewAlphaDisplayLayer.cpp
+        src/preview/quick_scene/PreviewAlphaDisplayLayer.h
         src/preview/quick_scene/PreviewQuickSpriteNodes.cpp
         src/preview/quick_scene/PreviewQuickSpriteNodes.h
         src/preview/quick_scene/PreviewQuickStageBackgroundLayer.cpp
@@ -510,6 +514,8 @@ qt_add_shaders(miacode_preview_quick "preview_sprite_shaders"
         src/preview/quick_scene/shaders/AlphaGlass.frag
         src/preview/quick_scene/shaders/AlphaScreen.vert
         src/preview/quick_scene/shaders/AlphaScreen.frag
+        src/preview/quick_scene/shaders/AlphaOutline.vert
+        src/preview/quick_scene/shaders/AlphaOutline.frag
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.vert
         src/preview/quick_scene/shaders/PreviewSpriteMaterial.frag
         src/preview/quick_scene/shaders/PreviewSpriteRepeatMaterial.vert

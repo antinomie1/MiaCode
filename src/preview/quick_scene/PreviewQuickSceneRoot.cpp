@@ -7,7 +7,9 @@
 #include "common/Mmcss.h"
 #include "common/PixelGeometry.h"
 #include "preview/runtime/PreviewRuntime.h"
+#include "preview/quick_scene/PreviewAlphaDisplayLayer.h"
 #include "preview/quick_scene/PreviewAlphaFilters.h"
+#include "core/scene/AlphaDisplayState.h"
 #include "preview/quick_scene/PreviewQuickHudLayer.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/scene/PreviewHudState.h"
@@ -39,7 +41,7 @@
 
 namespace {
 
-constexpr int kPreviewQuickSceneLayerSlotCount = 18;
+constexpr int kPreviewQuickSceneLayerSlotCount = 21;
 constexpr qint64 kNoteLayersEmptyAnomalyLogIntervalMs = 2000;
 
 class PreviewQuickRootNode final : public QSGNode
@@ -139,7 +141,7 @@ public:
                     delete slot;
                     slot = transform;
                 }
-                const bool skipRotation = index == center || index == backdrop || index >= firstHud;
+                const bool skipRotation = index == center || index == center + 1 || index == backdrop || index >= firstHud;
                 static_cast<QSGTransformNode*>(slot)->setMatrix(skipRotation ? display : notes);
             }
             slot = next;
@@ -1112,6 +1114,7 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         }
         alphaFrame.emplace(*state);
         alphaFrame->alphaScene = alphaScene_;
+        miacode::preview::scene::applyAlphaDisplay(*alphaFrame);
         state = &*alphaFrame;
     } else {
         alphaScene_.reset();
@@ -1178,6 +1181,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         [&](QSGNode* oldChild) {
             return stageBackgroundLayer_.updateNode(oldChild, *state, renderSize, window(), textures, backgroundColor_, apertureOffset_);
         });
+    const bool alphaHud = state->alphaDisplay && miacode::preview::scene::previewRenderLayerEnabled(
+        layerFlags_, miacode::preview::scene::HudLayer);
     const int centerSlot = slotIndex;
     updateCenterDisplaySlot(
         layerSlotAt(root, slotIndex++),
@@ -1185,6 +1190,9 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         renderSize,
         window(),
         cachedCenterDisplayKey_);
+    updateLayerSlot(layerSlotAt(root, slotIndex++), alphaHud, [&](QSGNode* oldChild) {
+        return miacode::preview::updateAlphaText(oldChild, *state, renderSize, window(), true);
+    });
     // The skin overlays the full-circle firework through its own alpha.
     bool judgeFireworkNodeProduced = false;
     updateLayerSlotProfiled(
@@ -1219,6 +1227,8 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         "backdrop",
         layerStatsForFrame,
         [&](QSGNode* oldChild) {
+            if (state->alphaDisplay && state->alphaDisplay->lineOverride)
+                return miacode::preview::updateAlphaOutline(oldChild, *state, renderSize, textures);
             return backdropLayer_.updateNode(oldChild, *state, renderSize, window(), textures);
         });
     updateLayerSlotProfiled(
@@ -1477,6 +1487,9 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         maimuriDxJudgeCursor_.activePreparedIndices.size()
     );
     const int firstHudSlot = slotIndex;
+    updateLayerSlot(layerSlotAt(root, slotIndex++), alphaHud, [&](QSGNode* oldChild) {
+        return miacode::preview::updateAlphaText(oldChild, *state, renderSize, window(), false);
+    });
     root->transformChart(filterFrame_, renderSize, centerSlot, backdropSlot, firstHudSlot);
     root->renderedFrame = frameKey;
     if (presentationBinding_) {

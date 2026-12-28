@@ -22,6 +22,9 @@ void ExportQuickBackgroundItem::setFrameState(
     state_.render = state.render;
     state_.render.centerDisplayMode = miacode::preview_gameplay::CenterDisplayMode::Off;
     state_.assets = state.assets;
+    state_.alphaEvents = state.alphaEvents;
+    state_.chartDirectory = state.chartDirectory;
+    state_.playheadSeconds = state.playheadSeconds;
     state_.media = state.media;
     if (fullFrame) {
         state_.render.backgroundBrightnessInner = 1.0;

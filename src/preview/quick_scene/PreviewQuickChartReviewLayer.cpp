@@ -3,6 +3,7 @@
 #include "preview/quick_scene/PreviewQuickSpriteNodes.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
 #include "core/scene/PreviewChartReviewLayerState.h"
+#include "core/scene/AlphaDisplayState.h"
 #include "core/scene/PreviewPreparedSceneCache.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
@@ -22,17 +23,21 @@ QSGNode* PreviewQuickChartReviewLayer::updateNode(
         preparedCache->collectChartReviewEvents(cursor->activePreparedIndices, &activeEvents);
     }
 
+    auto sprites = miacode::preview::scene::buildPreviewChartReviewLayerSprites(
+        state,
+        miacode::preview::scene::playfieldRectForStage(
+            miacode::preview::scene::stageRectForSize(renderSize),
+            state.render.layoutSquareScale
+        ),
+        &activeEvents,
+        group
+    );
+    if (state.alphaDisplay && group == miacode::preview::scene::SlideJudgeRenderGroup::JudgeTextOnly) {
+        for (auto& sprite : sprites) sprite.opacity *= state.alphaDisplay->judgeTextOpacity;
+    }
     return buildPreviewSpriteNodeTree(
         oldNode,
-        miacode::preview::scene::buildPreviewChartReviewLayerSprites(
-            state,
-            miacode::preview::scene::playfieldRectForStage(
-                miacode::preview::scene::stageRectForSize(renderSize),
-                state.render.layoutSquareScale
-            ),
-            &activeEvents,
-            group
-        ),
+        sprites,
         window,
         textures,
         state.playheadSeconds,

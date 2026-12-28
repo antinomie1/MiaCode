@@ -1,3 +1,4 @@
+#include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
@@ -90,6 +91,36 @@ int main(int argc, char** argv)
                && qAbs(before.ripplePhase - .25) < 1e-6
                && qAbs(before.movement.x() - .225) < 1e-6 && qAbs(before.movement.y() + .15) < 1e-6
                && !before.seedTrail, "beat durations, instant envelopes and frame transforms after a seek");
+    }
+
+    {
+        using namespace miacode::preview::scene;
+        const auto commands = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<JLINE*(FF0000,1)><INNERBRIGHTNESS*(0,1)><JUDGELINEEXPAND*(True,1,CCW)>"
+            "<TEXT*(\"a\u0301b\",style=Typewriter,transition=1)><TEXT*(\"B\",0.25,index=1)>,"
+            "<JLINE*(0000FF,1)><INNERBRIGHTNESS*(Default,4:1)><SHOWJUDGEINFO*(True,1)>,"
+            "<JUDGELINEEXPAND*(False)><COMBODISPLAY*(DxScore)>,E"));
+        expect(commands.ok, "display syntax");
+        const auto displayAt = [&](double second) {
+            PreviewFrameState frame;
+            frame.alphaEvents = commands.alphaEvents;
+            frame.render.backgroundBrightnessInner = .2;
+            frame.playheadSeconds = second;
+            applyAlphaDisplay(frame);
+            return frame;
+        };
+        const auto end = displayAt(1.4).alphaDisplay;
+        expect(end && !end->expanded && end->centerMode == u"DXSCORE", "instant display switches");
+        const auto middle = displayAt(.75);
+        const auto display = middle.alphaDisplay;
+        expect(display && qAbs(middle.render.backgroundBrightnessInner - .4) < 1e-6
+               && qAbs(display->lineColor.greenF() - .375) < .001
+               && qAbs(display->judgeInfoOpacity - .25) < 1e-6
+               && display->expanded && qAbs(display->expandDegrees + 16.875) < 1e-6,
+               "interrupted display transitions and counter-clockwise expansion after a seek");
+        const auto early = displayAt(.2).alphaDisplay;
+        expect(early && early->captions.size() == 2 && early->captions[0].subtitle.text == u"a\u0301"
+               && display && display->captions.size() == 1, "subtitle channels and grapheme boundaries");
     }
 
     return failures ? 1 : 0;
