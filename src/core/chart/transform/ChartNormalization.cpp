@@ -1396,8 +1396,15 @@ NormalizationSeed scanNormalizationSeed(
     const auto advanceByComma = [&]() {
         currentPhase = currentPhase + Rational(1, qMax(1, seed.currentBeats));
         const Rational measureLength = measureLengthWhole(seed.meterNumerator, seed.meterDenominator);
-        while (currentPhase >= measureLength) {
-            currentPhase = currentPhase - measureLength;
+        if (currentPhase >= measureLength) {
+            const auto grid = safeLcm(currentPhase.denominator, measureLength.denominator);
+            if (grid > 0 && measureLength.numerator <= std::numeric_limits<qint64>::max() / (grid / measureLength.denominator)
+                && currentPhase.numerator <= std::numeric_limits<qint64>::max() / (grid / currentPhase.denominator)) {
+                const auto period = measureLength.numerator * (grid / measureLength.denominator);
+                currentPhase = Rational((currentPhase.numerator * (grid / currentPhase.denominator)) % period, grid);
+            } else {
+                currentPhase = {};
+            }
         }
     };
 
@@ -1525,6 +1532,19 @@ ChartNormalizationResult normalizeChartFragment(
     // Snapping the length of a fragment moves every later command, even
     // when it contains no notes (e.g. a 256th before a colour change).
     const auto source = alpha::scanSource(input);
+    // Keep a valid but finer-than-representable grid intact. Splitting
+    // one comma into millions of empty measures would lose the source.
+    const auto tooFine = [](int numerator, int denominator) {
+        return denominator > qint64(numerator) * kMaximumExactSubdivisionBeats;
+    };
+    if (tooFine(seed.meterNumerator, seed.meterDenominator)
+        || std::any_of(source.regions.cbegin(), source.regions.cend(), [&](const auto& span) {
+            return span.kind == alpha::RegionKind::Meter && tooFine(span.numerator, span.denominator);
+        })) {
+        result.ok = true;
+        result.text = input;
+        return result;
+    }
     if (!source.regions.isEmpty() || alpha::maskCommands(input) != input) options.reduceTo384Grid = false;
 
     QVector<RenderMeasure> renderedMeasures;

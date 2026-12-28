@@ -123,6 +123,7 @@ void Model::clear(bool releaseStorage)
     lines_.clear();
     sourceText_.clear();
     snapshot_.lines.clear();
+    snapshot_.firstExplicitMeterSecond = std::numeric_limits<double>::infinity();
     snapshot_.bounceStarts.clear();
     snapshot_.measureLineSeconds.clear();
     snapshot_.measureLineMeterNumerators.clear();
@@ -160,6 +161,13 @@ bool Model::rebuildFromText(
         lines.append(QString());
     }
     const bool rebuilt = rebuildFromLineTexts(lines, firstSeconds, timingMetadata);
+    for (const auto& span : std::as_const(source.regions)) {
+        if (span.kind != alpha::RegionKind::Meter) continue;
+        const int line = lineIndexForStoredPosition(span.start);
+        snapshot_.firstExplicitMeterSecond = timelineSecondForCursor(
+            line + 1, span.start - lines_.at(line).startPosition + 1);
+        break;
+    }
     if (streams || needsNoteProjection(text)) {
         if (streams) {
             // Restore stream bodies for editor following after the main

@@ -2289,6 +2289,25 @@ int main(int argc, char** argv)
     }
 
     {
+        miacode::timeline::model::Model model;
+        model.rebuildFromText(QStringLiteral("(120){4}1,\n@7/16\n2,3,4,E"), 0.);
+        const auto& snapshot = model.snapshot();
+        expect(nearlyEqual(snapshot.firstExplicitMeterSecond, .5)
+                   && snapshot.measureLineSeconds.size() >= 3
+                   && nearlyEqual(snapshot.measureLineSeconds.at(2), 1.375)
+                   && nearlyEqual(snapshot.measureLineBeatStepSeconds.at(1), .125),
+               QStringLiteral("explicit meters retain the denominator and restart only the waveform"));
+        const auto dense = QStringLiteral("(120){4}\n@1/2147483647\n1,2,E");
+        const auto events = SimaiParser::parseForTimeline(dense);
+        model.updateFromText(dense, 0., {});
+        expect(events.noteMarkers.size() == 2 && nearlyEqual(events.noteMarkers.last().second, .5)
+                   && model.snapshot().measureLineSeconds.size() < 10,
+               QStringLiteral("a dense meter cannot consume the chart clock or expand the grid indefinitely"));
+        model.updateFromText(QStringLiteral("(120){4}1,2,E"), 0., {});
+        expect(!qIsFinite(model.snapshot().firstExplicitMeterSecond), QStringLiteral("legacy meter display restored"));
+    }
+
+    {
         const auto chart = QStringLiteral("(120){4}<BOUNCE*8:1><SV*1>,,<SV*-1>,<SV*1>,3,E");
         miacode::timeline::model::Model model;
         model.rebuildFromText(chart, .25);

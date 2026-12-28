@@ -723,13 +723,14 @@ Scene SceneBuilder::build(const BuildRequest& request)
     //   x/8 -> a line at every eighth  note (numerator-1 lines per measure)
     // Every within-measure line is a uniform subdivision line. (4/4 beat 3 and
     // 6/8 beat 4 used to be thickened to bar-line width as "secondary strong";
-    // that mechanism was removed by request.) Other denominators get no
-    // within-measure lines (the spec only covers /4 and /8).
+    // that mechanism was removed by request.) An explicit @ meter also
+    // requests subdivisions for denominators beyond the legacy /4 and /8.
     const auto emitSubdivisionsForSpan = [&](double startSecond, double endSecond, int numerator, int denominator, double beatStepSeconds) {
         if (!(endSecond > startSecond + 1e-6)) {
             return;
         }
-        if (denominator != 4 && denominator != 8) {
+        const bool explicitMeter = startSecond + 1e-6 >= request.snapshot.firstExplicitMeterSecond;
+        if (!explicitMeter && denominator != 4 && denominator != 8) {
             return;
         }
         const int safeNumerator = qMax(1, numerator);
@@ -747,9 +748,11 @@ Scene SceneBuilder::build(const BuildRequest& request)
         if (!(step > 1e-6)) {
             return;
         }
-        for (int beatIndex = 1;; ++beatIndex) {
+        const double limit = explicitMeter ? qMin(endSecond, state.displayEndSeconds + 1.) : endSecond;
+        if (explicitMeter && step * state.pixelsPerSecond < 1.) return;
+        for (qint64 beatIndex = 1; !explicitMeter || beatIndex < safeNumerator; ++beatIndex) {
             const double beatSecond = startSecond + step * static_cast<double>(beatIndex);
-            if (!(beatSecond < endSecond - 1e-6)) {
+            if (!(beatSecond < limit - 1e-6)) {
                 break;
             }
             addGridLine(beatSecond, beatLineColor, kTimelineSubdivisionLineWidth,
@@ -781,7 +784,9 @@ Scene SceneBuilder::build(const BuildRequest& request)
         emitSubdivisionsForSpan(measureSecond, nextMeasureSecond, numerator, denominator, beatStep);
     }
 
-    if (request.snapshot.trailingMeasureLineStepSeconds > 1e-6) {
+    if (request.snapshot.trailingMeasureLineStepSeconds > 1e-6
+        && (!qIsFinite(request.snapshot.firstExplicitMeterSecond)
+            || request.snapshot.trailingMeasureLineStepSeconds * state.pixelsPerSecond >= 1.)) {
         double extensionSecond = request.snapshot.trailingMeasureLineStartSecond;
         if (!request.snapshot.measureLineSeconds.isEmpty()
             && extensionSecond <= request.snapshot.measureLineSeconds.constLast() + 1e-6) {

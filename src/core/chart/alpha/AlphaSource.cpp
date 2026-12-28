@@ -3,6 +3,7 @@
 #include "core/chart/alpha/AlphaSyntax.h"
 
 #include <QRegularExpression>
+#include <cmath>
 #include <algorithm>
 
 namespace miacode::alpha {
@@ -21,6 +22,16 @@ int backgroundColor(QStringView line)
             return (c >= u'0' && c <= u'9') || (c.toLower() >= u'a' && c.toLower() <= u'f');
         })) return -2;
     return value.mid(1).toInt(nullptr, 16);
+}
+
+bool skipDenseMeasures(double& start, double target, double duration, double epsilon)
+{
+    if (!std::isfinite(target) || !std::isfinite(start) || !(duration > 0)) return true;
+    const auto elapsed = target - start;
+    if (elapsed <= 0) return true;
+    if (duration > epsilon && elapsed < 4096 * duration) return false;
+    start = target - std::fmod(elapsed, duration);
+    return true;
 }
 
 bool readMeter(QStringView line, int* numerator, int* denominator)
@@ -117,6 +128,11 @@ Source scanSource(const QString& text)
                 if (backgroundColor(directive) != -2) kind = RegionKind::Background;
                 if (directive.compare(u"@start", Qt::CaseInsensitive) == 0) kind = RegionKind::Start;
                 if (directive.compare(u"@end", Qt::CaseInsensitive) == 0) kind = RegionKind::End;
+            }
+            if (kind == RegionKind::Invalid) {
+                // A malformed tag does not own the rest of the line.
+                const int comma = line.indexOf(u',');
+                if (comma >= 0) end = i + comma;
             }
             blank({kind, i, end, num, den});
         } else {

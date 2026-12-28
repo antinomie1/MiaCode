@@ -30,6 +30,9 @@ Source scanSource(const QString& text);
 bool usesStaggeredNotes(const QString& text);
 bool hasRegions(const QString& text);
 int backgroundColor(QStringView line);  // -1 reset, -2 not a colour directive
+// A typist can briefly produce millions of sub-pixel measures per slot.
+// Preserve their phase without enumerating an unbounded number of lines.
+bool skipDenseMeasures(double& start, double target, double duration, double epsilon);
 bool readMeter(QStringView line, int* numerator, int* denominator);
 
 }  // namespace miacode::alpha

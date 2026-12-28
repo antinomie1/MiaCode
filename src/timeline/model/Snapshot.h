@@ -115,6 +115,7 @@ struct BounceStart {
 
 struct Snapshot {
     QVector<Line> lines;
+    double firstExplicitMeterSecond = std::numeric_limits<double>::infinity();
     QVector<BounceStart> bounceStarts;
     QVector<double> measureLineSeconds;
     QVector<int> measureLineMeterNumerators;

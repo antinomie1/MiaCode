@@ -489,9 +489,8 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             state.bpm,
             state.meterNumerator,
             state.meterDenominator);
-        // Sub-epsilon grids are indistinguishable here. Do not spin on
-        // malformed timing metadata or a step too small to move the cursor.
-        if (!qIsFinite(targetSecond) || measureDuration <= kTimelineEpsilon) return;
+        if (alpha::skipDenseMeasures(state.currentMeasureStartSecond, targetSecond,
+                                     measureDuration, kTimelineEpsilon)) return;
         while (state.currentMeasureStartSecond + measureDuration <= targetSecond + kTimelineEpsilon) {
             if (state.currentMeasureStartSecond + measureDuration <= state.currentMeasureStartSecond) break;
             state.currentMeasureStartSecond += measureDuration;
