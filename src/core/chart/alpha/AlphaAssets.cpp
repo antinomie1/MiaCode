@@ -28,10 +28,15 @@ QMap<QString, QString> projectAssets(const SimaiDocument& document, const QDir& 
                 assets.insert(event.arguments.at(1));
             }
             if (event.kind == Kind::Text) {
-                const QString& font = event.subtitle.font;
-                if (font.endsWith(u".ttf", Qt::CaseInsensitive) || font.endsWith(u".otf", Qt::CaseInsensitive)) {
-                    assets.insert(font);
-                }
+                auto font = event.subtitle.font;
+                font.replace(u'\\', u'/');
+                const auto suffix = QFileInfo(font).suffix().toLower();
+                if (suffix != u"ttf" && suffix != u"otf" && suffix != u"ttc") continue;
+                if (QDir::isAbsolutePath(font)) continue;
+                // Match the chart-local fallback used by the subtitle renderer.
+                if (!font.startsWith(u"Fonts/", Qt::CaseInsensitive) && !QFileInfo(source.filePath(font)).isFile())
+                    font.prepend(QStringLiteral("Fonts/"));
+                assets.insert(font);
             }
         }
     }

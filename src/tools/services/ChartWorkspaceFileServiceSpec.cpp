@@ -236,12 +236,14 @@ bool verifyAlphaSaveAs(QTextStream& out)
     const QDir target(directory.filePath(QStringLiteral("target")));
     const QString original = source.filePath(QStringLiteral("maidata.txt"));
     const QString saved = target.filePath(QStringLiteral("copy.simai"));
-    if (!directory.isValid() || !QDir().mkpath(source.filePath(QStringLiteral("extra")))) return false;
+    if (!directory.isValid() || !QDir().mkpath(source.filePath(QStringLiteral("extra")))
+        || !QDir().mkpath(source.filePath(QStringLiteral("Fonts")))) return false;
     const QByteArray chart = "&title=Copy\n&lv_4=10\n&inote_4=(120){4}< AUDIO*(True,\"extra/a 1.wav\")>1,E\n"
         "&lv_5=12\n&inote_5=(120){4}<TEXT*(\"A\",font=extra/type.ttf)>2~[extra/star.png],"
-        "<PVOVERLAY*(True,extra/pv.mp4)>,|| <AUDIO*(True,extra/spare.wav)>\nE\n";
+        "<TEXT*(\"B\",font=local.ttc,index=2)><PVOVERLAY*(True,extra/pv.mp4)>,|| <AUDIO*(True,extra/spare.wav)>\nE\n";
     const QStringList names{QStringLiteral("extra/a 1.wav"), QStringLiteral("extra/type.ttf"),
-                            QStringLiteral("extra/star.png"), QStringLiteral("extra/pv.mp4")};
+                            QStringLiteral("extra/star.png"), QStringLiteral("extra/pv.mp4"),
+                            QStringLiteral("Fonts/local.ttc")};
     if (!writeBytes(original, chart) || !writeBytes(source.filePath(QStringLiteral("extra/spare.wav")), "x"))
         return false;
     for (const auto& name : names) {
