@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/EditorController.h"
 
 #include "editor/SimaiCompletionCatalog.h"
@@ -163,7 +164,12 @@ void EditorController::triggerCompletion(QChar glyph, const QString& text, int p
 {
     if (!autoCompletionEnabled_ || overwriteMode_ || completion_.active) return;
     miacode::editor::SimaiCompletionSession completion;
-    if (miacode::editor::isBracketOpening(glyph)) {
+    if (glyph == u'<') {
+        completion.opening = glyph;
+        completion.candidates = miacode::alpha::completions();
+    } else if (miacode::alpha::commandAt(text, position) >= 0) {
+        return;
+    } else if (miacode::editor::isBracketOpening(glyph)) {
         completion.opening = glyph;
         completion.candidates = miacode::editor::candidatesForOpening(glyph, wholeBpm_, text, completionConfig_);
     } else if (glyph == QLatin1Char('h')) {
@@ -204,7 +210,8 @@ void EditorController::filterCompletion(const QString& text, int position)
     const bool insideSquareBrackets = completion_.opening == QLatin1Char('[')
         && start > 0 && text.at(start - 1) == QLatin1Char('[');
     const auto match = miacode::editor::matchCompletionCandidates(
-        completion_.candidates, prefix, completionConfig_, insideSquareBrackets);
+        completion_.candidates, completion_.opening == u'<' ? prefix.toUpper() : prefix,
+        completionConfig_, insideSquareBrackets);
     if (match.candidates.isEmpty()) { closeCompletion(); return; }
     completionReplacementOffset_ = match.replacementOffset;
     visibleCandidates_ = match.candidates;

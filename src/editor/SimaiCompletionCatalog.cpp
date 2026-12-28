@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "editor/SimaiCompletionCatalog.h"
 
 #include "core/chart/parser/SimaiParser.h"
@@ -186,7 +187,8 @@ QStringList appearedBpmValues(const QString& chartText)
 {
     static const QRegularExpression bpmMarker(QStringLiteral("\\(\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\)"));
     QStringList seen;
-    auto it = bpmMarker.globalMatch(chartText);
+    const QString notes = alpha::maskCommands(chartText);
+    auto it = bpmMarker.globalMatch(notes);
     while (it.hasNext()) {
         const QRegularExpressionMatch match = it.next();
         const QString token = normalizeBpmToken(match.captured(1));

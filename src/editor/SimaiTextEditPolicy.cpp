@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "editor/SimaiTextEditPolicy.h"
 
 #include "editor/SimaiCompletionCatalog.h"
@@ -167,6 +168,17 @@ SimaiTextEditResult applySimaiTextEditPolicy(const SimaiTextEditRequest& request
     if (smartEnabled && input.size() == 1) {
         const QChar glyph = input.at(0);
         const int pos = result.transaction.position;
+        if (glyph == u'<' && alpha::commandAt(request.text, pos) < 0) {
+            replaceSelection(&result, input);
+            result.consumed = true;
+            openCompletion(&result, glyph, false, alpha::completions());
+            return result;
+        }
+        if ((glyph == u'h' || isBracketOpening(glyph)) && alpha::commandAt(request.text, pos) >= 0) {
+            replaceSelection(&result, input);
+            result.consumed = true;
+            return result;
+        }
         if (!selected && glyph == QLatin1Char('[') && pos < request.text.size()
             && request.text.at(pos) == QLatin1Char('[')) {
             ++result.transaction.anchor;

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
 
@@ -8,7 +9,7 @@ namespace miacode::chart_transform::detail {
 
 void scanSelectionTokens(const QString& input, const std::function<void(const QString&)>& visitToken)
 {
-    const QStringList lines = input.split('\n', Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(input);
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         const QString& line = lines.at(lineIndex);
         QString token;
@@ -47,9 +48,9 @@ void scanSelectionTokens(const QString& input, const std::function<void(const QS
                 i = close;
                 continue;
             }
-            if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
+            if (miacode::alpha::startsCommand(line, i)) {
                 flushToken();
-                const int close = line.indexOf(QChar('>'), i + 4);
+                const int close = miacode::alpha::commandEnd(line, i);
                 if (close < 0) {
                     break;
                 }
@@ -67,7 +68,7 @@ QString rewriteSelectionTokens(const QString& input, const std::function<QString
 {
     QString transformed;
     transformed.reserve(input.size() + 32);
-    const QStringList lines = input.split('\n', Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(input);
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         const QString& line = lines.at(lineIndex);
         QString token;
@@ -113,9 +114,9 @@ QString rewriteSelectionTokens(const QString& input, const std::function<QString
                 i = close;
                 continue;
             }
-            if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
+            if (miacode::alpha::startsCommand(line, i)) {
                 flushToken();
-                const int close = line.indexOf(QChar('>'), i + 4);
+                const int close = miacode::alpha::commandEnd(line, i);
                 if (close < 0) {
                     transformed.append(line.mid(i));
                     break;
@@ -424,9 +425,12 @@ QString transformCompleteElementsInSelection(
     output.reserve(text.size());
     output.append(text.left(boundedStart));
 
+    // Scan a same-length view but copy the original characters. This also
+    // protects a selection beginning in the middle of a command.
+    const QString syntax = miacode::alpha::maskCommands(text);
     int segmentStart = boundedStart;
-    const auto commentStartInLine = [&text](int start, int endExclusive) {
-        const int index = text.indexOf(QStringLiteral("||"), start);
+    const auto commentStartInLine = [&syntax](int start, int endExclusive) {
+        const int index = syntax.indexOf(QStringLiteral("||"), start);
         return (index >= 0 && index < endExclusive) ? index : -1;
     };
     const int newlineBeforeSelection =
@@ -508,6 +512,7 @@ QString transformCompleteElementsInSelection(
             || previous == QChar::LineSeparator) {
             return true;
         }
+        if (previous == u'>' && syntax.at(pos - 1).isSpace()) return true;
         if (previous != QLatin1Char('}') && previous != QLatin1Char(')')) {
             return false;
         }
@@ -539,7 +544,7 @@ QString transformCompleteElementsInSelection(
         QString noteText;
         int pos = spanStart;
         while (pos < spanEnd) {
-            const QChar ch = text.at(pos);
+            const QChar ch = syntax.at(pos);
             if (ch == QLatin1Char('{') || ch == QLatin1Char('(')) {
                 const QChar closing = ch == QLatin1Char('{')
                     ? QLatin1Char('}')
@@ -554,7 +559,7 @@ QString transformCompleteElementsInSelection(
                 output.append(text.mid(pos, closeIndex - pos + 1));
                 pos = closeIndex + 1;
             } else if (ch.isSpace()) {
-                output.append(ch);
+                output.append(text.at(pos));
                 ++pos;
             } else {
                 if (resetToTap && noteText.isEmpty()) {
@@ -604,7 +609,7 @@ QString transformCompleteElementsInSelection(
             i = segmentStart - 1;
             continue;
         }
-        const QChar ch = text.at(i);
+        const QChar ch = syntax.at(i);
         switch (ch.unicode()) {
         case '[':
             ++squareDepth;
@@ -741,235 +746,7 @@ QString clearCompleteElementsInSelection(
     int selectionEnd,
     int* changedCount)
 {
-    if (changedCount != nullptr) {
-        *changedCount = 0;
-    }
-    if (text.isEmpty()) {
-        return text;
-    }
-
-    const int boundedStart = qBound(0, selectionStart, text.size());
-    const int boundedEnd = qBound(boundedStart, selectionEnd, text.size());
-    if (boundedStart >= boundedEnd) {
-        return text;
-    }
-
-    QString output;
-    output.reserve(text.size());
-    output.append(text.left(boundedStart));
-
-    int segmentStart = boundedStart;
-    const auto commentStartInLine = [&text](int start, int endExclusive) {
-        const int index = text.indexOf(QStringLiteral("||"), start);
-        return (index >= 0 && index < endExclusive) ? index : -1;
-    };
-    const int newlineBeforeSelection =
-        boundedStart > 0 ? text.lastIndexOf(QLatin1Char('\n'), boundedStart - 1) : -1;
-    int lineStart = newlineBeforeSelection + 1;
-    int nextLineStart = text.indexOf(QLatin1Char('\n'), lineStart);
-    if (nextLineStart < 0) {
-        nextLineStart = text.size();
-    } else {
-        ++nextLineStart;
-    }
-    int commentStart = commentStartInLine(lineStart, nextLineStart);
-    int squareDepth = 0;
-    int braceDepth = 0;
-    int parenDepth = 0;
-    int changed = 0;
-
-    const auto isTopLevel = [&]() {
-        return squareDepth == 0 && braceDepth == 0 && parenDepth == 0;
-    };
-    const auto leadingPrefixEnd = [&](int start, int end) {
-        int pos = start;
-        while (pos < end) {
-            const QChar opening = text.at(pos);
-            QChar closing;
-            if (opening == QLatin1Char('{')) {
-                closing = QLatin1Char('}');
-            } else if (opening == QLatin1Char('(')) {
-                closing = QLatin1Char(')');
-            } else {
-                break;
-            }
-            const int closeIndex = text.indexOf(closing, pos + 1);
-            if (closeIndex < 0 || closeIndex >= end) {
-                break;
-            }
-            pos = closeIndex + 1;
-        }
-        return pos;
-    };
-    const auto isBoundaryBefore = [&](int pos) {
-        if (pos <= 0) {
-            return true;
-        }
-        const QChar previous = text.at(pos - 1);
-        return previous == QLatin1Char(',')
-            || previous == QLatin1Char('\n')
-            || previous == QChar::ParagraphSeparator
-            || previous == QChar::LineSeparator;
-    };
-    const auto partialLeadingPrefixEnd = [&](int start, int end) {
-        const int openBrace = text.lastIndexOf(QLatin1Char('{'), start);
-        const int openParen = text.lastIndexOf(QLatin1Char('('), start);
-        const int openIndex = qMax(openBrace, openParen);
-        if (openIndex < 0 || openIndex >= start || !isBoundaryBefore(openIndex)) {
-            return start;
-        }
-        const QChar closing = text.at(openIndex) == QLatin1Char('{')
-            ? QLatin1Char('}')
-            : QLatin1Char(')');
-        const int closeIndex = text.indexOf(closing, openIndex + 1);
-        if (closeIndex < start || closeIndex >= end) {
-            return start;
-        }
-        return closeIndex + 1;
-    };
-    const auto appendRawThrough = [&](int endExclusive) {
-        output.append(text.mid(segmentStart, endExclusive - segmentStart));
-        segmentStart = endExclusive;
-    };
-    const auto isElementBoundary = [&](int pos) {
-        if (pos <= 0) {
-            return true;
-        }
-        const QChar previous = text.at(pos - 1);
-        if (previous == QLatin1Char(',')
-            || previous == QLatin1Char('\n')
-            || previous == QChar::ParagraphSeparator
-            || previous == QChar::LineSeparator) {
-            return true;
-        }
-        if (previous != QLatin1Char('}') && previous != QLatin1Char(')')) {
-            return false;
-        }
-        const QChar opening = previous == QLatin1Char('}')
-            ? QLatin1Char('{')
-            : QLatin1Char('(');
-        const int openIndex = text.lastIndexOf(opening, pos - 2);
-        if (openIndex < 0) {
-            return false;
-        }
-        if (openIndex == 0) {
-            return true;
-        }
-        const QChar beforePrefix = text.at(openIndex - 1);
-        return beforePrefix == QLatin1Char(',')
-            || beforePrefix == QLatin1Char('\n')
-            || beforePrefix == QChar::ParagraphSeparator
-            || beforePrefix == QChar::LineSeparator;
-    };
-    // Emit [spanStart, spanEnd) with the note tokens removed but every {…}/(…)
-    // directive AND all whitespace/newlines kept verbatim. This preserves the
-    // "{} ," timing skeleton (subdivisions, BPM marks, line breaks) even when a
-    // directive sits behind a newline/space instead of tight against the prior
-    // comma — clearing a passage that spans several {} subdivisions must NOT
-    // collapse them into one. Returns true if a note token was actually dropped.
-    const auto appendClearedNoteSpan = [&](int spanStart, int spanEnd) {
-        bool droppedNote = false;
-        int pos = spanStart;
-        while (pos < spanEnd) {
-            const QChar ch = text.at(pos);
-            if (ch == QLatin1Char('{') || ch == QLatin1Char('(')) {
-                const QChar closing = ch == QLatin1Char('{')
-                    ? QLatin1Char('}')
-                    : QLatin1Char(')');
-                const int closeIndex = text.indexOf(closing, pos + 1);
-                if (closeIndex < 0 || closeIndex >= spanEnd) {
-                    // Unterminated directive — preserve the remainder verbatim
-                    // rather than risk dropping structural text.
-                    output.append(text.mid(pos, spanEnd - pos));
-                    return droppedNote;
-                }
-                output.append(text.mid(pos, closeIndex - pos + 1));
-                pos = closeIndex + 1;
-            } else if (ch.isSpace()) {
-                output.append(ch);
-                ++pos;
-            } else {
-                // Note token — cleared.
-                droppedNote = true;
-                ++pos;
-            }
-        }
-        return droppedNote;
-    };
-    const auto appendClearedSegment = [&](int commaIndex) {
-        const int fullPrefixEnd = leadingPrefixEnd(segmentStart, commaIndex);
-        const int partialPrefixEnd = partialLeadingPrefixEnd(segmentStart, commaIndex);
-        const int prefixEnd = qMax(fullPrefixEnd, partialPrefixEnd);
-        const bool canClear = commaIndex > prefixEnd
-            && (isElementBoundary(segmentStart) || partialPrefixEnd > segmentStart);
-        output.append(text.mid(segmentStart, prefixEnd - segmentStart));
-        if (canClear) {
-            if (appendClearedNoteSpan(prefixEnd, commaIndex)) {
-                ++changed;
-            }
-            output.append(QLatin1Char(','));
-        } else {
-            output.append(text.mid(prefixEnd, commaIndex - prefixEnd + 1));
-        }
-        segmentStart = commaIndex + 1;
-    };
-
-    for (int i = boundedStart; i < boundedEnd; ++i) {
-        while (i >= nextLineStart) {
-            lineStart = nextLineStart;
-            nextLineStart = text.indexOf(QLatin1Char('\n'), lineStart);
-            if (nextLineStart < 0) {
-                nextLineStart = text.size();
-            } else {
-                ++nextLineStart;
-            }
-            commentStart = commentStartInLine(lineStart, nextLineStart);
-            squareDepth = 0;
-            braceDepth = 0;
-            parenDepth = 0;
-        }
-        if (commentStart >= lineStart && i >= commentStart) {
-            appendRawThrough(qMin(nextLineStart, boundedEnd));
-            i = segmentStart - 1;
-            continue;
-        }
-        const QChar ch = text.at(i);
-        switch (ch.unicode()) {
-        case '[':
-            ++squareDepth;
-            break;
-        case ']':
-            squareDepth = qMax(0, squareDepth - 1);
-            break;
-        case '{':
-            ++braceDepth;
-            break;
-        case '}':
-            braceDepth = qMax(0, braceDepth - 1);
-            break;
-        case '(':
-            ++parenDepth;
-            break;
-        case ')':
-            parenDepth = qMax(0, parenDepth - 1);
-            break;
-        case ',':
-            if (isTopLevel()) {
-                appendClearedSegment(i);
-            }
-            break;
-        default:
-            break;
-        }
-    }
-
-    output.append(text.mid(segmentStart, boundedEnd - segmentStart));
-    output.append(text.mid(boundedEnd));
-
-    if (changedCount != nullptr) {
-        *changedCount = changed;
-    }
-    return output;
+    return transformCompleteElementsInSelection(text, selectionStart, selectionEnd, false, changedCount);
 }
 
 }  // namespace miacode::chart_transform

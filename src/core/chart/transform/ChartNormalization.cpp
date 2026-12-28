@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartNormalization.h"
 
 #include <algorithm>
@@ -36,6 +37,9 @@ QString composeNormalizedSelectionReplacement(
     const QString& normalizedText)
 {
     QString replacement = normalizedText;
+    if (miacode::alpha::commandAt(original, selectionStart) >= 0
+        || miacode::alpha::commandAt(original, selectionEnd) >= 0)
+        return original.mid(selectionStart, selectionEnd - selectionStart);
     if (!selectionStartsAtLineStart(original, selectionStart)) {
         replacement.prepend(QStringLiteral("\n\n"));
     }
@@ -841,7 +845,7 @@ bool lineTailIsTerminalMarker(const QString& line, int startIndex)
 
 bool textHasTerminalMarker(const QString& text)
 {
-    const QStringList lines = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(miacode::alpha::maskCommands(text));
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
@@ -1383,7 +1387,7 @@ NormalizationSeed scanNormalizationSeed(
         }
     };
 
-    const QStringList lines = prefix.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(prefix);
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
@@ -1442,8 +1446,8 @@ NormalizationSeed scanNormalizationSeed(
                 index = close;
                 continue;
             }
-            if (ch == QLatin1Char('<') && line.mid(index, 4) == QStringLiteral("<HS*")) {
-                const int close = line.indexOf(QLatin1Char('>'), index + 4);
+            if (miacode::alpha::startsCommand(line, index)) {
+                const int close = miacode::alpha::commandEnd(line, index);
                 if (close < 0) {
                     break;
                 }
@@ -1477,7 +1481,7 @@ ChartNormalizationResult normalizeChartFragment(
     const QString& input,
     const miacode::simai::SimaiTimingMetadata& timingMetadata,
     const NormalizationSeed& seed,
-    const ChartNormalizationOptions& options,
+    ChartNormalizationOptions options,
     bool appendTerminalMarker,
     bool injectLeadingTimeSignature,
     bool appendTrailingBeatsMarker = true)
@@ -1493,6 +1497,10 @@ ChartNormalizationResult normalizeChartFragment(
         result.errorMessage = summarizeValidationError(report);
         return result;
     }
+
+    // Snapping the length of a fragment moves every later command, even
+    // when it contains no notes (e.g. a 256th before a colour change).
+    if (miacode::alpha::maskCommands(input) != input) options.reduceTo384Grid = false;
 
     QVector<RenderMeasure> renderedMeasures;
     MeasureBuilder currentMeasure;
@@ -1648,7 +1656,7 @@ ChartNormalizationResult normalizeChartFragment(
         }
     };
 
-    const QStringList lines = input.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(input);
     for (QString line : lines) {
         if (line.endsWith(QLatin1Char('\r'))) {
             line.chop(1);
@@ -1733,16 +1741,14 @@ ChartNormalizationResult normalizeChartFragment(
                 continue;
             }
 
-            if (ch == QLatin1Char('<') && line.mid(index, 4) == QStringLiteral("<HS*")) {
+            if (miacode::alpha::startsCommand(line, index)) {
                 flushToken();
                 finalizeGroup();
-                const int close = line.indexOf(QLatin1Char('>'), index + 4);
+                const int close = miacode::alpha::commandEnd(line, index);
                 if (close < 0) {
                     break;
                 }
-                // An HS change applies from the next note on, so a directive in
-                // the middle of a measure splits it there. Emitting it after
-                // the measure line would hand the following notes the old HS.
+                // Even a command in an empty slot is a timing boundary.
                 splitMeasureAtCurrentPosition(BoundaryItem{
                     BoundaryItemKind::StandaloneText,
                     line.mid(index, close - index + 1).trimmed()});
@@ -1854,7 +1860,7 @@ ChartNormalizationResult normalizeChartFragment(
         const int targetBeats = qMax(1, currentBeats);
         int lastEmittedBeats = -1;
         for (int i = outputLines.size() - 1; i >= 0; --i) {
-            const QString& line = outputLines.at(i);
+            const QString line = miacode::alpha::maskCommands(outputLines.at(i));
             const int closeBrace = line.lastIndexOf(QLatin1Char('}'));
             if (closeBrace < 0) continue;
             const int openBrace = line.lastIndexOf(QLatin1Char('{'), closeBrace);
@@ -1915,6 +1921,13 @@ ChartNormalizationResult normalizeChartSelectionText(
         return result;
     }
 
+    if (miacode::alpha::commandAt(fullText, selectionStart) >= 0
+        || miacode::alpha::commandAt(fullText, selectionEnd) >= 0) {
+        ChartNormalizationResult result;
+        result.ok = true;
+        result.text = fullText.mid(selectionStart, selectionEnd - selectionStart);
+        return result;
+    }
     NormalizationSeed seed = scanNormalizationSeed(fullText.left(selectionStart), timingMetadata);
     const bool shouldInjectLeadingTimeSignature =
         options.startAtNewMeasure && !seed.startPhaseWhole.isZero();

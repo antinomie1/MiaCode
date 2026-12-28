@@ -1,0 +1,94 @@
+#pragma once
+
+#include <QStringList>
+#include <QVector>
+
+namespace miacode::alpha {
+
+// Shared by the parser, editor (UTF-8) and chart transforms (UTF-16).
+// A numeric lane after '<' belongs to a slide, not a command.
+template<class Text>
+bool startsCommand(const Text& text, int i)
+{
+    if (i < 0 || i + 1 >= text.size() || text.at(i) != '<') return false;
+    const auto c = text.at(i + 1);
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '*';
+}
+
+template<class Text>
+int commandEnd(const Text& text, int start)
+{
+    bool quoted = false;
+    for (int i = start + 1; i < text.size(); ++i) {
+        const auto c = text.at(i);
+        if (quoted && c == '\\') ++i;
+        else if (c == '"') quoted = !quoted;
+        else if (!quoted && c == '>') return i;
+        else if (!quoted && (c == '\n' || c == '\r' || c == '<')) break;
+    }
+    return -1;
+}
+
+QString maskCommands(QString text);
+int commandAt(QStringView text, int position);
+QStringList chartLines(const QString& text);
+QStringList completions();
+
+enum class Kind {
+    Sv, Hs, Spawn, SpawnMode, Destroy, Bounce, Fake,
+    Color, ColorV, Size, SizeV, Alpha, AlphaV, Angle, AngleV,
+    Text, JLine, JudgeLine, Expand, Outer, Inner,
+    Toggle, Combo, Filter, Media
+};
+
+enum class Target {
+    Global, Tap, Each, Hold, Slide, Star, Break, Mine, Touch, TouchHold,
+    SlideStar, BlockArea, Count
+};
+
+struct Value {
+    double x = 0, y = 0, z = 0;
+};
+
+struct Curve {
+    Value from;
+    Value to;
+    double duration = 0;
+    QString easing;
+    double power = 2;
+};
+
+struct Subtitle {
+    QString text;
+    QString font;
+    int index = 0;
+    double duration = -1;
+    double transition = 0;
+    double x = 0, y = 0, size = 0;
+    bool typewriter = false;
+    bool centered = false;
+    quint32 rgb = 0xffffff;
+};
+
+// One event per assignment, in source order. All times are chart seconds.
+struct Event {
+    Kind kind = Kind::Sv;
+    Target target = Target::Global;
+    double second = 0;
+    bool reset = false;
+    Curve curve;
+    Subtitle subtitle;
+};
+
+struct Command {
+    QVector<Event> events;
+    QString error;
+    int offset = 0;
+    int length = 1;
+    QString warning;
+};
+
+Command parseCommand(QStringView token, double second, double bpm, bool afterNote = false);
+QString localize(const QString& message, bool japanese);
+
+}  // namespace miacode::alpha

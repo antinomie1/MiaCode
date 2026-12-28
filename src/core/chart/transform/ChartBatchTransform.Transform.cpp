@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
 
@@ -326,7 +327,7 @@ QString transformChartText(const QString& input, ChartTransformOp op, int* chang
 
     QString transformed;
     transformed.reserve(input.size());
-    const QStringList lines = input.split('\n', Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(input);
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         const QString& line = lines.at(lineIndex);
         QString token;
@@ -411,9 +412,9 @@ QString transformChartText(const QString& input, ChartTransformOp op, int* chang
                 i = close;
                 continue;
             }
-            if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
+            if (miacode::alpha::startsCommand(line, i)) {
                 flushToken();
-                const int close = line.indexOf('>', i + 4);
+                const int close = miacode::alpha::commandEnd(line, i);
                 if (close < 0) {
                     transformed.append(line.mid(i));
                     break;

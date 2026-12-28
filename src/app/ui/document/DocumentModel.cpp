@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "app/services/FileDialogPreferences.h"
 #include "common/LocalizedText.h"
 
@@ -2169,6 +2170,9 @@ miacode::editor::SimaiTextEditResult DocumentModel::transformChartSelection(
         result.error = QStringLiteral("unknown_transform");
         return result;
     }
+
+    if (miacode::alpha::commandAt(text, begin) >= 0 || miacode::alpha::commandAt(text, end) >= 0)
+        return result;
 
     const QString selected = text.mid(begin, end - begin);
     int changed = 0;

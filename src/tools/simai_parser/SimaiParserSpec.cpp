@@ -824,11 +824,10 @@ int main(int argc, char** argv)
         const SimaiParseResult strictHsDirective = SimaiParser::validateSyntax(
             QStringLiteral("1<HS*2>2,\nE"));
         expect(
-            strictHsDirective.warnings.size() == 1
-                && strictHsDirective.warnings.constFirst().message == missingCommaPrefix + QStringLiteral("<HS*2>")
-                && strictHsDirective.warnings.constFirst().line == 1
-                && strictHsDirective.warnings.constFirst().col == 1,
-            QStringLiteral("note directly before <HS*N> directive emits missing-comma warning"));
+            strictHsDirective.errors.size() == 1
+                && strictHsDirective.errors.front().col == 2
+                && strictHsDirective.alphaEvents.isEmpty(),
+            QStringLiteral("commands after a note are diagnosed and ignored"));
 
         // A directive run after one note is a single forgotten ',', not two.
         const SimaiParseResult strictDirectiveRun = SimaiParser::validateSyntax(
@@ -1291,8 +1290,7 @@ int main(int argc, char** argv)
 
     // <HS*N> hi-speed multiplier directive — Q1: only the bracketed
     // <HS*N> form is recognized; Q2: reset at E (chart end); Q5: hold
-    // body freezes the HS at its emission time; Q7: negative/zero is an
-    // error.
+    // body freezes the HS at its emission time.
     {
         // Baseline: no HS → every note's hsMultiplier defaults to 1.0.
         const SimaiParseResult parsed = SimaiParser::parseForTimeline(QStringLiteral("1,2,3,4,E"));
@@ -1355,17 +1353,24 @@ int main(int argc, char** argv)
     }
 
     {
-        // Q7: zero rejected as invalid.
-        const SimaiParseResult parsed = SimaiParser::parseForTimeline(
-            QStringLiteral("<HS*0>1,E"));
-        bool sawInvalidHs = false;
-        for (const SimaiMessage& err : parsed.errors) {
-            if (err.message.contains(QStringLiteral("HS"))) {
-                sawInvalidHs = true;
-                break;
-            }
+        const auto zero = SimaiParser::parseForTimeline(QStringLiteral("<HS*0>A1,E"));
+        expect(zero.ok && zero.alphaEvents.size() == 1, QStringLiteral("zero HS freezes touch animation"));
+        for (const QString& example : miacode::alpha::completions()) {
+            const auto parsed = SimaiParser::validateSyntax("(120){4}<" + example + "1,E");
+            expect(parsed.ok && parsed.beatMarkers.size() == 1 && parsed.noteMarkers.size() == 1,
+                   "valid Alpha completion: " + example);
         }
-        expect(sawInvalidHs, QStringLiteral("<HS*0> emits an HS-related parse error"));
+        const auto nested = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<TEXT*(\"A, > || [\",1)><size*tap=((1,2),3,8:1,easeout,3)>1<3[8:1],2,E"));
+        expect(nested.ok && nested.beatMarkers.size() == 2 && nested.alphaEvents.size() == 2
+                   && nearlyEqual(nested.alphaEvents.last().curve.duration, 0.25),
+               QStringLiteral("quoted and nested command arguments do not advance chart time"));
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<ALPHA*tap=2>1,\n<COLOR*12GG00>2,\n<SV*(0,1,1,oops)>3,E"));
+        expect(bad.errors.size() == 3 && bad.errors[0].col == 20 && bad.errors[1].line == 2
+                   && bad.errors[1].col == 8 && bad.errors[2].col == 12
+                   && bad.noteMarkers.size() == 3 && nearlyEqual(bad.noteMarkers[2].second, 1),
+               QStringLiteral("point at bad values and keep later notes on the grid"));
     }
 
     {
@@ -1382,7 +1387,7 @@ int main(int argc, char** argv)
 
     {
         // Opt-out escape hatch: disabling negative HS restores the strict
-        // reject-hs<=0 stance; zero is rejected in BOTH modes. Restore the
+        // negative-value check. Restore the
         // default (on) afterward so later cases are unaffected.
         SimaiParser::setAllowNegativeHsEnabled(false);
         const SimaiParseResult rejected = SimaiParser::parseForTimeline(
@@ -1397,16 +1402,6 @@ int main(int argc, char** argv)
         expect(sawNegError, QStringLiteral("<HS*-2> rejected when negative HS is disabled (opt-out)"));
 
         SimaiParser::setAllowNegativeHsEnabled(true);
-        const SimaiParseResult zero = SimaiParser::parseForTimeline(
-            QStringLiteral("<HS*0>1,E"));
-        bool sawZeroError = false;
-        for (const SimaiMessage& err : zero.errors) {
-            if (err.message.contains(QStringLiteral("HS"))) {
-                sawZeroError = true;
-                break;
-            }
-        }
-        expect(sawZeroError, QStringLiteral("<HS*0> stays rejected even with negative HS on"));
     }
 
     {

@@ -2,6 +2,9 @@
 
 // Shared parser and indexing helpers for the timeline model.
 
+#include "core/chart/alpha/AlphaSyntax.h"
+#include "core/chart/parser/SimaiCommentScan.h"
+
 #include <algorithm>
 
 #include <QString>
@@ -56,8 +59,8 @@ inline bool tryConsumeLeadingFollowControlToken(const QString& text, int limit, 
         }
     }
 
-    if (text.mid(start, 4) == QStringLiteral("<HS*")) {
-        const int close = text.indexOf(QLatin1Char('>'), start + 4);
+    if (alpha::startsCommand(text, start)) {
+        const int close = alpha::commandEnd(text, start);
         if (close >= start + 4 && close < limit) {
             *cursor = close + 1;
             return true;
@@ -99,8 +102,8 @@ inline bool tryConsumeTrailingFollowControlToken(const QString& text, int start,
     }
 
     if (text.at(end - 1) == QLatin1Char('>')) {
-        const int open = text.lastIndexOf(QStringLiteral("<HS*"), end - 1);
-        if (open >= start && open + 4 < end) {
+        const int open = alpha::commandAt(text, end - 1);
+        if (open >= start && alpha::commandEnd(text, open) == end - 1) {
             *endExclusive = open;
             return true;
         }
@@ -122,6 +125,11 @@ inline int findTrailingCommentStart(const QString& text, int start, int endExclu
 
     const int lineStart = qMax(start, text.lastIndexOf(QLatin1Char('\n'), endExclusive - 1) + 1);
     for (int index = lineStart; index + 1 < endExclusive; ++index) {
+        if (alpha::startsCommand(text, index)) {
+            const int close = alpha::commandEnd(text, index);
+            if (close >= 0) index = close;
+            continue;
+        }
         if (text.at(index) == QLatin1Char('|') && text.at(index + 1) == QLatin1Char('|')) {
             return index;
         }
@@ -135,7 +143,7 @@ inline void trimFollowSelectionSegment(const QString& text, int anchorCol, int* 
     const int lineLength = text.size();
     const int normalizedAnchorCol = qBound(1, anchorCol, lineLength + 1);
     int segmentStart = qBound(0, normalizedAnchorCol - 1, lineLength);
-    int segmentEnd = text.indexOf(QLatin1Char(','), segmentStart);
+    int segmentEnd = simai::nextChartComma(text, segmentStart);
     if (segmentEnd < 0) {
         segmentEnd = lineLength;
     }

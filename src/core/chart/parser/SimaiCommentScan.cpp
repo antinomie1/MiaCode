@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/parser/SimaiCommentScan.h"
 
 namespace miacode::simai {
@@ -26,6 +27,11 @@ int commentStartForPosition(const QString& text, int position)
 {
     const int bounded = qBound(0, position, text.size());
     for (int index = lineStartForPosition(text, bounded); index < bounded; ++index) {
+        if (alpha::startsCommand(text, index)) {
+            const int close = alpha::commandEnd(text, index);
+            if (close >= 0) index = close;
+            continue;
+        }
         if (isCommentMarkerAt(text, index)) {
             return index;
         }
@@ -40,6 +46,11 @@ int previousChartComma(const QString& text, int position)
         index = text.lastIndexOf(QLatin1Char(','), index);
         if (index < 0) {
             return -1;
+        }
+        const int open = alpha::commandAt(text, index);
+        if (open >= 0) {
+            index = open - 1;
+            continue;
         }
         const int commentStart = commentStartForPosition(text, index);
         if (commentStart < 0) {
@@ -58,6 +69,13 @@ int nextChartComma(const QString& text, int position)
         index = text.indexOf(QLatin1Char(','), index);
         if (index < 0) {
             return -1;
+        }
+        const int open = alpha::commandAt(text, index);
+        if (open >= 0) {
+            const int close = alpha::commandEnd(text, open);
+            if (close < 0) return -1;
+            index = close + 1;
+            continue;
         }
         if (commentStartForPosition(text, index) < 0) {
             return index;
@@ -78,6 +96,13 @@ QVector<ChartContentSpan> chartContentSpans(const QString& text, int start, int 
     int spanStart = qBound(0, start, limit);
     int index = spanStart;
     while (index < limit) {
+        if (alpha::startsCommand(text, index)) {
+            const int close = alpha::commandEnd(text, index);
+            if (close >= 0) {
+                index = close + 1;
+                continue;
+            }
+        }
         if (!isCommentMarkerAt(text, index)) {
             ++index;
             continue;

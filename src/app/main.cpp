@@ -198,7 +198,7 @@ int main(int argc, char* argv[])
         miacode::preview_audio::bassPreviewAudioBackendProvider());
 
     // Negative HS (`<HS*-N>`) is ON by default. The opt-out escape hatch
-    // MIACODE_PREVIEW_REJECT_NEGATIVE_HS restores the strict reject-hs<=0
+    // MIACODE_PREVIEW_REJECT_NEGATIVE_HS restores the strict reject-hs<0
     // stance. Read once here so BOTH the GUI process and the CLI export-worker
     // subprocess (which inherits the environment) agree on what parses.
     SimaiParser::setAllowNegativeHsEnabled(!miacode::debug_options::previewRejectNegativeHsEnabled());

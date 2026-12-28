@@ -707,17 +707,15 @@ bool Model::parseLine(LineState* lineState, const ParseState& startState)
             index = close;
             continue;
         }
-        if (ch == QLatin1Char('<') && lineState->text.mid(index, 4) == QStringLiteral("<HS*")) {
+        if (alpha::startsCommand(lineState->text, index)) {
             flushToken();
-            const int close = lineState->text.indexOf(QLatin1Char('>'), index + 4);
-            if (close < 0) {
-                break;
-            }
-            bool hsOk = false;
-            const double hsMultiplier = lineState->text.mid(index + 4, close - index - 4)
-                .trimmed().toDouble(&hsOk);
-            if (hsOk && !qFuzzyIsNull(hsMultiplier)) {
-                state.hsMultiplier = hsMultiplier;
+            const int close = alpha::commandEnd(lineState->text, index);
+            if (close < 0) break;
+            const auto command = alpha::parseCommand(
+                QStringView(lineState->text).mid(index, close - index + 1), state.second, state.bpm);
+            for (const auto& event : command.events) {
+                if (event.kind == alpha::Kind::Hs && event.target == alpha::Target::Global)
+                    state.hsMultiplier = event.curve.to.x;
             }
             index = close;
             continue;

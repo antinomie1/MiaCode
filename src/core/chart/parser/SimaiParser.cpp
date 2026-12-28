@@ -127,12 +127,7 @@ bool tokenContainsSlideShape(const QString& token)
 }
 
 
-// Negative HS (`<HS*-N>`, a Majdata reverse-flow gimmick). DEFAULT ON: the
-// parser accepts negative hs and freezes it onto the marker; the preview/export
-// renderer interprets the sign as reverse flow (tap/star/line fly inward from
-// outside the ring; hold/touch/slide take the magnitude). Zero is ALWAYS
-// rejected. An opt-out escape hatch (MIACODE_PREVIEW_REJECT_NEGATIVE_HS) can
-// restore the strict "reject hs<=0" stance at app boot; CTest sets it directly.
+// Preserve the legacy negative-HS opt-out. Zero is an Alpha freeze.
 bool g_allowNegativeHs = true;
 
 bool containsUppercaseTapBreakOrExModifier(const QString& modifiers)

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/transform/ChartBatchTransform.h"
 #include "core/chart/transform/ChartBatchTransform.Internal.h"
 
@@ -158,17 +159,18 @@ SelectionEdgeSplit splitSelectionEdges(const QString& input)
         return split;
     }
 
+    const QString syntax = miacode::alpha::maskCommands(input);
     int firstLineEnd = 0;
-    while (firstLineEnd < input.size() && !isLineBreakChar(input.at(firstLineEnd))) {
+    while (firstLineEnd < input.size() && !isLineBreakChar(syntax.at(firstLineEnd))) {
         ++firstLineEnd;
     }
-    const int protectedPrefixLength = protectedPrefixLengthForSelectionStart(input.left(firstLineEnd));
+    const int protectedPrefixLength = protectedPrefixLengthForSelectionStart(syntax.left(firstLineEnd));
 
     int lastLineStart = input.size();
-    while (lastLineStart > 0 && !isLineBreakChar(input.at(lastLineStart - 1))) {
+    while (lastLineStart > 0 && !isLineBreakChar(syntax.at(lastLineStart - 1))) {
         --lastLineStart;
     }
-    const QString lastLine = input.mid(lastLineStart);
+    const QString lastLine = syntax.mid(lastLineStart);
     const int syntaxSuffixStart = protectedSuffixStartForSelectionEnd(lastLine);
     const int terminalSuffixStart = terminalMarkerStartForSelectionEnd(lastLine);
     const int protectedSuffixStart = lastLineStart + qMin(syntaxSuffixStart, terminalSuffixStart);
@@ -305,8 +307,8 @@ bool hasCompressibleCommaRun(const QString& chunk, int factor)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 break;
             }
@@ -324,7 +326,7 @@ QString raiseSubdivisionCore(const QString& input, int* changedCount,
     QString output;
     output.reserve(input.size() * 2);
 
-    const QStringList lines = input.split('\n', Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(input);
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         const QString& line = lines.at(lineIndex);
         for (int i = 0; i < line.size(); ++i) {
@@ -373,8 +375,8 @@ QString raiseSubdivisionCore(const QString& input, int* changedCount,
                 i = close;
                 continue;
             }
-            if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
-                const int close = line.indexOf('>', i + 4);
+            if (miacode::alpha::startsCommand(line, i)) {
+                const int close = miacode::alpha::commandEnd(line, i);
                 if (close < 0) {
                     output.append(line.mid(i));
                     break;
@@ -456,8 +458,8 @@ bool validateLowerSubdivisionChunk(const QString& chunk)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 if ((slot % 2) != 0) {
                     return false;
@@ -582,8 +584,8 @@ QString lowerSubdivisionChunk(const QString& chunk, int* changed)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -657,8 +659,8 @@ QStringList splitSubdivisionChunks(const QString& input)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && input.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = input.indexOf(QChar('>'), i + 4);
+        if (miacode::alpha::startsCommand(input, i)) {
+            const int close = miacode::alpha::commandEnd(input, i);
             if (close < 0) {
                 chunk.append(input.mid(i));
                 break;
@@ -751,8 +753,8 @@ bool validateRaiseSubdivisionHalfStepChunk(const QString& chunk)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 if ((slot % 2) != 0) {
                     return false;
@@ -884,8 +886,8 @@ QString raiseSubdivisionHalfStepChunk(const QString& chunk, bool tripleFallback,
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -956,8 +958,8 @@ bool validateLowerSubdivisionHalfStepChunk(const QString& chunk)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 if ((slot % 3) != 0) {
                     return false;
@@ -1085,8 +1087,8 @@ QString lowerSubdivisionHalfStepChunk(const QString& chunk, int* changed)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && chunk.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = chunk.indexOf('>', i + 4);
+        if (miacode::alpha::startsCommand(chunk, i)) {
+            const int close = miacode::alpha::commandEnd(chunk, i);
             if (close < 0) {
                 output.append(chunk.mid(i));
                 break;
@@ -1143,6 +1145,12 @@ bool lastSubdivisionDenominator(const QString& text, int* denominator)
             i = close;
             continue;
         }
+        if (miacode::alpha::startsCommand(text, i)) {
+            const int close = miacode::alpha::commandEnd(text, i);
+            if (close < 0) break;
+            i = close;
+            continue;
+        }
         if (ch != QChar('{')) {
             continue;
         }
@@ -1184,7 +1192,7 @@ bool suffixIsTerminalOnly(const QString& suffix)
 {
     QString text;
     text.reserve(suffix.size());
-    const QStringList lines = suffix.split(QChar('\n'), Qt::KeepEmptyParts);
+    const QStringList lines = miacode::alpha::chartLines(suffix);
     for (const QString& line : lines) {
         const int commentStart = commentStartIndexInLine(line);
         text += commentStart >= 0 ? line.left(commentStart) : line;
@@ -1284,8 +1292,8 @@ int borrowedSubdivisionIndex(const QString& lead, const QString& core)
             i = close;
             continue;
         }
-        if (ch == QChar('<') && core.mid(i, 4) == QStringLiteral("<HS*")) {
-            const int close = core.indexOf(QChar('>'), i + 4);
+        if (miacode::alpha::startsCommand(core, i)) {
+            const int close = miacode::alpha::commandEnd(core, i);
             if (close < 0) {
                 return -1;
             }

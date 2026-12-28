@@ -54,12 +54,6 @@ const QString& kBeatValueAbove384Prefix()
     return value;
 }
 
-const QString& kUnterminatedHsBracket()
-{
-    static const QString value = QStringLiteral("Unterminated <HS*> bracket");
-    return value;
-}
-
 const QString& kInvalidHsValue()
 {
     static const QString value = QStringLiteral("Invalid <HS*N> value");
@@ -293,7 +287,6 @@ const QHash<QString, QString>& zhExactMap()
         {kInvalidBeatValue(), QStringLiteral("分拍数值无效")},
         {kUnterminatedBpmBlock(), QStringLiteral("BPM 块未闭合")},
         {kUnterminatedBeatBlock(), QStringLiteral("分拍块未闭合")},
-        {kUnterminatedHsBracket(), QStringLiteral("<HS*> 括号未闭合")},
         {kInvalidHsValue(), QStringLiteral("<HS*N> 数值无效")},
         {kMissingBeatSeparator(), QStringLiteral("缺少拍间分隔符 ','")},
         {kRepeatedSlashSeparator(), QStringLiteral("不允许使用连续分隔符 '//'")},
@@ -349,7 +342,6 @@ const QHash<QString, QString>& jaExactMap()
         {kInvalidBeatValue(), QStringLiteral("分音数の値が無効です")},
         {kUnterminatedBpmBlock(), QStringLiteral("BPM 括弧が閉じられていません")},
         {kUnterminatedBeatBlock(), QStringLiteral("分音括弧が閉じられていません")},
-        {kUnterminatedHsBracket(), QStringLiteral("<HS*> 括弧が閉じられていません")},
         {kInvalidHsValue(), QStringLiteral("<HS*N> の値が無効です")},
         {kMissingBeatSeparator(), QStringLiteral("拍区切りの ',' がありません")},
         {kRepeatedSlashSeparator(), QStringLiteral("連続する区切り記号 '//' は使えません")},
@@ -808,7 +800,9 @@ SimaiParseResult parseInternal(
         }
     };
 
-    const QStringList lines = text.split('\n');
+    // Commands are blanked for the independent bracket check. Keep source
+    // offsets unchanged, including newlines and UTF-16 columns inside TEXT.
+    QStringList lines = text.split('\n');
     const auto nextSignificantLineDirectiveText = [&](int nextLineIndex) {
         for (int i = nextLineIndex; i < lines.size(); ++i) {
             miacode::task::CancellationScope::checkpoint();
@@ -828,8 +822,8 @@ SimaiParseResult parseInternal(
                 const int close = trimmed.indexOf(QChar('}'), 1);
                 return close >= 0 ? trimmed.left(close + 1) : QString();
             }
-            if (trimmed.startsWith(QStringLiteral("<HS*"))) {
-                const int close = trimmed.indexOf(QChar('>'), 4);
+            if (miacode::alpha::startsCommand(trimmed, 0)) {
+                const int close = miacode::alpha::commandEnd(trimmed, 0);
                 return close >= 0 ? trimmed.left(close + 1) : QString();
             }
             return QString();
@@ -856,8 +850,17 @@ SimaiParseResult parseInternal(
         noteSinceComma = false;
         clearPendingLineEndNote();
     };
+    int nextLineStart = 0;
+    int commandUntil = 0;
+    bool slotHasNote = false;
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         miacode::task::CancellationScope::checkpoint();
+        const int lineStart = nextLineStart;
+        nextLineStart += lines.at(lineIndex).size() + 1;
+        if (lineStart < commandUntil) {
+            auto& continuation = lines[lineIndex];
+            std::fill_n(continuation.begin(), qMin(commandUntil - lineStart, continuation.size()), u' ');
+        }
         QString line = lines.at(lineIndex);
         if (line.endsWith('\r')) {
             line.chop(1);
@@ -978,34 +981,44 @@ SimaiParseResult parseInternal(
                 continue;
             }
 
-                // <HS*N> hi-speed multiplier directive. Mutates state.hs;
-                // the next appendNote() call will stamp the new value onto
-                // the emitted marker. Q1: the old bracket-less `HS*N>` form
-                // is no longer recognized — charts using it will fall
-                // through to the generic invalid-token path.
-                if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
-                    flushToken(lineNumber);
-                    const int close = line.indexOf('>', i + 4);
-                    if (close < 0) {
-                        appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kUnterminatedHsBracket());
-                        break;
-                    }
-                    warnDirectiveAfterNote(lineNumber, line, i, close);
-                    bool hsOk = false;
-                    const double hs = line.mid(i + 4, close - i - 4).trimmed().toDouble(&hsOk);
-                    // Q7: zero is always invalid. Negative is invalid UNLESS the
-                    // negative-HS compat switch is on (reverse-flow gimmick).
-                    const bool hsValueValid = hsOk
-                        && hs != 0.0
-                        && (g_allowNegativeHs || hs > 0.0);
-                    if (!hsValueValid) {
-                        appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kInvalidHsValue());
-                    } else {
-                        state.hs = hs;
-                    }
-                    i = close;
-                    continue;
+            if (miacode::alpha::startsCommand(line, i)) {
+                flushToken(lineNumber);
+                const int start = lineStart + i;
+                const int close = miacode::alpha::commandEnd(text, start);
+                commandUntil = close >= 0 ? close + 1 : lineStart + line.size();
+                if (close < 0) {
+                    // An unfinished command must not consume later slots.
+                    const int comma = line.indexOf(u',', i);
+                    if (comma >= 0) commandUntil = lineStart + comma;
                 }
+                const auto raw = QStringView(text).mid(start, commandUntil - start);
+                const auto command = miacode::alpha::parseCommand(raw, state.second, state.bpm, slotHasNote);
+                const int end = qMin(commandUntil - lineStart, line.size());
+                if (strictMode) std::fill_n(lines[lineIndex].begin() + i, end - i, u' ');
+                if (!command.error.isEmpty()) {
+                    const auto prefix = raw.left(command.offset);
+                    const int newline = prefix.lastIndexOf(u'\n');
+                    const int col = newline < 0 ? i + command.offset + 1 : command.offset - newline;
+                    appendTokenError(&state, lineNumber + prefix.count(u'\n'), col, command.error,
+                                     col + command.length - 1);
+                } else {
+                    if (strictMode && !command.warning.isEmpty())
+                        appendTokenWarning(&state, lineNumber, i + 1, command.warning, end);
+                    for (const auto& event : command.events) {
+                        if (event.kind == miacode::alpha::Kind::Hs
+                            && event.target == miacode::alpha::Target::Global && event.curve.easing.isEmpty()) {
+                            if (!g_allowNegativeHs && event.curve.to.x < 0) {
+                                appendTokenError(&state, lineNumber, i + 1, ValidationMessage::kInvalidHsValue(), end);
+                                continue;
+                            }
+                            state.hs = event.curve.to.x;
+                        }
+                        state.result.alphaEvents.append(event);
+                    }
+                }
+                i = end - 1;
+                continue;
+            }
 
             if (ch == QChar('/')) {
                 if (strictMode && i + 1 < line.size() && line.at(i + 1) == QChar('/')) {
@@ -1064,6 +1077,7 @@ SimaiParseResult parseInternal(
             }
 
             if (ch == QChar(',')) {
+                slotHasNote = false;
                 if (strictMode && pendingSeparatorCol >= 0) {
                     // e.g. "7/," — the divider has no note on its right.
                     appendTokenError(&state, lineNumber, pendingSeparatorCol, ValidationMessage::kSeparatorMissingOperand());
@@ -1109,6 +1123,7 @@ SimaiParseResult parseInternal(
             eachOperandPending = true;
             pendingSeparatorCol = -1;
             noteSinceComma = true;
+            slotHasNote = true;
         }
 
         if (strictMode && pendingSeparatorCol >= 0) {
@@ -1411,6 +1426,8 @@ QString localizeValidationDetail(QString detail, SimaiValidationLocale locale)
         return detail;
     }
     const bool japanese = locale == SimaiValidationLocale::Japanese;
+    const QString alphaMessage = miacode::alpha::localize(detail, japanese);
+    if (!alphaMessage.isEmpty()) return alphaMessage;
 
     if (detail == ValidationMessage::kLineEndNoteMissingComma()) {
         return japanese

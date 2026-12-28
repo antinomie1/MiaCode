@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "app/ui/editor/ScintillaDslStyler.h"
 #include <QColor>
 #include "editor/BookmarkCommentSyntax.h"
@@ -142,8 +143,8 @@ void ScintillaDslStyler::style()
                 || QByteArrayLiteral("-^<>*").contains(ch);
             styles[i] = stack.isEmpty() ? (noteCharacter ? 5 : 0)
                 : stack.back() == ']' ? 2 : stack.back() == '}' ? 4 : 1;
-            if (ch == '<' && text.mid(i + 1, 3) == "HS*") {
-                const int close = text.indexOf('>', i + 1);
+            if (miacode::alpha::startsCommand(text, i)) {
+                const int close = miacode::alpha::commandEnd(text, i);
                 const int newline = text.indexOf('\n', i + 1);
                 if (close >= 0 && (newline < 0 || close < newline)) {
                     for (; i <= close; ++i) styles[i] = 6;

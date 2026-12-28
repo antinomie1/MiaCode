@@ -254,8 +254,8 @@ inline bool previewRejectNegativeHsEnabled()
     // and the preview/export renderer flies tap/star/line notes inward from
     // outside the judgement ring (hold/touch/slide keep the magnitude). Set
     // MIACODE_PREVIEW_REJECT_NEGATIVE_HS=1 to restore the strict stance where
-    // the parser rejects hs <= 0 (Q7). Read once at app boot into
-    // SimaiParser::setAllowNegativeHsEnabled (zero is always rejected).
+    // the parser rejects hs < 0. Read once at app boot into
+    // SimaiParser::setAllowNegativeHsEnabled.
     return envFlagEnabled("MIACODE_PREVIEW_REJECT_NEGATIVE_HS");
 }
 

@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/selection/ChartSelectionBeatSummary.h"
 
 #include "core/chart/parser/SimaiCommentScan.h"
@@ -49,6 +50,13 @@ void ChartSelectionBeatIndex::setText(const QString& text)
     int denominator = 4;
     for (int index = 0; index < text.size();) {
         if (!isContentCharacter(text, content_, index)) { ++index; continue; }
+        if (alpha::startsCommand(text, index)) {
+            const int close = alpha::commandEnd(text, index);
+            if (close >= 0) {
+                index = close + 1;
+                continue;
+            }
+        }
         if (text[index] == QLatin1Char('{')) {
             int cursor = index + 1, value = 0;
             bool hasDigit = false;

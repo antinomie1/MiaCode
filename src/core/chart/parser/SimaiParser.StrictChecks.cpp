@@ -60,14 +60,6 @@ void runStrictFormatChecks(ParseState* state, const QStringList& lines)
                 i = close;
                 continue;
             }
-            if (ch == QChar('<') && line.mid(i, 4) == QStringLiteral("<HS*")) {
-                const int close = line.indexOf(QChar('>'), i + 4);
-                if (close < 0) {
-                    break;
-                }
-                i = close;
-                continue;
-            }
             stripped.append(ch);
         }
         return stripped;

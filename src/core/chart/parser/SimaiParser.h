@@ -3,6 +3,7 @@
 #include <QString>
 #include <QVector>
 
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "core/chart/model/TimelineData.h"
 
@@ -20,6 +21,7 @@ struct SimaiParseResult {
     QVector<double> measureLineSeconds;
     QVector<TimelineBeatMarker> beatMarkers;
     QVector<TimelineNoteMarker> noteMarkers;
+    QVector<miacode::alpha::Event> alphaEvents;
     double durationSeconds = 0.0;
 };
 
@@ -63,7 +65,7 @@ public:
     static SimaiParseResult validateSyntax(
         const QString& text,
         const miacode::simai::SimaiTimingMetadata& timingMetadata = miacode::simai::SimaiTimingMetadata());
-    // Negative-HS compat switch (`<HS*-N>`). Default off → hs <= 0 rejected.
+    // Negative-HS compat switch (`<HS*-N>`). Enabled by default.
     static void setAllowNegativeHsEnabled(bool enabled);
     static bool allowNegativeHsEnabled();
     static void localizeValidationReport(SimaiValidationReport& report, SimaiValidationLocale locale);

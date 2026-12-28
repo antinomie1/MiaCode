@@ -1,3 +1,4 @@
+#include "core/chart/alpha/AlphaSyntax.h"
 #include "editor/TouchPadAuthoringEdit.h"
 
 #include "core/chart/parser/SimaiCommentScan.h"
@@ -25,12 +26,12 @@ int firstTouchCandidateStart(const QString& text, int start, int end)
         const QChar closing = opening == QLatin1Char('(')
             ? QLatin1Char(')')
             : opening == QLatin1Char('{') ? QLatin1Char('}') : QChar();
-        const bool isHsDirective = text.mid(position, 4) == QStringLiteral("<HS*");
-        if (closing.isNull() && !isHsDirective) {
+        const bool isCommand = alpha::startsCommand(text, position);
+        if (closing.isNull() && !isCommand) {
             break;
         }
-        const int closePosition = isHsDirective
-            ? text.indexOf(QLatin1Char('>'), position + 4)
+        const int closePosition = isCommand
+            ? alpha::commandEnd(text, position)
             : text.indexOf(closing, position + 1);
         if (closePosition < 0 || closePosition >= end) {
             break;
