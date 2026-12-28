@@ -28,6 +28,7 @@ struct NoteTokenParts {
     bool hasBreak = false;
     bool hasEx = false;
     bool hasMine = false;
+    bool hasFirework = false;
     bool tapUsesStarMaterial = false;
     bool tapStarDouble = false;
     bool valid = false;
@@ -43,6 +44,7 @@ struct SlideTokenParts {
     bool dZone = false;
     bool headBreak = false;
     bool headEx = false;
+    bool headFirework = false;
     bool headUsesTapMaterial = false;
     QChar headlessModifier;
     QVector<SlideSegmentParts> segments;
@@ -64,6 +66,7 @@ struct SelectionEdgeSplit {
 bool isDigitLane(QChar ch);
 bool isSimpleDigitCluster(const QString& token);
 bool isSlideOperatorChar(QChar ch);
+int touchPrefixLength(const QString& token);
 bool parseTouchTokenParts(const QString& token, TouchTokenParts* parts);
 bool parseNoteTokenParts(const QString& token, NoteTokenParts* parts);
 bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts);

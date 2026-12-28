@@ -1,5 +1,7 @@
 #include "core/scene/PreviewJudgeFireworkLayerState.h"
 
+#include "core/scene/AlphaVisual.h"
+#include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/PreviewFireworkWarmupPolicy.h"
 #include "core/scene/PreviewSceneConstants.h"
 #include "core/scene/PreviewSceneMath.h"
@@ -11,8 +13,6 @@
 namespace {
 
 constexpr qreal kJudgeEffectFireworkMinSpriteWidthPixels = 1.0;
-constexpr qreal kJudgeEffectFireworkTouchTriggerDelaySeconds =
-    miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds;
 constexpr qreal kModernFireworkDurationSeconds =
     miacode::preview_gameplay::kModernFireworkDurationSeconds;
 constexpr qreal kFireworkRotationDegreesPerSecond = 35.0;
@@ -170,20 +170,14 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
     qreal latestTriggerSecond = -1.0;
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
-        if (marker.fakeHead) continue;
-        if (!marker.isFirework) {
-            continue;
-        }
-        if (marker.type != QLatin1String("touch") && marker.type != QLatin1String("touch_hold")) {
-            continue;
-        }
-        if (qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y())) {
+        const auto trigger = fireworkTriggerSecond(marker);
+        if (!trigger) continue;
+        if ((marker.type == u"touch" || marker.type == u"touch_hold")
+            && qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y())) {
             continue;
         }
 
-        const qreal triggerSecond = marker.type == QLatin1String("touch")
-            ? static_cast<qreal>(marker.second + kJudgeEffectFireworkTouchTriggerDelaySeconds)
-            : static_cast<qreal>(marker.endSecond);
+        const qreal triggerSecond = *trigger;
         // At chart start the warm-up is centred at playhead 0, so its deliberate
         // lead makes the synthetic trigger negative. Keep rejecting real
         // negative-time notes while allowing the unique off-screen synthetic.
@@ -204,7 +198,12 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
         return layerState;
     }
 
-    layerState.clipCenter = mapLogicalPointToRect(QPointF(kLogicalCanvasCenter, kLogicalCanvasCenter), playfieldRect);
+    const auto& note = *latestTriggerMarker;
+    const QPointF logicalCenter(kLogicalCanvasCenter, kLogicalCanvasCenter);
+    const QPointF origin = (note.type == u"touch" || note.type == u"touch_hold")
+        ? note.touchPoint
+        : logicalCenter + laneUnitVector(note.lane, note.dZone) * alphaDestroyDistance(state, note);
+    layerState.clipCenter = mapLogicalPointToRect(logicalCenter, playfieldRect);
     const qreal clipRadius = qMax<qreal>(1.0, mapLogicalLengthToRect(kLogicalCanvasCenter, playfieldRect));
 
     const qreal elapsedSeconds = static_cast<qreal>(state.playheadSeconds) - latestTriggerSecond;
@@ -213,11 +212,11 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
         layerState.active = true;
         layerState.warmup = isFireworkWarmupMarker(*latestTriggerMarker);
         layerState.center = layerState.warmup ? layerState.clipCenter
-            : mapLogicalPointToRect(latestTriggerMarker->touchPoint, playfieldRect);
+            : mapLogicalPointToRect(origin, playfieldRect);
         layerState.clipRadius = clipRadius;
         layerState.triggerSecond = latestTriggerSecond;
         const quint64 seed = qHashMulti(size_t{0}, latestTriggerSecond,
-            latestTriggerMarker->touchPoint.x(), latestTriggerMarker->touchPoint.y());
+            origin.x(), origin.y());
         layerState.randomSeed = quint32(seed ^ (seed >> 32));
         layerState.clipTimeSeconds = elapsedClipTime;
         layerState.fireworkBrightness = standardFireworkBrightnessGain(state.render.fireworkBrightness);
@@ -238,8 +237,8 @@ PreviewJudgeFireworkLayerState buildPreviewJudgeFireworkLayerState(
     const qreal holeMaskRadius = holeRadius + clipRadius * 0.50;
     const bool warmup = isFireworkWarmupMarker(*latestTriggerMarker);
     const QPointF center = warmup ? layerState.clipCenter
-        : mapLogicalPointToRect(latestTriggerMarker->touchPoint, playfieldRect);
-    // Each burst expands in a fixed circle around its touch position.
+        : mapLogicalPointToRect(origin, playfieldRect);
+    // Each burst expands in a fixed circle around its judgment position.
     const qreal outerRadius = clipRadius * fireworkScale;
     const qreal colorBallRadius = clipRadius * colorBallScale;
     const qreal colorBallBigRadius = clipRadius * colorBallBigScale;

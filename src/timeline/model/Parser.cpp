@@ -72,6 +72,7 @@ struct TapModifierState {
     bool hasEx = false;
     bool hasHold = false;
     bool hasMine = false;
+    bool hasFirework = false;
     bool tapUsesStarMaterial = false;
     bool tapStarDouble = false;
 };
@@ -81,6 +82,7 @@ struct SlideHeadModifierState {
     bool headBreak = false;
     bool headEx = false;
     bool headMine = false;
+    bool headFirework = false;
     bool slideHeadUsesTapMaterial = false;
     SlideHeadlessMode headlessMode = SlideHeadlessMode::None;
 };
@@ -140,6 +142,12 @@ bool parseTapModifierSequence(
                 ++i;
                 continue;
             }
+            if (ch == u'f') {
+                if (state->hasFirework) return false;
+                state->hasFirework = true;
+                ++i;
+                continue;
+            }
             if (ch == QLatin1Char('$')) {
                 if (state->tapUsesStarMaterial) {
                     return false;
@@ -196,6 +204,9 @@ bool parseSlideHeadModifierPrefix(const QString& token, int* modifierCount, Slid
                 return false;
             }
             state->headMine = true;
+        } else if (ch == u'f') {
+            if (state->headFirework) return false;
+            state->headFirework = true;
         } else if (ch == QLatin1Char('@')) {
             if (state->slideHeadUsesTapMaterial) {
                 return false;
@@ -233,6 +244,7 @@ bool slideCoreHasDisallowedModifiers(const QString& core)
         const QChar lower = ch.toLower();
         if (lower == QLatin1Char('x')
             || lower == QLatin1Char('h')
+            || ch == u'f'
             || ch == QLatin1Char('@')
             || ch == QLatin1Char('?')
             || ch == QLatin1Char('!')
@@ -994,6 +1006,7 @@ bool Model::parseNoteToken(
         note.flags = 0u;
         if (modifierState.headlessMode == SlideHeadlessMode::None) {
             note.flags |= HasHeadStar;
+            if (modifierState.headFirework && !modifierState.headMine) note.flags |= IsFirework;
         }
         if (modifierState.headBreak) {
             note.flags |= HeadBreak | IsBreak;
@@ -1055,6 +1068,7 @@ bool Model::parseNoteToken(
     if (modifierState.hasMine) {
         note.flags |= IsMine;
     }
+    if (modifierState.hasFirework && !modifierState.hasMine) note.flags |= IsFirework;
     if (modifierState.tapUsesStarMaterial) {
         note.flags |= TapUsesStarMaterial;
     }

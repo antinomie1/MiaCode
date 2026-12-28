@@ -1093,8 +1093,12 @@ Scene SceneBuilder::build(const BuildRequest& request)
                 extentRight = qMax(extentRight, markerX);
             }
         }
+        const bool firework = miacode::timeline::model::flagSet(note, miacode::timeline::model::IsFirework);
+        const double fireSecond = firework ? miacode::timeline::model::noteFireworkSecond(note, startSecond, endSecond) : 0.0;
+        const int fireRight = firework
+            ? secondToSceneX(state, fireSecond + miacode::timeline::model::kFireworkDuration) : extentRight;
         const int noteCullPadding = scaledMetric(kNoteSize, state.contentScale);
-        if (extentRight < state.timelineLeft - noteCullPadding
+        if (qMax(extentRight, fireRight) < state.timelineLeft - noteCullPadding
             || extentLeft > state.contentWidth + noteCullPadding) {
             return;
         }
@@ -1267,12 +1271,8 @@ Scene SceneBuilder::build(const BuildRequest& request)
                 touchHoldColor,
                 4.0);
         }
-        if (miacode::timeline::model::flagSet(note, miacode::timeline::model::IsFirework)
-            && (note.kind == miacode::timeline::model::NoteKind::Touch || note.kind == miacode::timeline::model::NoteKind::TouchHold)) {
-            const double triggerSecond =
-                (note.kind == miacode::timeline::model::NoteKind::TouchHold && endSecond > startSecond) ? endSecond : startSecond;
-            const int fireLeft = secondToSceneX(state, triggerSecond);
-            const int fireRight = secondToSceneX(state, triggerSecond + miacode::timeline::model::kFireworkDuration);
+        if (firework) {
+            const int fireLeft = secondToSceneX(state, fireSecond);
             const qreal rowHeight =
                 qMax<qreal>(1.0, static_cast<qreal>(state.laneHeight) - scaledMetric(4.0, state.contentScale));
             const qreal bandHeight = rowHeight / static_cast<qreal>(theme.fireworkBands.size());

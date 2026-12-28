@@ -1169,30 +1169,30 @@ void runInlineSpecs(QTextStream& err, int* failed)
 
     {
         int changed = 0;
-        const QString input = QStringLiteral("A1 A2h[4:1] C1 1 1-5[8:1]");
+        const QString input = QStringLiteral("A1 A2h[4:1] C1 1 1-5[8:1] 2dh[4:1] A1-A3[8:1] 3?-7[8:1]");
         const QString output = miacode::chart_transform::toggleFireworkForSelection(input, &changed);
         expectEqual(
             output,
-            QStringLiteral("A1f A2fh[4:1] C1f 1 1-5[8:1]"),
-            QStringLiteral("toggle firework enables firework for touch and touch-hold only"),
+            QStringLiteral("A1f A2fh[4:1] C1f 1f 1f-5[8:1] 2dfh[4:1] A1f-A3[8:1] 3?-7[8:1]"),
+            QStringLiteral("toggle firework leaves a headless slide unchanged"),
             failed,
             err
         );
-        expectTrue(changed == 3, QStringLiteral("toggle firework counts only touch objects"), failed, err);
+        expectTrue(changed == 7, QStringLiteral("toggle firework counts all eligible heads"), failed, err);
     }
 
     {
         int changed = 0;
-        const QString input = QStringLiteral("A1f A2fh[4:1] C1f 1 1-5[8:1]");
+        const QString input = QStringLiteral("A1f A2fh[4:1] C1f 1f 1f-5[8:1] 2dfh[4:1] A1f-A3[8:1] 3?-7[8:1]");
         const QString output = miacode::chart_transform::toggleFireworkForSelection(input, &changed);
         expectEqual(
             output,
-            QStringLiteral("A1 A2h[4:1] C1 1 1-5[8:1]"),
-            QStringLiteral("toggle firework clears firework when all eligible touch objects already have it"),
+            QStringLiteral("A1 A2h[4:1] C1 1 1-5[8:1] 2dh[4:1] A1-A3[8:1] 3?-7[8:1]"),
+            QStringLiteral("toggle firework clears every eligible head"),
             failed,
             err
         );
-        expectTrue(changed == 3, QStringLiteral("toggle firework clear counts only touch objects"), failed, err);
+        expectTrue(changed == 7, QStringLiteral("toggle firework clear counts eligible heads"), failed, err);
     }
 
     {

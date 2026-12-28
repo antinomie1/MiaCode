@@ -285,6 +285,8 @@ const QHash<QString, QString>& zhExactMap()
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("编辑标记无效，请检查拍号、颜色或音符流的起止位置")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D 区标记 d 只能写一次，紧跟键位数字")},
         {kInvalidBpmValue(), QStringLiteral("BPM 数值无效")},
+        {QStringLiteral("Write f only once per note"), QStringLiteral("每个音符只能写一个烟花标记 f")},
+        {QStringLiteral("Place f on the slide head"), QStringLiteral("滑条的烟花标记 f 必须写在起点后，不能写在轨迹上")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("note未指定分音")},
         {kInvalidBeatValue(), QStringLiteral("分拍数值无效")},
         {kUnterminatedBpmBlock(), QStringLiteral("BPM 块未闭合")},
@@ -342,6 +344,8 @@ const QHash<QString, QString>& jaExactMap()
         {QStringLiteral("Invalid Alpha editor directive"), QStringLiteral("拍子、色またはノーツストリームの区切りが不正です")},
         {QStringLiteral("Place d once immediately after the lane"), QStringLiteral("D エリアの d はレーン番号の直後に 1 回だけ書いてください")},
         {kInvalidBpmValue(), QStringLiteral("BPM の値が無効です")},
+        {QStringLiteral("Write f only once per note"), QStringLiteral("花火の f はノーツごとに 1 回だけ書いてください")},
+        {QStringLiteral("Place f on the slide head"), QStringLiteral("花火の f はスライドの始点の直後に書いてください")},
         {kBpmMissingExplicitSubdivision(), QStringLiteral("ノートに分音が指定されていません")},
         {kInvalidBeatValue(), QStringLiteral("分音数の値が無効です")},
         {kUnterminatedBpmBlock(), QStringLiteral("BPM 括弧が閉じられていません")},
@@ -607,6 +611,26 @@ void parseToken(ParseState* state, const QString& token, int lineNumber, int col
     if (const QString fullwidthIssue = detectFullwidthSyntaxIssueMessage(token); !fullwidthIssue.isEmpty()) {
         appendTokenError(state, lineNumber, column, fullwidthIssue, column + token.size() - 1);
         return;
+    }
+
+    if (token.contains(u'f')) {
+        bool inPath = false;
+        bool firework = false;
+        int depth = 0;
+        for (int i = 1; i < token.size(); ++i) {
+            const auto ch = token.at(i);
+            if (ch == u'[') ++depth;
+            else if (ch == u']') --depth;
+            else if (!depth && isSlideShapeChar(ch)) inPath = true;
+            else if (!depth && ch == u'f') {
+                if (inPath || firework) {
+                    appendTokenError(state, lineNumber, column + i, inPath
+                        ? QStringLiteral("Place f on the slide head") : QStringLiteral("Write f only once per note"));
+                    return;
+                }
+                firework = true;
+            }
+        }
     }
 
     if (miacode::alpha::isExtendedSlide(token)) {

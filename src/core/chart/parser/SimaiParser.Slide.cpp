@@ -188,6 +188,7 @@ void parseSlideToken(ParseState* state, const QString& token, int lineNumber, in
     marker.isBreak = marker.headBreak || marker.trackBreak;
     marker.trackMine = trackMine;
     marker.headMine = modifierState.headMine;
+    marker.isFirework = marker.hasHeadStar && modifierState.headFirework;
     marker.headEx = modifierState.headEx;
     marker.slideHeadUsesTapMaterial = modifierState.slideHeadUsesTapMaterial;
     marker.isEx = false;

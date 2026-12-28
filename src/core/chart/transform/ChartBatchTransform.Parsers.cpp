@@ -151,6 +151,9 @@ bool parseNoteTokenParts(const QString& token, NoteTokenParts* parts)
         } else if (ch == QChar('m')) {
             parts->hasMine = true;
             ++i;
+        } else if (ch == u'f' && !parts->hasFirework) {
+            parts->hasFirework = true;
+            ++i;
         } else if (ch == QChar('$')) {
             if (parts->tapUsesStarMaterial) {
                 return false;
@@ -197,6 +200,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
         }
         if (lower != QChar('b')
             && lower != QChar('x')
+            && ch != u'f'
             && ch != QChar('@')
             && ch != QChar('?')
             && ch != QChar('!')
@@ -217,6 +221,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
     const QString prefixModifiers = token.mid(1, prefixLength);
     parts->headBreak = prefixModifiers.contains(QChar('b'));
     parts->headEx = prefixModifiers.contains(QChar('x'));
+    parts->headFirework = prefixModifiers.contains(u'f');
 
     const QString remainder = token.mid(1 + prefixLength);
     if (remainder.isEmpty()) {
@@ -292,6 +297,7 @@ QString buildNoteToken(const NoteTokenParts& parts, bool hasBreak, bool hasEx)
     if (parts.hasMine) {
         token.append(QChar('m'));
     }
+    if (parts.hasFirework) token.append(u'f');
     if (parts.tapUsesStarMaterial) {
         token.append(QChar('$'));
         if (parts.tapStarDouble) {
@@ -323,6 +329,7 @@ QString buildSlideToken(const SlideTokenParts& parts)
     if (parts.headEx) {
         token.append(QChar('x'));
     }
+    if (parts.headFirework) token.append(u'f');
     if (parts.headUsesTapMaterial) {
         token.append(QChar('@'));
     }

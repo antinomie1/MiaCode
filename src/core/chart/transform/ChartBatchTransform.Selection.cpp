@@ -226,17 +226,57 @@ ToggleStats collectExStats(const QString& input)
     return stats;
 }
 
+struct FireworkModifier {
+    int position = -1;
+    bool enabled = false;
+};
+
+// Edit just the head. Rebuilding the entire token could move a body
+// modifier to another branch or modify a letter inside an image path.
+static FireworkModifier fireworkModifier(const QString& token)
+{
+    if (token.isEmpty()) return {};
+    int start = touchPrefixLength(token);
+    if (!start) {
+        if (!isDigitLane(token.front())) return {};
+        start = token.size() > 1 && token.at(1) == u'd' ? 2 : 1;
+    }
+    FireworkModifier result{start, false};
+    for (int i = start; i < token.size(); ++i) {
+        const auto ch = token.at(i);
+        if (ch == u'?' || ch == u'!') return {};
+        if (ch == u'f') {
+            if (result.enabled) return {};
+            result = {i, true};
+        } else if (ch == u'~' || ch == u'[') {
+            const int open = ch == u'~' ? i + 1 : i;
+            if (open >= token.size() || token.at(open) != u'[') return {};
+            const int close = token.indexOf(u']', open + 1);
+            // A borrowed path has no judgment.
+            if (close < 0 || QStringView(token).mid(open + 1, close - open - 1).contains(u'[')) return {};
+            if (ch == u'~' && !result.enabled) result.position = close + 1;
+            i = close;
+        } else if (QStringView(u"-<>^vVPQpqrszwWABCK").contains(ch)) {
+            break;
+        } else if (!QStringView(u"bxhm$@").contains(ch)) {
+            return {};
+        }
+    }
+    return result;
+}
+
 ToggleStats collectFireworkStats(const QString& input)
 {
     ToggleStats stats;
     scanSelectionTokens(input, [&stats](const QString& token) {
-        TouchTokenParts touch;
-        if (parseTouchTokenParts(token, &touch) && touch.valid) {
-            ++stats.eligibleObjects;
-            if (touch.hasFirework) {
-                ++stats.flaggedObjects;
-            }
+        if (isSimpleDigitCluster(token)) {
+            stats.eligibleObjects += token.size();
+            return;
         }
+        const auto modifier = fireworkModifier(token);
+        if (modifier.position < 0) return;
+        ++stats.eligibleObjects;
+        if (modifier.enabled) ++stats.flaggedObjects;
     });
     return stats;
 }
@@ -343,16 +383,20 @@ QString toggleExToken(const QString& token, bool enable, int* changedCount)
 
 QString toggleFireworkToken(const QString& token, bool enable, int* changedCount)
 {
-    if (alpha::isExtendedSlide(token)) return token;
-    TouchTokenParts touch;
-    if (parseTouchTokenParts(token, &touch) && touch.valid) {
-        const QString rebuilt = buildTouchToken(touch, touch.hasBreak, touch.hasEx, enable);
-        if (rebuilt != token && changedCount != nullptr) {
-            *changedCount += 1;
-        }
-        return rebuilt;
+    if (isSimpleDigitCluster(token)) {
+        if (!enable) return token;
+        QStringList expanded;
+        for (QChar lane : token) expanded.append(QString(lane) + u'f');
+        if (changedCount) *changedCount += token.size();
+        return expanded.join(u'/');
     }
-    return token;
+    const auto modifier = fireworkModifier(token);
+    if (modifier.position < 0 || modifier.enabled == enable) return token;
+    QString result = token;
+    if (enable) result.insert(modifier.position, u'f');
+    else result.remove(modifier.position, 1);
+    if (changedCount) ++*changedCount;
+    return result;
 }
 
 QString rotateRandomToken(const QString& token, const std::function<int()>& nextStep, int* changedCount)

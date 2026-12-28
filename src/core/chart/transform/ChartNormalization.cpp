@@ -602,7 +602,7 @@ bool parseSlideTokenParts(const QString& token, SlideTokenParts* parts)
         if (lower == QLatin1Char('h')) {
             return false;
         }
-        if (ch == QLatin1Char('@') || ch == QLatin1Char('?') || ch == QLatin1Char('!')) {
+        if (ch == QLatin1Char('@') || ch == QLatin1Char('?') || ch == QLatin1Char('!') || ch == u'f') {
             parts->headExtraModifiers.append(ch);
             ++prefixLength;
             continue;

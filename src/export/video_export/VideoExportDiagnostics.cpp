@@ -14,6 +14,7 @@
 #include "core/video/LayoutRingConfig.h"
 #include "audio/PreviewAudioMixConfig.h"
 #include "core/video/PreviewGameplayConfig.h"
+#include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/PreviewSceneGeometry.h"
 #include "core/scene/PreviewSfxTimeline.h"
 #include "preview/runtime/PreviewSceneAssetLoader.h"
@@ -469,6 +470,12 @@ FrameLayerActivityStats estimateFrameLayerActivity(
 {
     FrameLayerActivityStats stats;
     for (const TimelineNoteMarker& marker : markers) {
+        if (const auto trigger = miacode::preview::scene::fireworkTriggerSecond(marker)) {
+            const double elapsed = playheadSecond - *trigger;
+            if (elapsed >= 0.0 && elapsed <= kDiagJudgeEffectFireworkDurationSeconds) {
+                ++stats.judgeFireworkVisible;
+            }
+        }
         if (marker.type == QLatin1String("tap")) {
             const double delta = playheadSecond - marker.second;
             const DiagTapApproachSample approach = diagSampleTapApproach(delta);
@@ -538,12 +545,6 @@ FrameLayerActivityStats estimateFrameLayerActivity(
             }
             if (delta >= 0.0 && delta <= kDiagJudgeEffectTouchDurationSeconds) {
                 ++stats.judgeTouchVisible;
-            }
-            if (marker.isFirework) {
-                const double fireworkElapsed = delta - kDiagJudgeEffectFireworkTouchTriggerDelaySeconds;
-                if (fireworkElapsed >= 0.0 && fireworkElapsed <= kDiagJudgeEffectFireworkDurationSeconds) {
-                    ++stats.judgeFireworkVisible;
-                }
             }
             continue;
         }

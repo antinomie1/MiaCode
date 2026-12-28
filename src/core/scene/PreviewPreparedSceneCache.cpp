@@ -4,6 +4,7 @@
 #include "common/DebugLog.h"
 #include "common/DebugOptions.h"
 #include "core/video/PreviewGameplayConfig.h"
+#include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/PreviewJudgeOverlayShared.h"
 #include "core/scene/PreviewMarkerDrawOrder.h"
 #include "core/scene/PreviewMaimuriDxJudgeLayerState.h"
@@ -301,6 +302,11 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
             markerIndexByKey.insert(slideHeadEventKey(marker), markerIndex);
         }
 
+        if (const auto trigger = fireworkTriggerSecond(marker)) {
+            appendPreparedMarkerEntry(&judgeFireworkLayer_, markerIndex, *trigger,
+                *trigger + miacode::preview_gameplay::kFireworkMaxDurationSeconds);
+        }
+
         const QString type = marker.type.toLower();
         const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
         const PreviewSlideTrackTiming trackTiming = alphaTrackTiming(state, marker);
@@ -403,16 +409,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second,
                 marker.second + miacode::preview_gameplay::kJudgeEffectTouchDurationSeconds
             );
-            if (marker.isFirework) {
-                appendPreparedMarkerEntry(
-                    &judgeFireworkLayer_,
-                    markerIndex,
-                    marker.second + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds,
-                    marker.second
-                        + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds
-                        + miacode::preview_gameplay::kFireworkMaxDurationSeconds
-                );
-            }
             continue;
         }
 
@@ -429,14 +425,6 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 marker.second,
                 qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
             );
-            if (marker.isFirework) {
-                appendPreparedMarkerEntry(
-                    &judgeFireworkLayer_,
-                    markerIndex,
-                    qMax(marker.second, marker.endSecond),
-                    qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kFireworkMaxDurationSeconds
-                );
-            }
             continue;
         }
     }

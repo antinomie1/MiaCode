@@ -1,5 +1,6 @@
 #include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaFilterTimeline.h"
+#include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewFrameState.h"
 #include "core/analysis/MuriAnalyzer.h"
@@ -155,6 +156,17 @@ int main(int argc, char** argv)
                    SimaiParser::validateSyntax(mirrored).ok, "D lane reflection: " + mirrored);
         expect(!SimaiParser::validateSyntax(QStringLiteral("(120){4}2dd,E")).ok,
                "only one d immediately after the key is legal");
+    }
+    {
+        using miacode::preview::scene::fireworkTriggerSecond;
+        const auto chart = QStringLiteral("(120){4}1f,3hf[4:1],5f-7[8:1],E");
+        const auto parsed = SimaiParser::validateSyntax(chart);
+        expect(parsed.ok && parsed.noteMarkers.size() == 3
+                   && fireworkTriggerSecond(parsed.noteMarkers[0]) == 0.
+                   && fireworkTriggerSecond(parsed.noteMarkers[1]) == 1.
+                   && fireworkTriggerSecond(parsed.noteMarkers[2]) == 1., "firework triggers");
+        const auto bad = SimaiParser::validateSyntax(QStringLiteral("(120){4}1ff,1-5f[4:1],E"));
+        expect(bad.errors.size() == 2, "reject duplicate and misplaced fireworks");
     }
     return failures ? 1 : 0;
 }

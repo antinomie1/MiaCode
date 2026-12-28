@@ -159,6 +159,12 @@ inline double noteBodyEndSecond(
     return visualEnd;
 }
 
+inline double noteFireworkSecond(const Note& note, double startSecond, double endSecond)
+{
+    if (note.kind == NoteKind::Hold || note.kind == NoteKind::TouchHold) return qMax(startSecond, endSecond);
+    return startSecond;
+}
+
 inline double noteExportVisualEndSecond(
     const Line& line,
     const Note& note,
@@ -180,11 +186,8 @@ inline double noteExportVisualEndSecond(
     } else if (note.kind == NoteKind::TouchHold) {
         visualEnd = qMax(visualEnd, endSecond + miacode::preview_gameplay::kJudgeEffectDurationSeconds);
     }
-    if (flagSet(note, IsFirework)
-        && (note.kind == NoteKind::Touch || note.kind == NoteKind::TouchHold)) {
-        const double triggerSecond = (note.kind == NoteKind::TouchHold && endSecond > startSecond)
-            ? endSecond
-            : startSecond;
+    if (flagSet(note, IsFirework)) {
+        const double triggerSecond = noteFireworkSecond(note, startSecond, endSecond);
         visualEnd = qMax(visualEnd, triggerSecond + kFireworkDuration);
     }
     return visualEnd;
@@ -208,11 +211,8 @@ inline double lineVisualEndSecond(const Line& line, bool includeSlideTracks)
             && (note.kind == NoteKind::Slide || note.kind == NoteKind::Wifi)) {
             visualEnd = qMax(visualEnd, endSecond);
         }
-        if (flagSet(note, IsFirework)
-            && (note.kind == NoteKind::Touch || note.kind == NoteKind::TouchHold)) {
-            const double triggerSecond = (note.kind == NoteKind::TouchHold && endSecond > startSecond)
-                ? endSecond
-                : startSecond;
+        if (flagSet(note, IsFirework)) {
+            const double triggerSecond = noteFireworkSecond(note, startSecond, endSecond);
             visualEnd = qMax(visualEnd, triggerSecond + kFireworkDuration);
         }
     }

@@ -361,6 +361,15 @@ inline void buildTimeline(
         // same type-based SFX as ordinary notes.
         const double answerCompensationSeconds =
             miacode::preview_sfx_timing::answerPreTriggerChartSeconds(playbackRate);
+        // TapDrop also owns the star head. A ring Hold fires the visual
+        // at release but does not request a Hanabi sound (HoldDrop).
+        if (marker.isFirework && !marker.fakeHead
+            && ((type == u"tap" && !marker.isMine)
+                || (slideLike && marker.hasHeadStar && !marker.headMine))) {
+            addEvent(
+                qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(marker.second, normalizedTimingSettings, playbackRate)),
+                QStringLiteral("firework"));
+        }
         if (type == QLatin1String("tap")) {
             addEvent(
                 adjustedAnswerSecond(marker.second, playbackRate, normalizedTimingSettings),

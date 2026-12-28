@@ -315,8 +315,6 @@ constexpr double kDiagTouchDurationSeconds = miacode::preview_gameplay::kTouchDu
 constexpr double kDiagSlideTrackAppearLeadInSeconds = miacode::preview_gameplay::kSlideTrackAppearLeadInSeconds;
 constexpr double kDiagJudgeEffectDurationSeconds = miacode::preview_gameplay::kJudgeEffectDurationSeconds;
 constexpr double kDiagJudgeEffectTouchDurationSeconds = miacode::preview_gameplay::kJudgeEffectTouchDurationSeconds;
-constexpr double kDiagJudgeEffectFireworkTouchTriggerDelaySeconds =
-    miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds;
 constexpr double kDiagJudgeEffectFireworkDurationSeconds = miacode::preview_gameplay::kFireworkMaxDurationSeconds;
 constexpr double kDiagLogicalCanvasSize = miacode::preview_gameplay::kLogicalCanvasSize;
 constexpr double kDiagLogicalCanvasCenter = kDiagLogicalCanvasSize / 2.0;

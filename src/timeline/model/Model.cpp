@@ -144,7 +144,8 @@ void Model::projectExtendedNotes(const SimaiParseResult& parsed, double firstSec
             : m.type == u"touch_hold" ? NoteKind::TouchHold : m.type == u"touch" ? NoteKind::Touch
             : m.type == u"hold" ? NoteKind::Hold : NoteKind::Tap;
         note.flags = (m.hasHeadStar ? HasHeadStar : 0) | (m.isEach ? IsEach : 0)
-            | (m.isBreak ? IsBreak : 0) | (m.isEx ? IsEx : 0) | (m.isFirework ? IsFirework : 0)
+            | (m.isBreak ? IsBreak : 0) | (m.isEx ? IsEx : 0) | (m.isFirework && !m.fakeHead && !m.headMine
+                && (!m.isMine || note.kind == NoteKind::Touch || note.kind == NoteKind::TouchHold) ? IsFirework : 0)
             | (m.slideEach ? SlideEach : 0) | (m.sameHeadSlide ? SameHeadSlide : 0)
             | (m.headEach ? HeadEach : 0) | (m.headBreak ? HeadBreak : 0) | (m.headEx ? HeadEx : 0)
             | (m.trackBreak ? TrackBreak : 0) | (m.tapUsesStarMaterial ? TapUsesStarMaterial : 0)

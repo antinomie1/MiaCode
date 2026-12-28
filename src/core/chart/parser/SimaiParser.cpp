@@ -96,6 +96,7 @@ struct TapModifierState {
     bool hasEx = false;
     bool hasHold = false;
     bool hasMine = false;
+    bool hasFirework = false;
     bool tapUsesStarMaterial = false;
     bool tapStarDouble = false;
 };
@@ -105,6 +106,7 @@ struct SlideHeadModifierState {
     bool headBreak = false;
     bool headEx = false;
     bool headMine = false;
+    bool headFirework = false;
     bool slideHeadUsesTapMaterial = false;
     SlideHeadlessMode headlessMode = SlideHeadlessMode::None;
 };
@@ -190,6 +192,12 @@ bool parseTapModifierSequence(
                 ++i;
                 continue;
             }
+            if (ch == u'f') {
+                if (state->hasFirework) return false;
+                state->hasFirework = true;
+                ++i;
+                continue;
+            }
             if (ch == QChar('$')) {
                 if (state->tapUsesStarMaterial) {
                     return false;
@@ -247,6 +255,9 @@ bool parseSlideHeadModifierPrefix(const QString& token, int* modifierCount, Slid
                 return false;
             }
             state->headMine = true;
+        } else if (ch == u'f') {
+            if (state->headFirework) return false;
+            state->headFirework = true;
         } else if (ch == QChar('@')) {
             if (state->slideHeadUsesTapMaterial) {
                 return false;
@@ -285,6 +296,7 @@ bool slideCoreHasDisallowedModifiers(const QString& core)
         const QChar lower = ch.toLower();
         if (lower == QChar('x')
             || lower == QChar('h')
+            || ch == u'f'
             || ch == QChar('@')
             || ch == QChar('?')
             || ch == QChar('!')
@@ -1475,6 +1487,7 @@ QString normalizedSlideLookupKey(const QString& token)
         if (ch == QChar('b')
             || ch == QChar('x')
             || ch == QChar('h')
+            || ch == u'f'
             || ch == QChar('@')
             || ch == QChar('?')
             || ch == QChar('!')) {

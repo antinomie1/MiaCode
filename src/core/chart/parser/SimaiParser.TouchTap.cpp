@@ -159,6 +159,7 @@ void parseTapOrHoldToken(ParseState* state, const QString& token, int lineNumber
     marker.isBreak = modifierState.hasBreak;
     marker.isEx = modifierState.hasEx;
     marker.isMine = modifierState.hasMine;
+    marker.isFirework = modifierState.hasFirework;
 
     if (!hasHold && hasOpenBracket) {
         appendTokenError(state, lineNumber, column, QString("Invalid hold duration: %1").arg(token));
