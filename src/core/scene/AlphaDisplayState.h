@@ -22,7 +22,10 @@ struct AlphaDisplayFrame {
     QColor lineColor = Qt::white;
     bool expanded = false;
     double expandDegrees = 0;
-    double judgeTextOpacity = 1;
+    double tapJudgeOpacity = 1;
+    double touchJudgeOpacity = 1;
+    double breakJudgeOpacity = 1;
+    double slideJudgeOpacity = 1;
     double judgeInfoOpacity = 0;
     double comboInfoOpacity = 0;
     double centerOpacity = 0;

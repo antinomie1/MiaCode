@@ -23,7 +23,8 @@ float smoothStep01(float t)
 void main()
 {
     vec2 stageCenter = stageRect.xy + stageRect.zw * 0.5;
-    float shortSide = min(max(geometryParams.x, 1.0), max(geometryParams.y, 1.0));
+    float shortSide = max(geometryParams.x, 1.0);
+    bool deferOuter = geometryParams.y > 0.5;
     float layoutSquareSide = max(1.0, shortSide * geometryParams.z);
     float outerRadius = max(1.0, layoutSquareSide * 0.5);
     float radius = distance(vPosition, stageCenter);
@@ -48,6 +49,12 @@ void main()
         radius
     );
     float alpha = mix(outerDarkAlpha, innerAlpha, circleCoverage);
+    if (deferOuter) {
+        // The later pass covers the outside only. Undo its contribution at
+        // the antialiased edge, preserving the original brightness gradient.
+        float outside = (1.0 - circleCoverage) * outerDarkAlpha;
+        alpha = circleCoverage * innerAlpha / max(1.0 - outside, 0.000001);
+    }
 
     alpha *= qt_Opacity;
     if (alpha <= 0.0) {

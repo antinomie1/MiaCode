@@ -36,8 +36,9 @@ QSGNode* PreviewQuickMaimuriDxJudgeLayer::updateNode(
         ),
         group
     );
-    if (state.alphaDisplay && group == miacode::preview::scene::SlideJudgeRenderGroup::JudgeTextOnly) {
-        for (auto& sprite : sprites) sprite.opacity *= state.alphaDisplay->judgeTextOpacity;
+    if (state.alphaDisplay) {
+        // MaimuriDx shows all its results with a single visibility setting.
+        for (auto& sprite : sprites) sprite.opacity *= state.alphaDisplay->tapJudgeOpacity;
     }
     return buildPreviewSpriteNodeTree(
         oldNode,

@@ -33,6 +33,9 @@ private:
     double second_ = 0;
 };
 
+// Implemented next to the shared stage dim material.
+QSGNode* updateAlphaOuterCover(QSGNode* old, const scene::PreviewFrameState& state, QSize size,
+                               QPointF offset, double zoom);
 QSGNode* updateAlphaOutline(QSGNode* old, const scene::PreviewFrameState& state, QSize size,
                             PreviewTextureRepository* textures);
 QSGNode* updateAlphaText(QSGNode* old, const scene::PreviewFrameState& state, QSize size,

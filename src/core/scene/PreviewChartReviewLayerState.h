@@ -8,6 +8,7 @@ namespace miacode::preview::scene {
 
 enum class PreviewChartReviewPreparedKind {
     SimpleNormal,
+    SimpleTouch,
     SimpleBreak,
     StraightLeft,
     StraightRight,

@@ -113,9 +113,10 @@ void applyAlphaDisplay(PreviewFrameState& state, bool includeCaptions)
     Track line(1), area(0), red(1), green(1), blue(1), alpha(1);
     Track judgeInfo(0), comboInfo(0);
     auto& judge = state.muriRenderOptions;
-    const bool initialJudgeText = judge.showChartReviewTapJudgeOverlay || judge.showChartReviewBreakJudgeOverlay
-        || judge.showChartReviewTouchJudgeOverlay || judge.renderMode == RenderMode::MaimuriDxStyle;
-    Track judgeText(initialJudgeText ? 1 : 0);
+    // SHOWJUDGETEXT covers both note labels and the Slide / WiFi "Just"
+    // result. MiaCode has independent switches, so an interrupted fade or
+    // Default should preserve each label's own initial visibility.
+    Track initiallyOn(1), initiallyOff(0);
     const auto defaultCenter = nativeMode(state.render.centerDisplayMode);
     Track center(defaultCenter.isEmpty() ? 0 : 1);
     QString activeCenter = defaultCenter;
@@ -152,7 +153,8 @@ void applyAlphaDisplay(PreviewFrameState& state, bool includeCaptions)
             if (e.name == u"SHOWJUDGEINFO") judgeInfo.set(e, value);
             else if (e.name == u"SHOWCOMBOINFO") comboInfo.set(e, value);
             else if (e.name == u"SHOWJUDGETEXT") {
-                judgeText.set(e, value);
+                initiallyOn.set(e, value);
+                initiallyOff.set(e, value);
                 judgeCommand = &e;
             }
             break;
@@ -176,11 +178,16 @@ void applyAlphaDisplay(PreviewFrameState& state, bool includeCaptions)
     frame->judgeInfoOpacity = judgeInfo.at(now);
     frame->comboInfoOpacity = comboInfo.at(now);
     if (judgeCommand && (!judgeCommand->reset || now < judgeCommand->second + judgeCommand->curve.duration)) {
-        frame->judgeTextOpacity = judgeText.at(now);
-        const bool visible = frame->judgeTextOpacity > .001;
-        judge.showChartReviewTapJudgeOverlay = visible;
-        judge.showChartReviewTouchJudgeOverlay = visible;
-        judge.showChartReviewBreakJudgeOverlay = visible;
+        const auto opacity = [&](bool& enabled) {
+            if (judge.renderMode == RenderMode::MaimuriDxStyle) return initiallyOn.at(now);
+            const auto amount = (enabled ? initiallyOn : initiallyOff).at(now);
+            enabled = amount > .001;
+            return amount;
+        };
+        frame->tapJudgeOpacity = opacity(judge.showChartReviewTapJudgeOverlay);
+        frame->touchJudgeOpacity = opacity(judge.showChartReviewTouchJudgeOverlay);
+        frame->breakJudgeOpacity = opacity(judge.showChartReviewBreakJudgeOverlay);
+        frame->slideJudgeOpacity = opacity(judge.showChartReviewSlideJudgeOverlay);
     }
     if (comboCommand && (!comboCommand->reset || now < comboCommand->second + comboCommand->curve.duration)) {
         state.render.centerDisplayMode = Mode::Off;

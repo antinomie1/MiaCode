@@ -1514,8 +1514,24 @@ QSGNode* PreviewQuickSceneRoot::updatePaintNode(QSGNode* oldNode, UpdatePaintNod
         maimuriDxJudgeCursor_.activePreparedIndices.size()
     );
     const int firstHudSlot = slotIndex;
-    updateLayerSlot(layerSlotAt(root, slotIndex++), alphaHud, [&](QSGNode* oldChild) {
-        return miacode::preview::updateAlphaText(oldChild, *state, renderSize, window(), false);
+    // The export stage is a separate background-only root. Apply its
+    // outer cover once in the foreground root, just as in live preview.
+    const bool outerCover = !state->alphaEvents.isEmpty() && filterSource_
+        && miacode::preview::scene::previewRenderLayerEnabled(layerFlags_, miacode::preview::scene::BackdropLayer);
+    updateLayerSlot(layerSlotAt(root, slotIndex++), alphaHud || outerCover, [&](QSGNode* oldChild) {
+        auto* overlays = oldChild;
+        if (!overlays) {
+            overlays = new QSGNode;
+            overlays->appendChildNode(new QSGNode);
+            overlays->appendChildNode(new QSGNode);
+        }
+        updateLayerSlot(overlays->firstChild(), outerCover, [&](QSGNode* old) {
+            return miacode::preview::updateAlphaOuterCover(old, *state, renderSize, apertureOffset_, filterFrame_.zoom);
+        });
+        updateLayerSlot(overlays->lastChild(), alphaHud, [&](QSGNode* old) {
+            return miacode::preview::updateAlphaText(old, *state, renderSize, window(), false);
+        });
+        return overlays;
     });
     root->transformChart(filterFrame_, renderSize, centerSlot, backdropSlot, firstHudSlot);
     root->renderedFrame = frameKey;

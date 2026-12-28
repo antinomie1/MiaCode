@@ -3,6 +3,7 @@
 #include "core/video/PreviewVideoGeometryConfig.h"
 #include "preview/quick_scene/PreviewTextureRepository.h"
 #include "preview/quick_scene/PreviewAlphaOverlayNode.h"
+#include "preview/quick_scene/PreviewAlphaDisplayLayer.h"
 #include "core/scene/PreviewSceneGeometry.h"
 
 #include <QColor>
@@ -47,6 +48,7 @@ struct StageDimParams {
     float layoutSquareScale = 1.0f;
     float ringRatio = 1.0f;
     float smoothBrightness = 0.0f;
+    bool deferOuter = false;
 };
 
 constexpr int kStageDimUniformBufferSize = 112;
@@ -134,8 +136,8 @@ bool StageBackgroundDimMaterialShader::updateUniformData(
         static_cast<float>(params.stageRect.height()),
     };
     const float geometryValues[4] = {
-        static_cast<float>(params.renderSize.width()),
-        static_cast<float>(params.renderSize.height()),
+        static_cast<float>(qMin(params.renderSize.width(), params.renderSize.height())),
+        params.deferOuter ? 1.0f : 0.0f,
         params.layoutSquareScale,
         params.ringRatio,
     };
@@ -376,6 +378,32 @@ void removeDimNode(StageBackgroundRootNode* root)
 
 }  // namespace
 
+// BGManager's outside cover also dims notes that travel beyond the
+// aperture. It lies below the score panels and above the note layers.
+QSGNode* miacode::preview::updateAlphaOuterCover(QSGNode* old, const scene::PreviewFrameState& state,
+                                                 QSize size, QPointF offset, double zoom)
+{
+    const double amount = qBound(0.0, 1.0 - state.render.backgroundBrightnessOuter, 1.0);
+    if (amount <= 1e-6) return nullptr;
+    auto* dim = old ? static_cast<StageBackgroundDimNode*>(old) : new StageBackgroundDimNode;
+    StageDimParams params;
+    params.stageRect = scene::stageRectForSize(size);
+    params.renderSize = size;
+    params.outerDarkAlpha = static_cast<float>(amount);
+    params.layoutSquareScale = static_cast<float>(
+        preview_video::normalizedLayoutSquareScale(state.render.layoutSquareScale));
+    dim->updateNode(size, params);
+    // The HUD transform moves the aperture. Keep its black surround
+    // covering the viewport even when MOVE or a zoom-out exposes an edge.
+    if (!offset.isNull() || zoom < 1.) {
+        const auto extent = QSizeF(size) / qBound(.1, zoom, 1.);
+        QRectF viewport(QPointF(), extent);
+        viewport.moveCenter(params.stageRect.center() - offset);
+        QSGGeometry::updateRectGeometry(dim->geometry(), viewport);
+    }
+    return dim;
+}
+
 QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
     QSGNode* oldNode,
     const miacode::preview::scene::PreviewFrameState& state,
@@ -400,7 +428,7 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
     const QImage mediaImage = usesExternalMedia ? QImage() : media.image;
     const bool hasMedia = !mediaImage.isNull();
     // Cut-ins cover both the internal export image and the external preview
-    // video. Dim the composite exactly once, before drawing the note layers.
+    // video. Alpha's inner cover goes here and the outer follows the notes.
     if (!root->overlay && !state.alphaEvents.isEmpty()) {
         root->overlay = new PreviewAlphaOverlayNode();
         if (root->dimNode) root->insertChildNodeBefore(root->overlay, root->dimNode);
@@ -413,7 +441,8 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
     const double innerBrightness = hasVisibleStageMedia
         ? state.render.backgroundBrightnessInner
         : miacode::preview_video::kInactiveBackgroundBrightnessInner;
-    const double outerDarkAlpha = hasVisibleStageMedia
+    const bool deferOuter = !state.alphaEvents.isEmpty();
+    const double outerDarkAlpha = (hasVisibleStageMedia || deferOuter)
         ? qBound(0.0, 1.0 - state.render.backgroundBrightnessOuter, 1.0)
         : 0.0;
     const double innerDarkAlpha = qBound(0.0, 1.0 - innerBrightness, 1.0);
@@ -511,12 +540,13 @@ QSGNode* PreviewQuickStageBackgroundLayer::updateNode(
         removeInnerCircleMediaNode(root);
     }
 
-    if (outerDarkAlpha > 1e-6 || innerDarkAlpha > 1e-6) {
+    if (innerDarkAlpha > 1e-6 || (outerDarkAlpha > 1e-6 && (!deferOuter || state.render.smoothBrightness))) {
         QElapsedTimer dimUpdateTimer;
         dimUpdateTimer.start();
         auto* dimNode = ensureDimNode(root);
         StageDimParams params;
         params.stageRect = stageRect.translated(apertureOffset);
+        params.deferOuter = deferOuter;
         params.renderSize = renderSize;
         params.outerDarkAlpha = static_cast<float>(outerDarkAlpha);
         params.innerDarkAlpha = static_cast<float>(innerDarkAlpha);

@@ -1,5 +1,6 @@
 #include "core/scene/PreviewChartReviewLayerState.h"
 
+#include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaVisual.h"
 #include "core/scene/PreviewOpacityCurves.h"
 
@@ -61,6 +62,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                 }
             }
             if (marker.noiseJudgment && (event.kind == PreviewChartReviewPreparedKind::SimpleNormal
+                || event.kind == PreviewChartReviewPreparedKind::SimpleTouch
                 || event.kind == PreviewChartReviewPreparedKind::SimpleBreak)) {
                 event.grade = marker.noiseJudgment->grade;
                 event.miss = alpha::noiseMiss(marker);
@@ -109,7 +111,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             PreviewChartReviewPreparedEvent event;
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
-                : PreviewChartReviewPreparedKind::SimpleNormal;
+                : PreviewChartReviewPreparedKind::SimpleTouch;
             event.second = alpha::keyJudgeSecond(marker);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
                 appendReview(event);
@@ -126,7 +128,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             PreviewChartReviewPreparedEvent event;
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
-                : PreviewChartReviewPreparedKind::SimpleNormal;
+                : PreviewChartReviewPreparedKind::SimpleTouch;
             event.second = alpha::holdJudgeSecond(marker);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
                 appendReview(event);
@@ -232,6 +234,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
     for (const PreviewChartReviewPreparedEvent& event : events) {
         const bool isJudgeText =
             event.kind == PreviewChartReviewPreparedKind::SimpleNormal
+            || event.kind == PreviewChartReviewPreparedKind::SimpleTouch
             || event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
         if ((group == SlideJudgeRenderGroup::JudgeTextOnly && !isJudgeText)
             || (group == SlideJudgeRenderGroup::SlideShapeOnly && isJudgeText)) {
@@ -251,6 +254,7 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
         const auto& slideArt = event.miss ? state.judgeOverlay.miss : state.judgeOverlay.neutral;
         switch (event.kind) {
         case PreviewChartReviewPreparedKind::SimpleNormal:
+        case PreviewChartReviewPreparedKind::SimpleTouch:
         case PreviewChartReviewPreparedKind::SimpleBreak: {
             const bool isBreak = !event.miss && event.grade == alpha::NoiseGrade::Critical
                 && event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
@@ -362,6 +366,13 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
             break;
         }
 
+        if (state.alphaDisplay) {
+            const auto& display = *state.alphaDisplay;
+            alpha *= !isJudgeText ? display.slideJudgeOpacity
+                : event.kind == PreviewChartReviewPreparedKind::SimpleTouch ? display.touchJudgeOpacity
+                : event.kind == PreviewChartReviewPreparedKind::SimpleBreak ? display.breakJudgeOpacity
+                : display.tapJudgeOpacity;
+        }
         const PreviewSpriteDescriptor sprite =
             buildJudgeOverlaySpriteDescriptor(image, sourceRect, event.placement, alpha, playfieldRect, simpleScale);
         if (sprite.image != nullptr) {

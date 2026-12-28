@@ -1,6 +1,7 @@
 #include "core/scene/AlphaDisplayState.h"
 #include "core/scene/AlphaFilterTimeline.h"
 #include "core/scene/AlphaOverlayTimeline.h"
+#include "core/scene/PreviewChartReviewLayerState.h"
 #include "core/scene/PreviewFireworkTiming.h"
 #include "core/scene/AlphaNoiseLayerState.h"
 #include "core/scene/AlphaVisual.h"
@@ -34,6 +35,15 @@ int main(int argc, char** argv)
     miacode::preview::scene::PreviewProgressStatsCache stats;
     QVector<Event> sfx;
     QVector<TouchholdSpan> holds;
+    {
+        using namespace miacode::preview::scene;
+        const auto chart = SimaiParser::validateSyntax(QStringLiteral("(120){4}XB1[4:2]/B1,E"));
+        const auto labels = buildPreviewChartReviewPreparedEvents(chart.noteMarkers, false, false, false, true);
+        expect(chart.ok && labels.size() == 1 && labels.front().miss
+               && labels.front().kind == PreviewChartReviewPreparedKind::SimpleTouch,
+               "SHOWJUDGETEXT must preserve the grade of a blocked Touch");
+    }
+
     const auto fake = SimaiParser::validateSyntax(QStringLiteral(
         "(120){4}<FAKE*True>1/1/1/2h[4:1]/Chf[4:1]/3-7[4:1]/4w8[4:1],E"));
     expect(fake.ok && fake.noteMarkers.size() == 7, "FAKE must leave visual notes intact");
@@ -176,6 +186,34 @@ int main(int argc, char** argv)
                "default restores the editor's statistics from an interrupted fade");
         hud.playheadSeconds = .5;
         expect(qAbs(alphaObjectStatsOpacity(hud) - .5) < 1e-6, "seek during native statistics fade");
+        const auto judgeEvents = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){4}<SHOWJUDGETEXT*(False,1)>,<SHOWJUDGETEXT*(True,1)>,"
+            "<SHOWJUDGETEXT*(Default,4:1)>,E")).alphaEvents;
+        const auto labels = [&](double time, RenderMode mode = RenderMode::Native) {
+            PreviewFrameState frame;
+            frame.alphaEvents = judgeEvents;
+            frame.muriRenderOptions.renderMode = mode;
+            frame.muriRenderOptions.showChartReviewTouchJudgeOverlay = true;
+            frame.muriRenderOptions.showChartReviewSlideJudgeOverlay = true;
+            frame.muriRenderOptions.showChartReviewTapJudgeOverlay = false;
+            frame.muriRenderOptions.showChartReviewBreakJudgeOverlay = false;
+            frame.playheadSeconds = time;
+            applyAlphaDisplay(frame);
+            return frame;
+        };
+        const auto restored = labels(1.6).muriRenderOptions;
+        expect(restored.showChartReviewSlideJudgeOverlay && restored.showChartReviewTouchJudgeOverlay
+               && !restored.showChartReviewTapJudgeOverlay && !restored.showChartReviewBreakJudgeOverlay,
+               "Default restores individual judge visibility");
+        const auto onReturn = labels(1.25).alphaDisplay;
+        const auto onHide = labels(.25).alphaDisplay;
+        const auto dx = labels(.25, RenderMode::MaimuriDxStyle).alphaDisplay;
+        expect(onReturn && onHide && dx
+               && onReturn->slideJudgeOpacity == .875 && onReturn->touchJudgeOpacity == .875
+               && onReturn->breakJudgeOpacity == .25 && onReturn->tapJudgeOpacity == .25
+               && onHide->slideJudgeOpacity == .75 && onHide->tapJudgeOpacity == 0
+               && dx->tapJudgeOpacity == .75 && dx->slideJudgeOpacity == .75,
+               "SHOWJUDGETEXT includes slide results without flashing hidden labels during fades");
         const auto early = displayAt(.2).alphaDisplay;
         expect(early && early->captions.size() == 2 && early->captions[0].subtitle.text == u"a\u0301"
                && display && display->captions.size() == 1, "subtitle channels and grapheme boundaries");
