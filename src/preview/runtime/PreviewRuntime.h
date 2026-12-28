@@ -203,6 +203,7 @@ public:
     void setTouchFlowSpeed(double flowSpeed);
     void setNoteFlowSpeed(double flowSpeed);
     void setSlideEarlierSecondAndTextOnTop(bool enabled);
+    void setSlideShrinkAnimation(bool enabled);
     void setTapJudgeTextDistance(PreviewTapJudgeTextDistance distance);
     void setJudgeEffectStyle(PreviewJudgeEffectStyle style);
     void setHoveredTouchPad(const QString& pad);

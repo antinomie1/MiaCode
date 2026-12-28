@@ -10,7 +10,7 @@ namespace miacode {
 
 // The preview's appearance settings, with an owner that is not a window.
 //
-// These eight values decide how both the on-screen preview and the exported
+// These values decide how both the on-screen preview and the exported
 // video are drawn, so three callers need them: the preview settings page, the
 // export page, and the export task builder. Until now all three reached
 // MainWindow's private members through `friend` access, and ExportSession
@@ -36,6 +36,7 @@ public:
         PreviewOutlineVariant outlineVariant = PreviewOutlineVariant::Line;
         bool slideEarlierSecondAndTextOnTop =
             miacode::preview_gameplay::kPreviewSlideEarlierSecondAndTextOnTop;
+        bool slideShrinkAnimation = miacode::preview_gameplay::kDefaultSlideShrinkAnimation;
         PreviewTapJudgeTextDistance tapJudgeTextDistance = PreviewTapJudgeTextDistance::Inner;
         miacode::preview_gameplay::CenterDisplayMode centerDisplayMode =
             miacode::preview_gameplay::kDefaultCenterDisplayMode;
@@ -55,6 +56,7 @@ public:
     {
         return values_.slideEarlierSecondAndTextOnTop;
     }
+    bool slideShrinkAnimation() const { return values_.slideShrinkAnimation; }
     PreviewTapJudgeTextDistance tapJudgeTextDistance() const
     {
         return values_.tapJudgeTextDistance;
@@ -72,6 +74,7 @@ public:
     bool setJudgeEffectStyle(PreviewJudgeEffectStyle value);
     bool setOutlineVariant(PreviewOutlineVariant value);
     bool setSlideEarlierSecondAndTextOnTop(bool value);
+    bool setSlideShrinkAnimation(bool value);
     bool setTapJudgeTextDistance(PreviewTapJudgeTextDistance value);
     bool setCenterDisplayMode(miacode::preview_gameplay::CenterDisplayMode value);
     bool setIntroSoundFileName(const QString& value);

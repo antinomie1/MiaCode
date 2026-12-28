@@ -270,6 +270,7 @@ void Session::finishFrameBootstrap(const std::function<void(const QString&)>& lo
         scene_->setTapFlowSpeed(previewTapFlowSpeed_);
         scene_->setTouchFlowSpeed(previewTouchFlowSpeed_);
         scene_->setSlideEarlierSecondAndTextOnTop(previewSlideEarlierSecondAndTextOnTop_);
+        scene_->setSlideShrinkAnimation(previewSlideShrinkAnimation_);
         scene_->setTapJudgeTextDistance(previewTapJudgeTextDistance_);
         scene_->setJudgeEffectStyle(previewJudgeEffectStyle_);
         scene_->setShowDebugInfo(previewShowDebugInfo_);

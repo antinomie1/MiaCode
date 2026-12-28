@@ -2133,6 +2133,10 @@ Failed: %2</source>
         <source>Point</source>
         <translation>点</translation>
     </message>
+    <message id="dialog.render_settings.gameplay.slide_shrink_animation">
+        <source>Shrink traced slide arrows</source>
+        <translation>スライド矢印の縮小アニメーション</translation>
+    </message>
     <message id="dialog.render_settings.gameplay.slide_stack_order">
         <source>Slide Stack Order</source>
         <translation>slide の重なり順</translation>

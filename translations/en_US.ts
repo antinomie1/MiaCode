@@ -2133,6 +2133,10 @@ Failed: %2</translation>
         <source>Point</source>
         <translation>Point</translation>
     </message>
+    <message id="dialog.render_settings.gameplay.slide_shrink_animation">
+        <source>Shrink traced slide arrows</source>
+        <translation>Shrink traced slide arrows</translation>
+    </message>
     <message id="dialog.render_settings.gameplay.slide_stack_order">
         <source>Slide Stack Order</source>
         <translation>Slide Stack Order</translation>

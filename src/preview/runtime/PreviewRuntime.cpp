@@ -941,6 +941,13 @@ void PreviewRuntime::setSlideEarlierSecondAndTextOnTop(bool enabled)
     update();
 }
 
+void PreviewRuntime::setSlideShrinkAnimation(bool enabled)
+{
+    if (frameState_.render.slideShrinkAnimation == enabled) return;
+    frameState_.render.slideShrinkAnimation = enabled;
+    update();
+}
+
 void PreviewRuntime::setTapJudgeTextDistance(PreviewTapJudgeTextDistance distance)
 {
     frameState_.render.tapJudgeTextDistance = distance;

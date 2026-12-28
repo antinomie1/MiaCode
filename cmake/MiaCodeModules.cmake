@@ -273,6 +273,7 @@ miacode_add_module(miacode_scene
         src/core/scene/PreviewTrackLayerState.h
         src/core/scene/PreviewTrackShared.cpp
         src/core/scene/PreviewTrackShared.h
+        src/core/scene/PreviewTrackShrink.h
         src/core/scene/TouchPadAuthoringState.h
         src/core/video/AssetPaths.h
         src/core/video/LayoutRingConfig.h

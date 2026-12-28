@@ -47,7 +47,7 @@ The Alpha implementation adapts GPLv3 code from the following projects for MiaCo
 | Project | Adaptations |
 | --- | --- |
 | [Jian04/MajdataViewAlpha](https://github.com/Jian04/MajdataViewAlpha) and [MajdataView](https://github.com/LingFeng-bbben/MajdataView) | Command grammar, timing, note paths, display layers, playback highlighting, effect editing and post-processing in `src/app/ui/editor`, `src/core/chart/alpha`, `src/core/scene` and `src/preview/quick_scene`. |
-| [Jian04/MajdataPlayAlpha](https://github.com/Jian04/MajdataPlayAlpha) and [TeamMajdata/MajdataPlay](https://github.com/TeamMajdata/MajdataPlay) | SlideCode geometry, sensor transitions, input and judgment behavior. |
+| [Jian04/MajdataPlayAlpha](https://github.com/Jian04/MajdataPlayAlpha) and [TeamMajdata/MajdataPlay](https://github.com/TeamMajdata/MajdataPlay) | SlideCode geometry, sensor transitions, input and judgment behavior. The optional slide arrow animation in `src/core/scene/PreviewTrackShrink.h` follows the song-list branch of MajdataPlayAlpha. |
 | [Phira-Pro](https://github.com/Phira-Pro/Phira-Pro) via MajdataViewAlpha | Noise zone masks, edge glow and screen sampling. MiaCode generates the noise textures at runtime. |
 
 ## Reference Implementations

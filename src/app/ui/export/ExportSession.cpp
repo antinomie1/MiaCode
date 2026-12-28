@@ -885,6 +885,7 @@ void ExportSession::applyOwnerLiveFields(VideoExportTask* task) const
     }
     task->outlineVariant = appearance_->outlineVariant();
     task->slideEarlierSecondAndTextOnTop = appearance_->slideEarlierSecondAndTextOnTop();
+    task->slideShrinkAnimation = appearance_->slideShrinkAnimation();
     task->tapJudgeTextDistance = appearance_->tapJudgeTextDistance();
     task->judgeEffectStyle = appearance_->judgeEffectStyle();
     task->centerDisplayMode = appearance_->centerDisplayMode();

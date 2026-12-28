@@ -142,6 +142,7 @@ QJsonObject VideoExportSnapshot::toJson() const
     render.insert(QStringLiteral("tap_flow_speed"), tapFlowSpeed);
     render.insert(QStringLiteral("touch_flow_speed"), touchFlowSpeed);
     render.insert(QStringLiteral("slide_earlier_second_and_text_on_top"), slideEarlierSecondAndTextOnTop);
+    render.insert(QStringLiteral("slide_shrink_animation"), slideShrinkAnimation);
     render.insert(QStringLiteral("tap_judge_text_distance"), QString::fromLatin1(tapJudgeTextDistanceToken(tapJudgeTextDistance)));
     render.insert(QStringLiteral("judge_effect_style"), QString::fromLatin1(judgeEffectStyleToken(judgeEffectStyle)));
     render.insert(QStringLiteral("render_mode"), renderModeToken(muriRenderOptions.renderMode));
@@ -296,6 +297,8 @@ bool VideoExportSnapshot::fromJson(
     parsed.slideEarlierSecondAndTextOnTop =
         render.value(QStringLiteral("slide_earlier_second_and_text_on_top"))
             .toBool(parsed.slideEarlierSecondAndTextOnTop);
+    parsed.slideShrinkAnimation = render.value(QStringLiteral("slide_shrink_animation"))
+        .toBool(parsed.slideShrinkAnimation);
     parsed.tapJudgeTextDistance = tapJudgeTextDistanceFromToken(
         render.value(QStringLiteral("tap_judge_text_distance")).toString(
             QString::fromLatin1(tapJudgeTextDistanceToken(parsed.tapJudgeTextDistance))));
@@ -491,6 +494,7 @@ bool buildVideoExportTaskFromSnapshot(
     built.tapFlowSpeed = snapshot.tapFlowSpeed;
     built.touchFlowSpeed = snapshot.touchFlowSpeed;
     built.slideEarlierSecondAndTextOnTop = snapshot.slideEarlierSecondAndTextOnTop;
+    built.slideShrinkAnimation = snapshot.slideShrinkAnimation;
     built.tapJudgeTextDistance = snapshot.tapJudgeTextDistance;
     built.judgeEffectStyle = snapshot.judgeEffectStyle;
     built.muriRenderOptions = snapshot.muriRenderOptions;

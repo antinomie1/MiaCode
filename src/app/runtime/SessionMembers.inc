@@ -703,6 +703,7 @@
     double& previewTouchFlowSpeed_ = state_.previewTouchFlowSpeed_;
     bool& previewSlideEarlierSecondAndTextOnTop_ =
         previewAppearanceValues_.slideEarlierSecondAndTextOnTop;
+    bool& previewSlideShrinkAnimation_ = previewAppearanceValues_.slideShrinkAnimation;
     PreviewTapJudgeTextDistance& previewTapJudgeTextDistance_ =
         previewAppearanceValues_.tapJudgeTextDistance;
     PreviewJudgeEffectStyle& previewJudgeEffectStyle_ = previewAppearanceValues_.judgeEffectStyle;

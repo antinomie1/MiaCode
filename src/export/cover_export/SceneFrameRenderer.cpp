@@ -76,6 +76,7 @@ bool SceneFrameRenderer::bootstrap(const VideoExportTask& task, QString* errorMe
     frameState_.render.touchFlowSpeed =
         miacode::preview_gameplay::normalizePreviewTimingFlowSpeed(task.touchFlowSpeed);
     frameState_.render.slideEarlierSecondAndTextOnTop = task.slideEarlierSecondAndTextOnTop;
+    frameState_.render.slideShrinkAnimation = task.slideShrinkAnimation;
     frameState_.render.tapJudgeTextDistance = task.tapJudgeTextDistance;
     frameState_.render.judgeEffectStyle = task.judgeEffectStyle;
     frameState_.render.showDebugInfo = false;
