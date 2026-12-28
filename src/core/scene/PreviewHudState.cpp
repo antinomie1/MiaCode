@@ -1,4 +1,5 @@
 #include "core/scene/PreviewHudState.h"
+#include "core/scene/PreviewProgressStatsCache.h"
 
 #include <QFontDatabase>
 #include <QFontInfo>
@@ -161,6 +162,12 @@ PreviewHudStats computePreviewHudStats(const QVector<TimelineNoteMarker>& noteMa
     };
 
     for (const TimelineNoteMarker& marker : noteMarkers) {
+        if (marker.noiseJudgment) {
+            // A blocked key can resolve after a later note on another pad.
+            PreviewProgressStatsCache ordered;
+            ordered.rebuild(noteMarkers);
+            return ordered.hudStatsAt(second);
+        }
         if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
         const QString type = marker.type.toLower();
         if (type == QLatin1String("tap")) {

@@ -22,7 +22,8 @@ void dedupeDenseOverlapDiagnostics(QVector<MuriDiagnostic>& diagnostics)
     QSet<qint64> overlapSeconds;
     const auto end = std::remove_if(diagnostics.begin(), diagnostics.end(), [&](const auto& diagnostic) {
         miacode::task::CancellationScope::checkpoint();
-        if (diagnostic.kind != MuriKind::Overlap || diagnostic.detailKind == MuriDetailKind::MineContact) return false;
+        if (diagnostic.kind != MuriKind::Overlap || diagnostic.detailKind == MuriDetailKind::MineContact
+            || diagnostic.detailKind == MuriDetailKind::NoiseBlocked) return false;
         const qint64 second = static_cast<qint64>(std::llround(diagnostic.second * 1000000.0));
         if (overlapSeconds.contains(second)) return true;
         overlapSeconds.insert(second);
@@ -157,11 +158,62 @@ void MuriDiagnosticCollector::addMineContact(const TimelineNoteMarker& marker, d
                   renderMuriDetail(kind, args, SimaiValidationLocale::English), {}, kind, args);
 
     if (track) {
-        if (appendSlideJudgeSpriteEvent(marker, second)) judgeSpriteEvents.last().simpleEffect = MuriSimpleJudgeEffect::Miss;
+        if (appendSlideJudgeSpriteEvent(marker, second)) {
+            judgeSpriteEvents.last().simpleEffect = MuriSimpleJudgeEffect::Miss;
+            judgeSpriteEvents.last().mineContact = true;
+        }
     } else {
         MuriJudgeSpriteEvent event;
         event.kind = MuriJudgeSpriteKind::Simple;
         event.simpleEffect = MuriSimpleJudgeEffect::Miss;
+        event.mineContact = true;
+        event.second = event.spawnSecond = second;
+        event.markerKey = key;
+        event.pad = args.left;
+        judgeSpriteEvents.append(event);
+    }
+}
+
+void MuriDiagnosticCollector::addNoiseContact(
+    const TimelineNoteMarker& marker, double second, const QString& trackPad)
+{
+    const bool track = !trackPad.isEmpty();
+    if (!track && !marker.noiseJudgment) return;
+    const auto key = !track && isSlideLike(marker) ? slideHeadStarMarkerKey(marker) : makeMarkerAnalysisKey(marker);
+    MuriDetailArgs args;
+    args.left = track ? trackPad : notePad(marker);
+    const auto grade = track ? alpha::NoiseGrade::Miss : marker.noiseJudgment->grade;
+    MuriSimpleJudgeEffect effect;
+    switch (grade) {
+    case alpha::NoiseGrade::Miss:
+        args.right = QStringLiteral("Miss");
+        effect = MuriSimpleJudgeEffect::Miss;
+        break;
+    case alpha::NoiseGrade::Perfect:
+        args.right = QStringLiteral("Fast Perfect");
+        effect = MuriSimpleJudgeEffect::FastPerfect;
+        break;
+    case alpha::NoiseGrade::Great:
+        args.right = QStringLiteral("Fast Great");
+        effect = MuriSimpleJudgeEffect::Great;
+        break;
+    case alpha::NoiseGrade::Good:
+        args.right = marker.noiseJudgment->missedHead ? QStringLiteral("Late Good") : QStringLiteral("Fast Good");
+        effect = MuriSimpleJudgeEffect::Good;
+        break;
+    case alpha::NoiseGrade::Critical:
+        return;
+    }
+    constexpr auto kind = MuriDetailKind::NoiseBlocked;
+    const auto alert = grade == alpha::NoiseGrade::Miss ? MuriAlertLevel::Muri : MuriAlertLevel::Warning;
+    addDiagnostic(MuriKind::Overlap, alert, second, marker, key,
+                  renderMuriDetail(kind, args, SimaiValidationLocale::English), {}, kind, args);
+    if (track) {
+        if (appendSlideJudgeSpriteEvent(marker, second)) judgeSpriteEvents.last().simpleEffect = effect;
+    } else {
+        MuriJudgeSpriteEvent event;
+        event.kind = MuriJudgeSpriteKind::Simple;
+        event.simpleEffect = effect;
         event.second = event.spawnSecond = second;
         event.markerKey = key;
         event.pad = args.left;

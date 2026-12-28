@@ -60,6 +60,11 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
                     event.miss = true;
                 }
             }
+            if (marker.noiseJudgment && (event.kind == PreviewChartReviewPreparedKind::SimpleNormal
+                || event.kind == PreviewChartReviewPreparedKind::SimpleBreak)) {
+                event.grade = marker.noiseJudgment->grade;
+                event.miss = alpha::noiseMiss(marker);
+            }
             events.append(event);
         };
         if (marker.fakeHead && marker.type != u"slide" && marker.type != u"wifi") continue;
@@ -88,7 +93,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
-            event.second = static_cast<qreal>(marker.endSecond);
+            event.second = alpha::holdJudgeSecond(marker);
             const int lane = (marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane;
             if (placeRingJudge(marker, lane, &event.placement)) {
                 appendReview(event);
@@ -105,7 +110,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
-            event.second = static_cast<qreal>(marker.second);
+            event.second = alpha::keyJudgeSecond(marker);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
                 appendReview(event);
             }
@@ -122,7 +127,7 @@ PreviewChartReviewPreparedEvents buildPreviewChartReviewPreparedEvents(
             event.kind = marker.isBreak
                 ? PreviewChartReviewPreparedKind::SimpleBreak
                 : PreviewChartReviewPreparedKind::SimpleNormal;
-            event.second = static_cast<qreal>(marker.endSecond);
+            event.second = alpha::holdJudgeSecond(marker);
             if (buildJudgeOverlaySimplePlacement(marker.touchPad, tapJudgeTextDistance, &event.placement)) {
                 appendReview(event);
             }
@@ -247,7 +252,8 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
         switch (event.kind) {
         case PreviewChartReviewPreparedKind::SimpleNormal:
         case PreviewChartReviewPreparedKind::SimpleBreak: {
-            const bool isBreak = !event.miss && event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
+            const bool isBreak = !event.miss && event.grade == alpha::NoiseGrade::Critical
+                && event.kind == PreviewChartReviewPreparedKind::SimpleBreak;
             image = isBreak
                 ? &state.judgeOverlay.simpleText.breakText.image
                 : &state.judgeOverlay.simpleText.normal.image;
@@ -262,9 +268,14 @@ PreviewSpriteDescriptors buildPreviewChartReviewLayerSprites(
                     ? state.judgeOverlay.simpleText.normal.sourceRect
                     : state.judgeOverlay.simpleText.breakText.sourceRect;
             }
-            if (event.miss) {
-                image = &state.judgeOverlay.simpleText.miss.image;
-                sourceRect = state.judgeOverlay.simpleText.miss.sourceRect;
+            const auto& text = state.judgeOverlay.simpleText;
+            const auto* alternate = event.miss ? &text.miss
+                : event.grade == alpha::NoiseGrade::Good ? &text.good
+                : event.grade == alpha::NoiseGrade::Great ? &text.great
+                : event.grade == alpha::NoiseGrade::Perfect ? &text.perfect : nullptr;
+            if (alternate) {
+                image = &alternate->image;
+                sourceRect = alternate->sourceRect;
             }
             alpha = maimuriDxSimpleJudgeAlpha(
                 elapsedSeconds,

@@ -372,13 +372,17 @@ inline void buildTimeline(
             }
             if (!slideLike) continue;
         }
+        // Answers cue the authored time. Hits and fireworks wait for the
+        // first open input, and an expired star never mutes its track.
+        const bool missedHead = marker.noiseJudgment && marker.noiseJudgment->missedHead;
+        const double inputSecond = alpha::keyJudgeSecond(marker);
         // TapDrop also owns the star head. A ring Hold fires the visual
         // at release but does not request a Hanabi sound (HoldDrop).
-        if (marker.isFirework && !marker.fakeHead
+        if (marker.isFirework && !marker.fakeHead && !missedHead
             && ((type == u"tap" && !marker.isMine)
                 || (slideLike && marker.hasHeadStar && !marker.headMine))) {
             addEvent(
-                qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(marker.second, normalizedTimingSettings, playbackRate)),
+                qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate)),
                 QStringLiteral("firework"));
         }
         if (type == QLatin1String("tap")) {
@@ -390,7 +394,8 @@ inline void buildTimeline(
                 1.0,
                 answerCompensationSeconds);
             const double judgeSecond =
-                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
+                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate));
+            if (missedHead) continue;
             addEvent(judgeSecond, marker.isBreak ? QStringLiteral("judge_break") : QStringLiteral("judge"));
             if (marker.isBreak) {
                 addEvent(judgeSecond, QStringLiteral("break"));
@@ -409,16 +414,18 @@ inline void buildTimeline(
                 1.0,
                 answerCompensationSeconds);
             const double judgeSecond =
-                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
-            if (marker.isBreak) {
-                addEvent(judgeSecond, QStringLiteral("judge_break"));
-                addEvent(judgeSecond, QStringLiteral("break"));
-            }
-            if (marker.isEx) {
-                addEvent(judgeSecond, QStringLiteral("ex"));
-            }
-            if (!marker.isBreak && !marker.isEx) {
-                addEvent(judgeSecond, QStringLiteral("judge"));
+                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate));
+            if (!missedHead) {
+                if (marker.isBreak) {
+                    addEvent(judgeSecond, QStringLiteral("judge_break"));
+                    addEvent(judgeSecond, QStringLiteral("break"));
+                }
+                if (marker.isEx) {
+                    addEvent(judgeSecond, QStringLiteral("ex"));
+                }
+                if (!marker.isBreak && !marker.isEx) {
+                    addEvent(judgeSecond, QStringLiteral("judge"));
+                }
             }
             if (marker.endSecond > marker.second) {
                 addEvent(
@@ -428,9 +435,9 @@ inline void buildTimeline(
                     -1,
                     1.0,
                     answerCompensationSeconds);
-                if (!marker.isBreak && !marker.isEx) {
+                if (!marker.isBreak && !marker.isEx && !alpha::noiseMiss(marker)) {
                     const double tailJudgeSecond =
-                        qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.endSecond, normalizedTimingSettings, playbackRate));
+                        qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(alpha::holdJudgeSecond(marker), normalizedTimingSettings, playbackRate));
                     addEvent(tailJudgeSecond, QStringLiteral("judge"));
                 }
             }
@@ -438,7 +445,7 @@ inline void buildTimeline(
         }
         if (type == QLatin1String("touch")) {
             const double judgeSecond =
-                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
+                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate));
             addEvent(
                 adjustedAnswerSecond(marker.second, playbackRate, normalizedTimingSettings),
                 QStringLiteral("answer"),
@@ -446,17 +453,18 @@ inline void buildTimeline(
                 -1,
                 1.0,
                 answerCompensationSeconds);
+            if (missedHead) continue;
             addEvent(judgeSecond, marker.isBreak ? QStringLiteral("judge_break") : QStringLiteral("touch"));
             if (marker.isFirework) {
                 addEvent(
-                    qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(marker.second, normalizedTimingSettings, playbackRate)),
+                    qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate)),
                     QStringLiteral("firework"));
             }
             continue;
         }
         if (type == QLatin1String("touch_hold")) {
             const double judgeSecond =
-                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
+                qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate));
             addEvent(
                 adjustedAnswerSecond(marker.second, playbackRate, normalizedTimingSettings),
                 QStringLiteral("answer"),
@@ -464,8 +472,10 @@ inline void buildTimeline(
                 -1,
                 1.0,
                 answerCompensationSeconds);
-            addEvent(judgeSecond, marker.isBreak ? QStringLiteral("judge_break") : QStringLiteral("touch"));
-            if (marker.isFirework && marker.endSecond >= 0.0) {
+            if (!missedHead) {
+                addEvent(judgeSecond, marker.isBreak ? QStringLiteral("judge_break") : QStringLiteral("touch"));
+            }
+            if (marker.isFirework && marker.endSecond >= 0.0 && !alpha::noiseMiss(marker)) {
                 addEvent(
                     qMax(0.0, miacode::preview_sfx_timing::slideTriggerSecond(marker.endSecond, normalizedTimingSettings, playbackRate)),
                     QStringLiteral("firework"));
@@ -480,27 +490,31 @@ inline void buildTimeline(
                     answerCompensationSeconds);
             }
             if (marker.endSecond > marker.second) {
-                TouchholdSpan span;
-                span.startSecond = qMax(
-                    0.0,
-                    miacode::preview_sfx_timing::slideTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
-                span.endSecond = qMax(
-                    0.0,
-                    miacode::preview_sfx_timing::slideTriggerSecond(marker.endSecond, normalizedTimingSettings, playbackRate));
-                if (span.endSecond <= span.startSecond) {
-                    continue;
+                const auto sustain = [&](double first, double last) {
+                    TouchholdSpan span;
+                    span.startSecond = qMax(0., miacode::preview_sfx_timing::slideTriggerSecond(
+                        first, normalizedTimingSettings, playbackRate));
+                    span.endSecond = qMax(0., miacode::preview_sfx_timing::slideTriggerSecond(
+                        last, normalizedTimingSettings, playbackRate));
+                    if (span.endSecond <= span.startSecond) return;
+                    const int spanIndex = touchholdSpans->size();
+                    touchholdSpans->append(span);
+                    addEvent(span.startSecond, QStringLiteral("touchhold_start"), 0, spanIndex);
+                    addEvent(span.endSecond, QStringLiteral("touchhold_stop"), 2, spanIndex);
+                };
+                if (!marker.noiseJudgment) {
+                    sustain(marker.second, marker.endSecond);
+                } else {
+                    alpha::forEachOpenSpan(marker.noiseJudgment->gaps, 0., marker.endSecond - marker.second,
+                        [&](double a, double b) { sustain(marker.second + a, marker.second + b); });
                 }
-                const int spanIndex = touchholdSpans->size();
-                touchholdSpans->append(span);
-                addEvent(span.startSecond, QStringLiteral("touchhold_start"), 0, spanIndex);
-                addEvent(span.endSecond, QStringLiteral("touchhold_stop"), 2, spanIndex);
             }
             continue;
         }
         if (slideLike) {
             if (marker.hasHeadStar && !marker.fakeHead && !marker.headMine) {
                 const double judgeSecond =
-                    qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(marker.second, normalizedTimingSettings, playbackRate));
+                    qMax(0.0, miacode::preview_sfx_timing::judgeTriggerSecond(inputSecond, normalizedTimingSettings, playbackRate));
                 addEvent(
                     adjustedAnswerSecond(marker.second, playbackRate, normalizedTimingSettings),
                     QStringLiteral("answer"),
@@ -508,12 +522,14 @@ inline void buildTimeline(
                     -1,
                     1.0,
                     answerCompensationSeconds);
-                addEvent(judgeSecond, marker.headBreak ? QStringLiteral("judge_break") : QStringLiteral("judge"));
-                if (marker.headBreak) {
-                    addEvent(judgeSecond, QStringLiteral("break"));
-                }
-                if (marker.headEx) {
-                    addEvent(judgeSecond, QStringLiteral("ex"));
+                if (!missedHead) {
+                    addEvent(judgeSecond, marker.headBreak ? QStringLiteral("judge_break") : QStringLiteral("judge"));
+                    if (marker.headBreak) {
+                        addEvent(judgeSecond, QStringLiteral("break"));
+                    }
+                    if (marker.headEx) {
+                        addEvent(judgeSecond, QStringLiteral("ex"));
+                    }
                 }
             }
             if (marker.fakeTrack || marker.trackMine) {

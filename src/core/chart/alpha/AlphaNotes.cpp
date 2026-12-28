@@ -62,12 +62,16 @@ QVector<TimelineNoteMarker> judgeableNotes(const QVector<TimelineNoteMarker>& no
     QVector<TimelineNoteMarker> result;
     result.reserve(notes.size());
     for (const auto& note : notes) {
-        if (!note.fakeHead && !note.fakeTrack) {
+        // A blocked or group-assisted head contributes a judgment but
+        // never generates a physical hand. A real slide body still runs.
+        const bool skipHead = note.fakeHead || (note.noiseJudgment
+            && (note.noiseJudgment->groupAssist || noiseMiss(note)));
+        if (!skipHead && !note.fakeTrack) {
             result.append(note);
             continue;
         }
         if (note.type != u"slide" && note.type != u"wifi") continue;
-        if (note.fakeTrack && (note.fakeHead || !note.hasHeadStar)) continue;
+        if (note.fakeTrack && (skipHead || !note.hasHeadStar)) continue;
         auto real = note;
         if (note.fakeTrack) {
             real.type = QStringLiteral("tap");

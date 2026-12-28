@@ -1,5 +1,6 @@
 #include "core/chart/alpha/AlphaNotes.h"
 #include "core/chart/alpha/AlphaPath.h"
+#include "core/chart/alpha/AlphaSensors.h"
 #include "core/analysis/MuriAnalyzer.h"
 #include "core/analysis/MuriStaticChecker.h"
 
@@ -183,18 +184,52 @@ bool touchPadsAreAdjacent(const QString& a, const QString& b)
     return i2 == i1 || i2 == ((i1 + 1) & 0x7);
 }
 
+double notePressStartSecond(const TimelineNoteMarker& marker)
+{
+    if (!marker.noiseJudgment) return marker.second;
+    const auto& input = *marker.noiseJudgment;
+    // A recovered Hold first touches the sensor when its initial gate lifts,
+    // which can be later than the missed-head deadline.
+    if (input.missedHead && !input.gaps.isEmpty()) return marker.second + input.gaps.front().end;
+    return marker.second + input.delay;
+}
+
+void maskNoiseWindows(QVector<MuriPadWindow>& windows, const alpha::NoiseTimeline* noise)
+{
+    if (!noise) return;
+    QVector<MuriPadWindow> open;
+    open.reserve(windows.size());
+    for (const auto& window : std::as_const(windows)) {
+        miacode::task::CancellationScope::checkpoint();
+        const int sensor = alpha::sensorIndex(window.pad);
+        if (sensor < 0 || (*noise)[sensor].isEmpty()) {
+            open.append(window);
+            continue;
+        }
+        if (window.startSecond == window.endSecond) {
+            if (!alpha::activeNoise((*noise)[sensor], window.startSecond)) open.append(window);
+            continue;
+        }
+        alpha::forEachOpenSpan((*noise)[sensor], window.startSecond, window.endSecond,
+            [&](double start, double end) {
+                open.append({window.pad, start, end, window.sourceMarkerKey, window.sourceType});
+            });
+    }
+    windows.swap(open);
+}
+
 double notePressEndSecond(const TimelineNoteMarker& marker)
 {
     using namespace miacode::muri;
     if (marker.type == QLatin1String("hold")
         && marker.endSecond - marker.second <= kFakeHoldDurationSeconds + 1e-9) {
-        return marker.second + kReleaseDelaySeconds;
+        return notePressStartSecond(marker) + kReleaseDelaySeconds;
     }
     if (marker.type == QLatin1String("hold") || marker.type == QLatin1String("touch_hold")) {
-        return qMax(marker.second, marker.endSecond)
+        return qMax(notePressStartSecond(marker), marker.endSecond)
             + (marker.tailOnSlideHead ? 0.0 : kReleaseDelaySeconds);
     }
-    return marker.second + kReleaseDelaySeconds;
+    return notePressStartSecond(marker) + kReleaseDelaySeconds;
 }
 
 bool buildSimpleNoteJudgeWindow(
@@ -480,13 +515,13 @@ QVector<MuriPadWindow> buildRuntimePadWindows(
         const QString pad = notePad(marker);
         if (marker.type == QLatin1String("tap")) {
             if (!marker.slideHead) {
-                addPadWindow(&windows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
+                addPadWindow(&windows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
             }
             continue;
         }
         if (marker.type == QLatin1String("hold")) {
             if (!marker.slideHead) {
-                addPadWindow(&windows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
+                addPadWindow(&windows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
             }
             continue;
         }
@@ -510,11 +545,13 @@ QVector<MuriPadWindow> buildRuntimePadWindows(
                         continue;
                     }
                     const JudgeableSimpleNote& child = notes.at(childNoteIndex);
+                    const double start = child.marker && child.marker->noiseJudgment
+                        ? child.momentSecond : group.momentSecond;
                     addPadWindow(
                         &windows,
                         child.pad,
-                        group.momentSecond,
-                        group.momentSecond + miacode::muri::kReleaseDelaySeconds,
+                        start,
+                        start + miacode::muri::kReleaseDelaySeconds,
                         child.markerKey,
                         child.type);
                 }
@@ -522,12 +559,12 @@ QVector<MuriPadWindow> buildRuntimePadWindows(
             }
 
             if (!marker.onSlide) {
-                addPadWindow(&windows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
+                addPadWindow(&windows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
             }
             continue;
         }
         if (marker.type == QLatin1String("touch_hold")) {
-            addPadWindow(&windows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
+            addPadWindow(&windows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
             continue;
         }
         if (marker.type == QLatin1String("slide")) {
@@ -1228,6 +1265,10 @@ MuriAnalysisReport MuriAnalyzer::analyze(
     QVector<MuriStaticReference>* staticReferences)
 {
     const auto sourceMarkers = miacode::alpha::judgeableNotes(visualMarkers);
+    // X markers are visual-only. Build one shared gate index for the hand,
+    // slide and diagnostic passes, only if visual markers were filtered out.
+    const auto noise = sourceMarkers.size() == visualMarkers.size() ? nullptr
+        : miacode::alpha::noiseTimeline(visualMarkers);
     QVector<MuriStaticReference> references = miacode::muri::buildStaticMuriReferences(
         sourceMarkers, staticTapOnSlideThresholdSeconds);
     MuriAnalysisReport report;
@@ -1247,18 +1288,20 @@ MuriAnalysisReport MuriAnalyzer::analyze(
             renderOptions,
             collector,
             staticTapOnSlideThresholdSeconds,
-            references);
+            references,
+            noise.get());
 
         {
             MuriRuntimeModel runtimeModel = MuriRuntimeModelBuilder::build(noteMarkers);
             runtimeSlideResults = simulateRuntimeSlideAndWifiJudgments(
                 noteMarkers, runtimeModel.notes, runtimeModel.touchGroups,
-                runtimeModel.touchGroupByChildNoteIndex, renderOptions, &collector);
+                runtimeModel.touchGroupByChildNoteIndex, renderOptions, &collector, noise.get());
             markerRefs = std::move(runtimeModel.markerRefs);
         }
         buildOverlayActions(
             noteMarkers, &report.padWindows, &report.actionTrails,
             miacode::muri::handRadiusForOptions(renderOptions));
+        maskNoiseWindows(report.padWindows, noise.get());
         report.padWindows.squeeze();
         report.actionTrails.squeeze();
 
@@ -1306,7 +1349,9 @@ MuriAnalysisReport MuriAnalyzer::analyze(
             const RuntimeSlideJudgeResult runtimeResult = runtimeSlideResults.take(markerKey);
             applyRuntimeJudgeResultToState(runtimeResult, &state);
             if (runtimeResult.valid) {
-                if (runtimeResult.judgeBad) {
+                if (!runtimeResult.blockedPad.isEmpty()) {
+                    collector.addNoiseContact(marker, runtimeResult.judgeSecond, runtimeResult.blockedPad);
+                } else if (runtimeResult.judgeBad) {
                     MuriDetailKind detailKind = MuriDetailKind::None;
                     const MuriDetailArgs detailArgs = slideTooFastDetailArgs(
                         marker,
@@ -1376,7 +1421,9 @@ MuriAnalysisReport MuriAnalyzer::analyze(
             const RuntimeSlideJudgeResult runtimeResult = runtimeSlideResults.take(markerKey);
             applyRuntimeJudgeResultToState(runtimeResult, &state);
             if (runtimeResult.valid) {
-                if (runtimeResult.judgeBad) {
+                if (!runtimeResult.blockedPad.isEmpty()) {
+                    collector.addNoiseContact(marker, runtimeResult.judgeSecond, runtimeResult.blockedPad);
+                } else if (runtimeResult.judgeBad) {
                     MuriDetailKind detailKind = MuriDetailKind::None;
                     const MuriDetailArgs detailArgs = slideTooFastDetailArgs(
                         marker,
@@ -1434,11 +1481,26 @@ MuriAnalysisReport MuriAnalyzer::analyze(
         }
     }
 
+    if (noise) {
+        QSet<QString> emittedStars;
+        for (const auto& marker : visualMarkers) {
+            miacode::task::CancellationScope::checkpoint();
+            if (!marker.noiseJudgment || marker.noiseJudgment->grade == miacode::alpha::NoiseGrade::Critical) continue;
+            if (isSlideLike(marker)) {
+                const auto key = headStarJudgeEmitKey(marker);
+                if (emittedStars.contains(key)) continue;
+                emittedStars.insert(key);
+            }
+            const bool hold = marker.type == u"hold" || marker.type == u"touch_hold";
+            collector.addNoiseContact(marker, hold ? miacode::alpha::holdJudgeSecond(marker)
+                                                 : miacode::alpha::keyJudgeSecond(marker));
+        }
+    }
     collector.finalize();
     report.diagnostics = std::move(collector.diagnostics);
     report.judgeSpriteEvents = std::move(collector.judgeSpriteEvents);
     for (const auto& event : std::as_const(report.judgeSpriteEvents)) {
-        if (event.simpleEffect == MuriSimpleJudgeEffect::Miss) report.mineMisses.insert(event.markerKey, event.second);
+        if (event.mineContact) report.mineMisses.insert(event.markerKey, event.second);
     }
     if (staticReferences != nullptr) *staticReferences = std::move(references);
     return report;

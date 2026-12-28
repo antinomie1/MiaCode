@@ -173,9 +173,11 @@ PreviewSpriteDescriptors buildPreviewGuideLayerSprites(
             }
             const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
             const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-            const TapApproachSample approach = state.alphaScene
+            TapApproachSample approach = state.alphaScene
                 ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
-            if (deltaSeconds > (marker.fakeHead ? .15 : 0.) || approach.scale <= 0.0) {
+            if (!state.alphaScene && marker.noiseJudgment && deltaSeconds > 0)
+                approach.distance += tapTiming.directionSign * tapTiming.unitsPerSecond * deltaSeconds;
+            if (state.playheadSeconds > alpha::headDisplayEnd(marker) || approach.scale <= 0.0) {
                 continue;
             }
             if (slideHeadStar && !markers.usesPreparedLayer()) {

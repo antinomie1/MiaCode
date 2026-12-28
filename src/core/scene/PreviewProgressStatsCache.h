@@ -42,6 +42,11 @@ private:
         int totalPlayed = 0;
     };
 
+    struct JudgmentPrefix {
+        double judgeSecond = 0.0;
+        PreviewJudgmentCounts counts;
+    };
+
     struct HudEventPrefix {
         double judgeSecond = 0.0;
         int tapPlayed = 0;
@@ -51,7 +56,7 @@ private:
         int breakPlayed = 0;
         double finaleCurrent = 0.0;
         double deluxeBaseCurrent = 0.0;
-        int deluxeBreakCurrent = 0;
+        double deluxeBreakCurrent = 0;
         int combo = 0;
         int successful = 0;
     };
@@ -59,6 +64,8 @@ private:
     PreviewObjectStatsSnapshot totals_;
     QVector<ObjectEventPrefix> objectEventPrefixes_;
     QVector<HudEventPrefix> hudEventPrefixes_;
+    // Ordinary autoplay charts never allocate per-grade counts.
+    QVector<JudgmentPrefix> judgmentPrefixes_;
     double finaleBaseTotal_ = 0.0;
     double deluxeBaseTotal_ = 0.0;
     int deluxeBreakTotal_ = 0;

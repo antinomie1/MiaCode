@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/chart/alpha/AlphaNoiseInput.h"
+
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -106,6 +108,9 @@ struct TimelineNoteMarker {
     // later directive crosses the body. Effective fall speed = userFlowSpeed
     // * hsMultiplier. Default 1.0 = current/legacy behavior.
     double hsMultiplier = 1.0;
+
+    // Only notes overlapping a positive X interval allocate an input result.
+    std::shared_ptr<const miacode::alpha::NoiseJudgment> noiseJudgment;
 };
 
 namespace miacode::alpha {
@@ -117,7 +122,30 @@ inline constexpr double mineTouchEarlySeconds = 0.15;
 
 inline double keyJudgeSecond(const TimelineNoteMarker& marker)
 {
+    if (marker.noiseJudgment) return marker.second + marker.noiseJudgment->delay;
     return marker.second + (marker.headMine || (marker.isMine && marker.type == u"tap") ? mineKeyWindowSeconds : 0.0);
+}
+
+inline double headDisplayEnd(const TimelineNoteMarker& marker)
+{
+    if (marker.noiseJudgment) return keyJudgeSecond(marker);
+    return marker.second + (marker.fakeHead ? .15 : 0.);
+}
+
+inline double holdJudgeSecond(const TimelineNoteMarker& marker)
+{
+    const double head = marker.noiseJudgment ? keyJudgeSecond(marker) : marker.second;
+    return qMax(head, marker.endSecond);
+}
+
+inline bool noiseMiss(const TimelineNoteMarker& marker)
+{
+    return marker.noiseJudgment && marker.noiseJudgment->grade == NoiseGrade::Miss;
+}
+
+inline bool holdInputBlocked(const TimelineNoteMarker& marker, double time)
+{
+    return marker.noiseJudgment && activeNoise(marker.noiseJudgment->gaps, time - marker.second);
 }
 
 }  // namespace miacode::alpha

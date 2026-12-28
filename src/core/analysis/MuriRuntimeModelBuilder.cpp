@@ -200,11 +200,11 @@ QVector<JudgeableSimpleNote> buildJudgeableSimpleNotes(
         note.eachGroupId = marker.eachGroupId;
         note.line = marker.sourceLine;
         note.col = marker.sourceCol;
-        note.momentSecond = marker.second;
+        note.momentSecond = notePressStartSecond(marker);
         note.pressEndSecond = notePressEndSecond(marker);
         note.criticalSeconds = criticalSeconds;
         note.availableSeconds = availableSeconds;
-        note.expiryTick = judgeTickForNoteExpiry(marker.second, availableSeconds);
+        note.expiryTick = judgeTickForNoteExpiry(note.momentSecond, availableSeconds);
         note.slideHead = marker.slideHead;
         note.onSlide = marker.onSlide;
         note.tailOnSlideHead = marker.tailOnSlideHead;
@@ -244,11 +244,11 @@ QVector<JudgeableSimpleNote> buildJudgeableSimpleNotes(
         note.eachGroupId = marker.eachGroupId;
         note.line = marker.sourceLine;
         note.col = slideHeadStarSourceCol(marker);
-        note.momentSecond = marker.second;
-        note.pressEndSecond = marker.second + miacode::muri::kReleaseDelaySeconds;
+        note.momentSecond = notePressStartSecond(marker);
+        note.pressEndSecond = note.momentSecond + miacode::muri::kReleaseDelaySeconds;
         note.criticalSeconds = miacode::muri::kTapCriticalSeconds;
         note.availableSeconds = miacode::muri::kTapAvailableSeconds;
-        note.expiryTick = judgeTickForNoteExpiry(marker.second, note.availableSeconds);
+        note.expiryTick = judgeTickForNoteExpiry(note.momentSecond, note.availableSeconds);
         note.slideHead = marker.slideHead;
         // Keep the star identity for labeling and source attribution only.
         note.headStarTapLike = true;

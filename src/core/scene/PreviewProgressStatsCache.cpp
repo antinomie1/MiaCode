@@ -43,13 +43,16 @@ struct ObjectEventDelta {
     StatsCategory category = StatsCategory::Tap;
 };
 
+using miacode::alpha::NoiseGrade;
+
 struct HudEventDelta {
     double judgeSecond = 0.0;
     StatsCategory category = StatsCategory::Tap;
     double finaleCurrentDelta = 0.0;
     double deluxeBaseCurrentDelta = 0.0;
     int deluxeBreakCurrentDelta = 0;
-    bool miss = false;
+    NoiseGrade grade = NoiseGrade::Critical;
+    bool late = false;
 };
 
 template <typename PrefixT>
@@ -163,6 +166,7 @@ void PreviewProgressStatsCache::rebuild(
     totals_ = PreviewObjectStatsSnapshot();
     objectEventPrefixes_.clear();
     hudEventPrefixes_.clear();
+    judgmentPrefixes_.clear();
     finaleBaseTotal_ = 0.0;
     deluxeBaseTotal_ = 0.0;
     deluxeBreakTotal_ = 0;
@@ -178,12 +182,13 @@ void PreviewProgressStatsCache::rebuild(
     hudHelperHeadSeen.reserve(markers.size());
 
     double miss = -1.0;
+    const alpha::NoiseJudgment* input = nullptr;
     const auto addObjectEvent = [this, &objectEvents, &miss](double judgeSecond, StatsCategory category) {
         incrementObjectTotal(&totals_, category);
         objectEvents.append(ObjectEventDelta{miss >= 0.0 ? miss : judgeSecond, category});
     };
 
-    const auto addHudNormalEvent = [this, &hudEvents, &miss](
+    const auto addHudNormalEvent = [this, &hudEvents, &miss, &input](
                                         double judgeSecond,
                                         StatsCategory category,
                                         int finaleScore,
@@ -197,11 +202,12 @@ void PreviewProgressStatsCache::rebuild(
             static_cast<double>(finaleScore),
             static_cast<double>(deluxeValue),
             0,
-            miss >= 0.0
+            miss >= 0.0 ? NoiseGrade::Miss : input ? input->grade : NoiseGrade::Critical,
+            input && input->missedHead
         });
     };
 
-    const auto addHudBreakEvent = [this, &hudEvents, &miss](double judgeSecond) {
+    const auto addHudBreakEvent = [this, &hudEvents, &miss, &input](double judgeSecond) {
         finaleBaseTotal_ += 2500.0;
         deluxeBaseTotal_ += 5.0;
         ++deluxeBreakTotal_;
@@ -211,12 +217,14 @@ void PreviewProgressStatsCache::rebuild(
             2600.0,
             5.0,
             1,
-            miss >= 0.0
+            miss >= 0.0 ? NoiseGrade::Miss : input ? input->grade : NoiseGrade::Critical,
+            input && input->missedHead
         });
     };
 
     for (const TimelineNoteMarker& marker : markers) {
         if (isFireworkWarmupMarker(marker)) continue;
+        input = marker.noiseJudgment.get();
         if (!mineMisses.isEmpty()) {
             miss = marker.isMine ? mineMisses.value(makeMarkerAnalysisKey(marker), -1.0)
                 : marker.headMine ? mineMisses.value(slideHeadEventKey(marker), -1.0) : -1.0;
@@ -246,7 +254,7 @@ void PreviewProgressStatsCache::rebuild(
         }
 
         if (type == QLatin1String("hold") || type == QLatin1String("touch_hold")) {
-            const double judgeSecond = marker.endSecond > marker.second ? marker.endSecond : marker.second;
+            const double judgeSecond = alpha::holdJudgeSecond(marker);
             if (marker.isBreak) {
                 addObjectEvent(judgeSecond, StatsCategory::Break);
                 addHudBreakEvent(judgeSecond);
@@ -283,6 +291,7 @@ void PreviewProgressStatsCache::rebuild(
         }
 
         if (marker.fakeTrack) continue;
+        input = nullptr;  // The star and track have independent judgments.
         if (!mineMisses.isEmpty()) miss = marker.trackMine ? mineMisses.value(makeMarkerAnalysisKey(marker), -1.0) : -1.0;
         const double judgeSecond = slideJudgeSecondFor(marker);
         if (marker.trackBreak) {
@@ -322,19 +331,46 @@ void PreviewProgressStatsCache::rebuild(
     PreviewHudStats hudRunning;
     double finaleCurrent = 0.0;
     double deluxeBaseCurrent = 0.0;
-    int deluxeBreakCurrent = 0;
+    double deluxeBreakCurrent = 0;
+    PreviewJudgmentCounts counts;
     int combo = 0;
     int successful = 0;
     for (const HudEventDelta& event : hudEvents) {
         applyHudPlayedDelta(&hudRunning, event.category);
-        if (event.miss) {
+        if (event.grade == NoiseGrade::Miss) {
             combo = 0;
         } else {
             ++combo;
             ++successful;
+        }
+        if (event.grade == NoiseGrade::Critical) {
             finaleCurrent += event.finaleCurrentDelta;
             deluxeBaseCurrent += event.deluxeBaseCurrentDelta;
             deluxeBreakCurrent += event.deluxeBreakCurrentDelta;
+        } else {
+            // HoldDrop can downgrade a successful head to FastPerfect1,
+            // FastGreat or FastGood, or recover a missed head as LateGood.
+            const bool isBreak = event.category == StatsCategory::Break;
+            if (event.grade == NoiseGrade::Miss) {
+                ++counts.miss;
+            } else if (event.grade == NoiseGrade::Perfect) {
+                ++counts.perfect;
+                finaleCurrent += isBreak ? 2550. : event.finaleCurrentDelta;
+                deluxeBaseCurrent += event.deluxeBaseCurrentDelta;
+                if (isBreak) deluxeBreakCurrent += .75;
+            } else if (event.grade == NoiseGrade::Great) {
+                ++counts.great;
+                finaleCurrent += isBreak ? 2000. : event.finaleCurrentDelta * .8;
+                deluxeBaseCurrent += event.deluxeBaseCurrentDelta * .8;
+                if (isBreak) deluxeBreakCurrent += .4;
+            } else {
+                ++counts.good;
+                if (event.late) ++counts.late;
+                finaleCurrent += isBreak ? 1000. : event.finaleCurrentDelta * .5;
+                deluxeBaseCurrent += isBreak ? 2. : event.deluxeBaseCurrentDelta * .5;
+                if (isBreak) deluxeBreakCurrent += .3;
+            }
+            judgmentPrefixes_.append({event.judgeSecond, counts});
         }
         hudEventPrefixes_.append(HudEventPrefix{
             event.judgeSecond,
@@ -415,7 +451,12 @@ PreviewHudStats PreviewProgressStatsCache::hudStatsAt(double second) const
     stats.breakTotal = totals_.breakTotal;
     stats.combo = prefix.combo;
     stats.totalNotes = totals_.totalCount;
-    stats.dxScore = prefix.successful * 3;
+    if (!judgmentPrefixes_.isEmpty()) {
+        const auto gradeIndex = lastPrefixIndexAt(judgmentPrefixes_, second);
+        if (gradeIndex >= 0) stats.judgments = judgmentPrefixes_.at(gradeIndex).counts;
+    }
+    stats.dxScore = prefix.successful * 3
+        - stats.judgments.perfect - 2 * stats.judgments.great - 3 * stats.judgments.good;
     stats.dxScoreMax = totals_.totalCount * 3;
     stats.finaleRate = finaleBaseTotal_ > 0.0
         ? (prefix.finaleCurrent / finaleBaseTotal_) * 100.0

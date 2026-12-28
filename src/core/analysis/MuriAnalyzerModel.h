@@ -78,6 +78,7 @@ struct RuntimeSlideJudgeResult {
     QVector<QVector<QStringList>> wifiLaneJudgeSequence;
     QVector<QVector<double>> wifiLaneProgressSeconds;
     double wifiPadCSecond = -1.0;
+    QString blockedPad;
 };
 
 struct JudgeableSimpleNote {

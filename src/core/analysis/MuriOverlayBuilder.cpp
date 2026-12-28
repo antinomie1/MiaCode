@@ -267,28 +267,28 @@ void buildOverlayActions(
         const QString pad = notePad(marker);
         if (marker.type == QLatin1String("tap")) {
             if (!marker.slideHead) {
-                addPadWindow(padWindows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
-                addActionTrail(actionTrails, markerKey, marker.type, marker.second, notePressEndSecond(marker), handRadius, {miacode::muri::padCenter(pad)});
+                addPadWindow(padWindows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
+                addActionTrail(actionTrails, markerKey, marker.type, notePressStartSecond(marker), notePressEndSecond(marker), handRadius, {miacode::muri::padCenter(pad)});
             }
             continue;
         }
         if (marker.type == QLatin1String("hold")) {
             if (!marker.slideHead) {
-                addPadWindow(padWindows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
-                addActionTrail(actionTrails, markerKey, marker.type, marker.second, notePressEndSecond(marker), handRadius, {miacode::muri::padCenter(pad)});
+                addPadWindow(padWindows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
+                addActionTrail(actionTrails, markerKey, marker.type, notePressStartSecond(marker), notePressEndSecond(marker), handRadius, {miacode::muri::padCenter(pad)});
             }
             continue;
         }
         if (marker.type == QLatin1String("touch")) {
             if (!marker.onSlide) {
-                addPadWindow(padWindows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
-                addActionTrail(actionTrails, markerKey, marker.type, marker.second, notePressEndSecond(marker), handRadius, {marker.touchPoint});
+                addPadWindow(padWindows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
+                addActionTrail(actionTrails, markerKey, marker.type, notePressStartSecond(marker), notePressEndSecond(marker), handRadius, {marker.touchPoint});
             }
             continue;
         }
         if (marker.type == QLatin1String("touch_hold")) {
-            addPadWindow(padWindows, pad, marker.second, notePressEndSecond(marker), markerKey, marker.type);
-            addActionTrail(actionTrails, markerKey, marker.type, marker.second, notePressEndSecond(marker), handRadius, {marker.touchPoint});
+            addPadWindow(padWindows, pad, notePressStartSecond(marker), notePressEndSecond(marker), markerKey, marker.type);
+            addActionTrail(actionTrails, markerKey, marker.type, notePressStartSecond(marker), notePressEndSecond(marker), handRadius, {marker.touchPoint});
             continue;
         }
         if (marker.type == QLatin1String("slide")) {

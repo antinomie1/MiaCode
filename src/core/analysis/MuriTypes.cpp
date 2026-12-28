@@ -258,6 +258,15 @@ const MuriDetailTemplateRow* detailTemplateRow(MuriDetailKind kind)
             {"", "", ""},
         },
         {
+            MuriDetailKind::NoiseBlocked,
+            {
+                "Noise zone X blocks %1 (%2)",
+                "噪域 X 屏蔽了 %1，判定为 %2",
+                "ノイズゾーン X により %1 の入力が無効になります（%2）",
+            },
+            {"", "", ""},
+        },
+        {
             MuriDetailKind::MineContact,
             {
                 "Contact with mine %1 causes a Miss",
@@ -455,6 +464,8 @@ QString muriDetailKindKey(MuriDetailKind kind)
         return QStringLiteral("static_reference");
     case MuriDetailKind::MineContact:
         return QStringLiteral("mine_contact");
+    case MuriDetailKind::NoiseBlocked:
+        return QStringLiteral("noise_blocked");
     case MuriDetailKind::RuntimeHandMultiTouch:
         return QStringLiteral("runtime_hand_multi_touch");
     }
@@ -519,6 +530,8 @@ QString renderMuriDetail(
         return text.arg(localizedLeft(args, locale), args.deltaText);
     case MuriDetailKind::MineContact:
         return text.arg(args.left);
+    case MuriDetailKind::NoiseBlocked:
+        return text.arg(args.left, args.right);
     case MuriDetailKind::RuntimeHandMultiTouch:
         return text.arg(args.handCount, localizedActions(args, locale));
     case MuriDetailKind::None:

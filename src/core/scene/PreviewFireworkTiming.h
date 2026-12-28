@@ -11,18 +11,18 @@ namespace miacode::preview::scene {
 // A slide's head and track have independent fake / mine flags.
 inline std::optional<double> fireworkTriggerSecond(const TimelineNoteMarker& marker)
 {
-    if (!marker.isFirework || marker.fakeHead) return std::nullopt;
+    if (!marker.isFirework || marker.fakeHead || alpha::noiseMiss(marker)) return std::nullopt;
     if (marker.type == u"touch") {
-        return marker.second + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds;
+        return alpha::keyJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectFireworkTouchTriggerDelaySeconds;
     }
-    if (marker.type == u"touch_hold") return marker.endSecond;
+    if (marker.type == u"touch_hold") return alpha::holdJudgeSecond(marker);
     if (marker.type == u"slide" || marker.type == u"wifi") {
         if (!marker.hasHeadStar || marker.headMine) return std::nullopt;
-        return marker.second;
+        return alpha::keyJudgeSecond(marker);
     }
     if (marker.isMine) return std::nullopt;
-    if (marker.type == u"hold") return marker.endSecond;
-    if (marker.type == u"tap") return marker.second;
+    if (marker.type == u"hold") return alpha::holdJudgeSecond(marker);
+    if (marker.type == u"tap") return alpha::keyJudgeSecond(marker);
     return std::nullopt;
 }
 

@@ -224,18 +224,8 @@ void makeWarnings(AlphaNoiseFrame& frame, Sensors<double>& warnings,
     }
 }
 
-struct Span {
-    double start;
-    double end;
-};
-using Timeline = Sensors<QVector<Span>>;
-
-const Span* activeAt(const QVector<Span>& ranges, double time)
-{
-    const auto it = std::upper_bound(ranges.cbegin(), ranges.cend(), time,
-        [](double t, const Span& span) { return t < span.start; });
-    return it != ranges.cbegin() && time < (it - 1)->end ? &*(it - 1) : nullptr;
-}
+using Span = alpha::NoiseSpan;
+using Timeline = alpha::NoiseTimeline;
 
 void makeActive(AlphaNoiseFrame& frame, int index, const Timeline& timeline,
                 const Span& span, const Style& style, double time)
@@ -261,7 +251,7 @@ void makeActive(AlphaNoiseFrame& frame, int index, const Timeline& timeline,
     for (int v = 0; v < cell.neighbors.size(); ++v) {
         const int neighbor = cell.neighbors[v];
         if (neighbor < 0) continue;
-        const auto* other = activeAt(timeline[neighbor], boundary);
+        const auto* other = alpha::activeNoise(timeline[neighbor], boundary);
         if (!other || other->start >= boundary) continue;
         anchored = true;
         if (eased <= 0) continue;
@@ -324,12 +314,7 @@ bool AlphaNoiseLayerState::sync(const PreviewFrameState* state)
         auto& noise = d->context->noteMarkers;
         noise.append(marker);
         noise.last().parseOrder = int(noise.size()) - 1;
-        auto& spans = d->spans[sensor];
-        if (marker.endSecond <= marker.second) continue;
-        if (!spans.isEmpty() && spans.back().end >= marker.second)
-            spans.back().end = std::max(spans.back().end, marker.endSecond);
-        else
-            spans.append({marker.second, marker.endSecond});
+        alpha::appendNoiseSpan(d->spans[sensor], marker.second, marker.endSecond);
     }
     if (d->context) {
         d->context->alphaEvents = state->alphaEvents;
@@ -370,7 +355,7 @@ std::shared_ptr<const AlphaNoiseFrame> AlphaNoiseLayerState::evaluate(const Prev
         if (!selected[i]) continue;
         const auto visual = alphaVisual(context, *selected[i]);
         styles[i] = {visual.color, {visual.sizeX, visual.sizeY}, std::clamp(double(visual.opacity), 0.0, 1.0)};
-        if (const Span* span = activeAt(d->spans[i], now))
+        if (const Span* span = alpha::activeNoise(d->spans[i], now))
             makeActive(*frame, i, d->spans, *span, styles[i], now);
         else
             warning = true;

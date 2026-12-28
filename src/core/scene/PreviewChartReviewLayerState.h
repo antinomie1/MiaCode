@@ -22,6 +22,7 @@ struct PreviewChartReviewPreparedEvent {
     qreal second = -1.0;
     PreviewJudgeOverlayPlacement placement;
     bool miss = false;
+    alpha::NoiseGrade grade = alpha::NoiseGrade::Critical;
 };
 
 using PreviewChartReviewPreparedEvents = QVector<PreviewChartReviewPreparedEvent>;

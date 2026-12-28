@@ -1,4 +1,5 @@
 #include "core/chart/alpha/AlphaPath.h"
+#include "core/chart/alpha/AlphaSensors.h"
 #include "core/analysis/MuriSimpleNoteJudge.h"
 
 #include "common/TaskCancellation.h"
@@ -720,7 +721,8 @@ void collectSimpleNoteRuntimeDiagnostics(
     const MuriRenderOptions& renderOptions,
     MuriDiagnosticCollector& collector,
     double staticTapOnSlideThresholdSeconds,
-    const QVector<MuriStaticReference>& staticReferences)
+    const QVector<MuriStaticReference>& staticReferences,
+    const alpha::NoiseTimeline* noise)
 {
     const double normalizedStaticTapOnSlideThresholdSeconds = qBound(
         static_cast<double>(miacode::muri::kStaticTapOnSlideThresholdMinMs) / 1000.0,
@@ -738,8 +740,9 @@ void collectSimpleNoteRuntimeDiagnostics(
         buildRuntimeTouchGroups(noteMarkers, noteIndexByMarkerKey, &touchGroupByChildNoteIndex);
     const QVector<RuntimeTopLevelNote> topLevelNotes =
         buildRuntimeTopLevelNotes(notes, touchGroups, touchGroupByChildNoteIndex);
-    const QVector<MuriPadWindow> runtimePadWindows =
+    QVector<MuriPadWindow> runtimePadWindows =
         buildRuntimePadWindows(noteMarkers, notes, noteIndexByMarkerKey, touchGroups, touchGroupByChildNoteIndex);
+    maskNoiseWindows(runtimePadWindows, noise);
     QHash<QString, QVector<MuriTimeInterval>> windowsByPad;
     for (int index = 0; index < runtimePadWindows.size(); ++index) {
         const auto& window = runtimePadWindows.at(index);
@@ -767,11 +770,21 @@ void collectSimpleNoteRuntimeDiagnostics(
         renderOptions,
         &collector.diagnostics,
         &multiTouchMarkerKeys);
-    simulateSimpleNoteJudgments(
-        &notes,
-        touchGroups,
-        topLevelNotes,
-        buildRuntimePadEvents(noteMarkers, runtimePadWindows, markerRefs));
+    auto events = buildRuntimePadEvents(noteMarkers, runtimePadWindows, markerRefs);
+    if (noise) {
+        // Also gate explicit slide-head pulses and sub-tick pad windows
+        // rounded onto the start of a disabled interval.
+        for (auto& byPad : events) {
+            for (auto it = byPad.begin(); it != byPad.end();) {
+                const int sensor = alpha::sensorIndex(it.key());
+                if (sensor >= 0 && alpha::activeNoise((*noise)[sensor], it.value().second))
+                    it = byPad.erase(it);
+                else
+                    ++it;
+            }
+        }
+    }
+    simulateSimpleNoteJudgments(&notes, touchGroups, topLevelNotes, events);
     const QSet<QString> overlapRenderKeys = buildSameMomentPadOverlapKeys(notes);
     QHash<QString, MuriSimpleJudgeEffect> simpleJudgeEffects;
     simpleJudgeEffects.reserve(notes.size());

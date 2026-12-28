@@ -402,9 +402,8 @@ void drawCenter(TextGroup& group, const scene::PreviewFrameState& state, QSize s
     const auto& mode = display.centerMode;
     if (display.centerOpacity <= .001 || mode.isEmpty()) return;
     const auto& s = state.hudStatsSnapshot;
-    const int base = (s.tapTotal + s.touchTotal + 2 * s.holdTotal + 3 * s.slideTotal + 5 * s.breakTotal) * 500;
-    const int score = (s.tapPlayed + s.touchPlayed + 2 * s.holdPlayed + 3 * s.slidePlayed) * 500
-        + s.breakPlayed * 2600;
+    const int base = 500 * s.weightTotal();
+    const int score = 500 * s.weightPlayed() + 100 * s.breakPlayed;
     const double bonus = s.breakTotal > 0 ? double(s.breakPlayed) / s.breakTotal : 0;
     QString title, value;
     // Alpha's scene palette and ObjectCounter achievement tiers.
@@ -415,19 +414,20 @@ void drawCenter(TextGroup& group, const scene::PreviewFrameState& state, QSize s
         value = QString::number(s.combo);
     } else if (mode == u"DXSCORE" || mode == u"DXMAX") {
         title = QStringLiteral("でらっくす SCORE");
-        value = QString::number(mode == u"DXMAX" ? s.dxScoreMax : s.dxScore);
+        value = QString::number(mode == u"DXMAX" ? s.dxScoreMax : 3 * s.judgedCount());
         color = QColor(63, 176, 63);
     } else if (mode == u"SCORE" || mode == u"CSCORE" || mode == u"CSCOREDEDXDOWN") {
         title = QStringLiteral("SCORE");
-        const auto rate = mode == u"CSCORE" ? s.deluxeRate : 100.0 + bonus;
+        const auto rate = mode == u"CSCORE" ? s.deluxeProgress() : 100.0 + bonus;
         const int points = mode == u"SCORE" ? score : int(std::nearbyint(base * rate / 500.0)) * 5;
         value = QLocale(QLocale::English, QLocale::UnitedStates).toString(points);
         color = QColor(63, 176, 63);  // classic and converted DX score
     } else {
         title = QStringLiteral("ACHIEVEMENT");
         const bool classic = mode == u"ACC" || mode == u"ACHIEVEMENT" || mode == u"ACCDOWN";
-        const double rate = mode == u"ACCDOWN" ? 100.0 + (base ? 10000.0 * s.breakPlayed / base : 0)
-            : mode == u"DXACCDOWN" ? 100.0 + bonus : mode == u"DXACC101" ? 101.0
+        const double rate = mode == u"ACCDOWN" ? s.finaleRate + s.remainingRate()
+            : mode == u"DXACCDOWN" ? s.deluxeDownRate(false)
+            : mode == u"DXACC101" ? s.deluxeDownRate(true)
             : classic ? s.finaleRate : s.deluxeRate;
         value = QString::number(rate, 'f', classic ? 2 : 4) + u'%';
         color = rate >= 100 ? QColor(200, 164, 0) : rate >= 97 ? QColor(118, 118, 118)
@@ -468,7 +468,10 @@ void drawSideInfo(TextGroup& group, const scene::PreviewFrameState& state, QSize
                                55, 343, 18, frame.judgeInfoOpacity);
         const auto labelWidth = QFontMetricsF(font).horizontalAdvance(QStringLiteral("CriticalPf"));
         const auto countX = 55. + qMax(80., labelWidth / scale + 10.);
-        side(QString::number(s.combo) + QStringLiteral("\n0\n0\n0\n0\n\n0\n0"),
+        const auto& counts = s.judgments;
+        side(QStringLiteral("%1\n%2\n%3\n%4\n%5\n\n%6\n%7")
+                 .arg(s.judgedCount() - counts.nonCritical()).arg(counts.perfect).arg(counts.great)
+                 .arg(counts.good).arg(counts.miss).arg(counts.fast()).arg(counts.late),
              countX, 343, 18, frame.judgeInfoOpacity);
     }
     // Avoid two independent scoreboards when the editor's own object HUD
@@ -477,14 +480,14 @@ void drawSideInfo(TextGroup& group, const scene::PreviewFrameState& state, QSize
     if (!nativeStats && frame.comboInfoOpacity > .001) {
         const auto x = size.width() / scale - 179;
         const auto rates = QStringLiteral("FiNALE Rate:\n%1   %\nDELUXE Rate:\n%2 %")
-            .arg(rateString(s.finaleRate, 2).rightJustified(6, u'0'), rateString(s.deluxeRate, 4).rightJustified(8, u'0'));
+            .arg(rateString(s.finaleProgress(), 2).rightJustified(6, u'0'), rateString(s.deluxeProgress(), 4).rightJustified(8, u'0'));
         side(rates, x, 243, 24, frame.comboInfoOpacity);
         // MiaCode previews are autoplay (the reference's AutoPlayMode.Enable).
         const auto counts = QStringLiteral("TAP: %1 / %2\nHOD: %3 / %4\nSLD: %5 / %6\nTOH: %7 / %8\n"
                                            "BRK: %9 / %10\nALL: %11 / %12\nMOD: Enable")
             .arg(s.tapPlayed).arg(s.tapTotal).arg(s.holdPlayed).arg(s.holdTotal)
             .arg(s.slidePlayed).arg(s.slideTotal).arg(s.touchPlayed).arg(s.touchTotal)
-            .arg(s.breakPlayed).arg(s.breakTotal).arg(s.combo).arg(s.totalNotes);
+            .arg(s.breakPlayed).arg(s.breakTotal).arg(s.judgedCount()).arg(s.totalNotes);
         side(counts, x, 376, 18, frame.comboInfoOpacity);
     }
 }

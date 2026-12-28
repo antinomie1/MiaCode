@@ -377,9 +377,12 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
                 continue;
             }
             const QPointF unit = laneUnitVector(marker.lane, marker.dZone);
-            const bool holdActive = deltaSeconds >= 0.0;
+            const bool blocked = alpha::holdInputBlocked(marker, state.playheadSeconds);
+            const bool holdActive = deltaSeconds >= 0.0 && !blocked;
             const QImage* holdImage = nullptr;
-            if (state.render.useMineSkin && marker.isMine && !state.skin.holdMineImage.isNull()) {
+            if (blocked && deltaSeconds > marker.noiseJudgment->delay && !state.skin.holdOffImage.isNull()) {
+                holdImage = &state.skin.holdOffImage;
+            } else if (state.render.useMineSkin && marker.isMine && !state.skin.holdMineImage.isNull()) {
                 // Mine overrides break/each (one mine sprite, no _on variant).
                 holdImage = &state.skin.holdMineImage;
             } else if (marker.isBreak) {
@@ -395,7 +398,8 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
             if (holdImage == nullptr || holdImage->isNull()) {
                 continue;
             }
-            const PreviewAnimatedSpriteEffect holdEffect = (state.render.useMineSkin && marker.isMine)
+            const PreviewAnimatedSpriteEffect holdEffect = blocked ? PreviewAnimatedSpriteEffect::None
+                : (state.render.useMineSkin && marker.isMine)
                 ? PreviewAnimatedSpriteEffect::MineGray
                 : marker.isBreak
                 ? PreviewAnimatedSpriteEffect::BreakAnimate
@@ -553,12 +557,16 @@ PreviewHeadLayerState buildPreviewHeadLayerState(
         const bool headIsMine = slideLike ? marker.headMine : marker.isMine;
 
         const qreal deltaSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
-        if (marker.fakeHead ? deltaSeconds > 0.15 : (slideLike ? deltaSeconds >= 0.0 : deltaSeconds > 0.0)) {
+        if (marker.noiseJudgment ? state.playheadSeconds >= alpha::headDisplayEnd(marker)
+            : marker.fakeHead ? deltaSeconds > 0.15
+            : slideLike ? deltaSeconds >= 0.0 : deltaSeconds > 0.0) {
             continue;
         }
         const PreviewTapTiming tapTiming = markerTapTiming(marker.hsMultiplier);
-        const TapApproachSample approach = state.alphaScene
+        TapApproachSample approach = state.alphaScene
             ? alphaRing(state, marker) : tapApproachWith(tapTiming, deltaSeconds);
+        if (!state.alphaScene && marker.noiseJudgment && deltaSeconds > 0)
+            approach.distance += tapTiming.directionSign * tapTiming.unitsPerSecond * deltaSeconds;
         if (approach.scale <= 0.0) {
             continue;
         }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/chart/alpha/AlphaNoiseInput.h"
+
 #include <QHash>
 #include <QMap>
 #include <QPointF>
@@ -73,7 +75,9 @@ bool slideJudgeIsBad(double judgeSecond, double criticalSecond, double criticalD
 bool wifiJudgeIsBad(double judgeSecond, double criticalSecond, double criticalDeltaSecond);
 
 // Timing / judge-window helpers.
+double notePressStartSecond(const TimelineNoteMarker& marker);
 double notePressEndSecond(const TimelineNoteMarker& marker);
+void maskNoiseWindows(QVector<MuriPadWindow>& windows, const alpha::NoiseTimeline* noise);
 bool buildSimpleNoteJudgeWindow(
     const TimelineNoteMarker& marker,
     QString* pad,

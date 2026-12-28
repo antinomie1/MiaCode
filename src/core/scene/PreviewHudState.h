@@ -11,6 +11,17 @@
 
 namespace miacode::preview::scene {
 
+struct PreviewJudgmentCounts {
+    int perfect = 0;
+    int great = 0;
+    int good = 0;
+    int miss = 0;
+    int late = 0;
+
+    int fast() const { return perfect + great + good - late; }
+    int nonCritical() const { return perfect + great + good + miss; }
+};
+
 struct PreviewHudStats {
     int tapPlayed = 0;
     int holdPlayed = 0;
@@ -28,8 +39,40 @@ struct PreviewHudStats {
     int dxScoreMax = 0;
     double finaleRate = 0.0;
     double deluxeRate = 0.0;
-    int deluxeBreakCurrent = 0;
+    double deluxeBreakCurrent = 0;
     int deluxeBreakTotal = 0;
+    PreviewJudgmentCounts judgments;
+
+    int judgedCount() const { return tapPlayed + holdPlayed + slidePlayed + touchPlayed + breakPlayed; }
+    int weightPlayed() const { return tapPlayed + 2 * holdPlayed + 3 * slidePlayed + touchPlayed + 5 * breakPlayed; }
+    int weightTotal() const { return tapTotal + 2 * holdTotal + 3 * slideTotal + touchTotal + 5 * breakTotal; }
+    double remainingRate() const
+    {
+        const int total = weightTotal();
+        return total ? 100. * (total - weightPlayed()) / total : 100.;
+    }
+    double deluxeDownRate(bool includeUnplayedBreaks) const
+    {
+        if (!judgments.nonCritical())
+            return includeUnplayedBreaks ? 101. : 100. + (deluxeBreakTotal ? deluxeBreakCurrent / deluxeBreakTotal : 0.);
+        const double bonus = !includeUnplayedBreaks ? 0.
+            : breakTotal ? double(breakTotal - breakPlayed) / breakTotal : 1.;
+        return deluxeRate + remainingRate() + bonus;
+    }
+
+    // ObjectCounter's side rates and score modes show chart progress.
+    // The center achievement and combo use actual judgments instead.
+    double finaleProgress() const
+    {
+        if (!judgments.nonCritical()) return finaleRate;
+        return weightTotal() ? 100. * (weightPlayed() + .2 * breakPlayed) / weightTotal() : 0.;
+    }
+    double deluxeProgress() const
+    {
+        if (!judgments.nonCritical()) return deluxeRate;
+        return (weightTotal() ? 100. * weightPlayed() / weightTotal() : 0.)
+            + (breakTotal ? double(breakPlayed) / breakTotal : 0.);
+    }
 };
 
 enum class PreviewHudFontArea {

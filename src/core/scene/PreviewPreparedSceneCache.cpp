@@ -324,13 +324,13 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 &guideLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                marker.second + (marker.fakeHead ? .15 : 0.)
+                alpha::headDisplayEnd(marker)
             );
             appendPreparedMarkerEntry(
                 &headLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                marker.second + (marker.fakeHead ? .15 : 0.),
+                alpha::headDisplayEnd(marker),
                 headRepresentativeMarkerIndex
             );
             appendPreparedMarkerEntry(
@@ -347,20 +347,20 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 &guideLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                qMax(marker.second, marker.endSecond)
+                alpha::holdJudgeSecond(marker)
             );
             appendPreparedMarkerEntry(
                 &headLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                qMax(marker.second, marker.endSecond),
+                alpha::holdJudgeSecond(marker),
                 headRepresentativeMarkerIndex
             );
             appendPreparedMarkerEntry(
                 &judgeEffectLayer_,
                 markerIndex,
                 marker.second,
-                qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
+                alpha::holdJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
             );
             continue;
         }
@@ -371,14 +371,14 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                     &guideLayer_,
                     markerIndex,
                     state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                    marker.second + (marker.fakeHead ? .15 : 0.),
+                    alpha::headDisplayEnd(marker),
                     headRepresentativeMarkerIndex
                 );
                 appendPreparedMarkerEntry(
                     &headLayer_,
                     markerIndex,
                     state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - tapTiming.lifecycleDurationSeconds,
-                    marker.second + (marker.fakeHead ? .15 : 0.),
+                    alpha::headDisplayEnd(marker),
                     headRepresentativeMarkerIndex
                 );
                 appendPreparedMarkerEntry(
@@ -402,13 +402,13 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 &touchLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - touchTiming.durationSeconds,
-                marker.second + (marker.fakeHead ? .15 : 0.)
+                alpha::headDisplayEnd(marker)
             );
             appendPreparedMarkerEntry(
                 &touchJudgeLayer_,
                 markerIndex,
                 marker.second,
-                marker.second + miacode::preview_gameplay::kJudgeEffectTouchDurationSeconds
+                alpha::keyJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectTouchDurationSeconds
             );
             continue;
         }
@@ -418,13 +418,13 @@ void PreviewPreparedSceneCache::rebuild(const PreviewFrameState& state)
                 &touchHoldLayer_,
                 markerIndex,
                 state.alphaScene ? alphaVisibleStart(state, marker) : marker.second - touchTiming.durationSeconds,
-                qMax(marker.second, marker.endSecond)
+                alpha::holdJudgeSecond(marker)
             );
             appendPreparedMarkerEntry(
                 &judgeEffectLayer_,
                 markerIndex,
                 marker.second,
-                qMax(marker.second, marker.endSecond) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
+                alpha::holdJudgeSecond(marker) + miacode::preview_gameplay::kJudgeEffectDurationSeconds
             );
             continue;
         }

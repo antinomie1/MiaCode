@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QSet>
 
+#include "core/chart/alpha/AlphaSensors.h"
 #include "core/chart/parser/SimaiParser.h"
 #include "core/chart/model/TimelineData.h"
 #include "core/chart/SlideReferenceData.h"
@@ -644,7 +645,8 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     const QVector<RuntimeTouchGroup>& touchGroups,
     const QHash<int, int>& touchGroupByChildNoteIndex,
     const MuriRenderOptions& renderOptions,
-    MuriDiagnosticCollector* collector)
+    MuriDiagnosticCollector* collector,
+    const alpha::NoiseTimeline* noise)
 {
     QVector<MineHead> mineHeads;
     QSet<QString> seenStars;
@@ -744,6 +746,7 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     int nextSlide = 0;
     int nextWifi = 0;
 
+    QHash<QString, QSet<QString>> gatedTracks;
     QHash<QString, RuntimePadEvent> previousPadStates;
     QVector<int> activeActionIndices;
     int actionPointer = 0;
@@ -785,6 +788,10 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
                     continue;
                 }
 
+                if (noise && alpha::activeNoise((*noise)[alpha::sensorIndex(pad)], nowSecond)) {
+                    if (action.kind != RuntimeHandActionKind::Press) gatedTracks[action.markerKey].insert(pad);
+                    continue;
+                }
                 event.pad = pad;
                 padStates.insert(pad, event);
             }
@@ -866,6 +873,16 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
         note.judgeSecond = qMax(note.endSecond, note.criticalSecond);
     }
 
+    // Attribute an unfinished trace only if the simulated hand actually
+    // touched a required pad during its gate. A skipped area is harmless.
+    const auto blockedArea = [&](const QString& key, const QVector<QStringList>& sequence, int first) {
+        const auto pads = gatedTracks.constFind(key);
+        if (pads == gatedTracks.cend()) return QString{};
+        for (int i = first; i < sequence.size(); ++i)
+            for (const auto& pad : sequence.at(i))
+                if (pads->contains(pad)) return pad;
+        return QString{};
+    };
     for (const RuntimeSlideNoteState& note : slideNotes) {
         miacode::task::CancellationScope::checkpoint();
         if (note.marker->trackMine) {
@@ -880,6 +897,13 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
         result.judgeBad = note.judgeBad;
         result.judgeSecond = note.judgeSecond;
         result.criticalSecond = note.criticalSecond;
+        if (noise && note.curAreaIdx < note.totalAreaNum) {
+            result.blockedPad = blockedArea(note.markerKey, note.judgeSequence, note.curAreaIdx);
+            if (!result.blockedPad.isEmpty()) {
+                result.judgeBad = true;
+                result.judgeSecond = qMax(note.judgeSecond, note.endSecond + kSlideAvailableSeconds);
+            }
+        }
         result.segmentCompletedSeconds.reserve(note.segmentEndAreaIndices.size());
         result.areaHits = note.areaHits;
         result.judgeSequence = note.judgeSequence;
@@ -912,6 +936,19 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
         result.isWifi = true;
         result.judgeBad = note.judgeBad;
         result.judgeSecond = note.judgeSecond;
+        if (noise && gatedTracks.contains(note.markerKey)) {
+            if (!note.padCPassed && gatedTracks.value(note.markerKey).contains(QStringLiteral("C")))
+                result.blockedPad = QStringLiteral("C");
+            for (int lane = 0; lane < note.laneJudgeSequence.size() && result.blockedPad.isEmpty(); ++lane) {
+                if (!note.laneFinished.at(lane))
+                    result.blockedPad = blockedArea(note.markerKey, note.laneJudgeSequence.at(lane),
+                                                    note.curAreaIdxes.at(lane));
+            }
+            if (!result.blockedPad.isEmpty()) {
+                result.judgeBad = true;
+                result.judgeSecond = qMax(note.judgeSecond, note.endSecond + kSlideAvailableSeconds);
+            }
+        }
         result.criticalSecond = note.criticalSecond;
         result.segmentCompletedSeconds.append(note.judgeSecond);
         result.wifiLaneAreaHits = note.areaHits;

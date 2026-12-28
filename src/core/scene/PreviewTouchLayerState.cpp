@@ -39,7 +39,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
             : static_cast<qreal>(state.playheadSeconds - marker.second);
         const PreviewTouchTiming touchTiming = markerTouchTiming(state.alphaScene ? 1. : marker.hsMultiplier);
-        if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= 0.0) {
+        if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= (marker.noiseJudgment ? marker.noiseJudgment->delay : 0.)) {
             continue;
         }
         sensorMarkers[touchRegionKey(marker)].append(markerIndex);
@@ -104,7 +104,7 @@ PreviewTouchLayerState buildPreviewTouchLayerState(
         const qreal deltaSeconds = state.alphaScene ? alphaTouchDelta(state, marker)
             : static_cast<qreal>(state.playheadSeconds - marker.second);
         const PreviewTouchTiming touchTiming = markerTouchTiming(state.alphaScene ? 1. : marker.hsMultiplier);
-        if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= 0.0) {
+        if (deltaSeconds <= -touchTiming.durationSeconds || deltaSeconds >= (marker.noiseJudgment ? marker.noiseJudgment->delay : 0.)) {
             continue;
         }
 

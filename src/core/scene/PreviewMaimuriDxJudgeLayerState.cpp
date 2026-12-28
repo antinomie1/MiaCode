@@ -94,6 +94,10 @@ PreviewSpriteDescriptors buildPreviewMaimuriDxJudgeLayerSprites(
             }
             if (miss) {
                 image = &state.judgeOverlay.simpleText.miss.image;
+            } else if (event.simpleEffect == MuriSimpleJudgeEffect::FastPerfect) {
+                image = &state.judgeOverlay.simpleText.perfect.image;
+            } else if (event.simpleEffect == MuriSimpleJudgeEffect::Great) {
+                image = &state.judgeOverlay.simpleText.great.image;
             } else if (event.simpleEffect == MuriSimpleJudgeEffect::Perfect) {
                 const bool isBreak = simpleBreakByKey.value(event.markerKey, false);
                 image = (isBreak && !state.judgeOverlay.simpleText.breakText.image.isNull())

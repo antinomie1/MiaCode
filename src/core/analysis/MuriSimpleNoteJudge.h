@@ -2,6 +2,8 @@
 
 #include <QVector>
 
+#include "core/chart/alpha/AlphaNoiseInput.h"
+
 #include "core/analysis/MuriRenderOptions.h"
 #include "core/analysis/MuriDiagnosticCollector.h"
 
@@ -19,6 +21,7 @@ void collectSimpleNoteRuntimeDiagnostics(
     const MuriRenderOptions& renderOptions,
     MuriDiagnosticCollector& collector,
     double staticTapOnSlideThresholdSeconds,
-    const QVector<MuriStaticReference>& staticReferences);
+    const QVector<MuriStaticReference>& staticReferences,
+    const alpha::NoiseTimeline* noise = nullptr);
 
 }  // namespace miacode::muri::detail

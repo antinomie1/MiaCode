@@ -569,7 +569,8 @@ TapApproachSample alphaRing(const PreviewFrameState& state, const TimelineNoteMa
     if (!m) return {};
     const double now = state.playheadSeconds;
     const double target = tail ? marker.endSecond : marker.second;
-    if (now >= target && (!marker.fakeHead || marker.type == u"hold")) return {m->destroy * pixelsPerUnit, 1};
+    if (now >= target && ((!marker.fakeHead && !marker.noiseJudgment) || marker.type == u"hold"))
+        return {m->destroy * pixelsPerUnit, 1};
     const double delta = m->scroll->integral(now) - m->scroll->integral(target);
     const double sign = m->destroy < m->spawn ? -1. : 1.;
     if (m->bounce > 0 && tail) {

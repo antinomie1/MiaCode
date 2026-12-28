@@ -46,6 +46,7 @@ enum class MuriDetailKind {
     StaticReference,
     RuntimeHandMultiTouch,
     MineContact,
+    NoiseBlocked,
 };
 
 enum class AreaJudgeCause {
@@ -68,6 +69,8 @@ enum class MuriSimpleJudgeEffect {
     Good,
     Perfect,
     Miss,
+    Great,
+    FastPerfect,
 };
 
 struct MuriPadWindow {
@@ -155,6 +158,7 @@ struct MuriJudgeSpriteEvent {
     QString markerKey;
     QString pad;
     int lane = 1;
+    bool mineContact = false;
 };
 
 struct MuriStaticReferenceNote {

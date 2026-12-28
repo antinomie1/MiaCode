@@ -17,6 +17,7 @@
 #include <QCoreApplication>
 #include <QTextStream>
 #include <QtMath>
+#include <utility>
 
 int main(int argc, char** argv)
 {
@@ -276,6 +277,65 @@ int main(int argc, char** argv)
                    && bad.noteMarkers[0].second == 2., "reject bad sensors and preserve later slots");
         const auto rotated = transformChartText(source, ChartTransformOp::Rotate180);
         expect(rotated.contains(u"XD5[8:1]/XC[1:0]/XA5,XE4[#0.3]"), "noise rotation: " + rotated);
+    }
+    {
+        // External buttons use A, while D and the other touch pads gate independently.
+        const auto blocked = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){8},XA1[4:1]/1f/1d,XD2[4:1]/2d/2,XC[4:1]/C,1,E"));
+        stats.rebuild(blocked.noteMarkers);
+        const auto end = stats.hudStatsAt(2.);
+        expect(blocked.ok && end.totalNotes == 6 && end.judgments.miss == 3
+                   && end.combo == 0 && end.judgedCount() == 6,
+               "gated touch resolves after the later button");
+        expect(stats.hudStatsAt(.39).judgments.miss == 0 && stats.hudStatsAt(.41).judgments.miss == 1
+                   && stats.hudStatsAt(1.).combo == 1 && stats.hudStatsAt(1.07).judgments.miss == 3,
+               "seeking restores head windows and combo");
+        buildTimeline(blocked.noteMarkers, 1, {}, &sfx, &holds);
+        int answers = 0, hits = 0;
+        for (const auto& event : std::as_const(sfx)) {
+            answers += event.kind == u"answer";
+            hits += event.kind == u"judge";
+        }
+        expect(answers == 6 && hits == 3 && sfx.size() == 9, "no hit or firework SFX for missed input");
+        const auto report = MuriAnalyzer::analyze(blocked.noteMarkers);
+        int conflicts = 0;
+        for (const auto& diagnostic : report.diagnostics)
+            conflicts += diagnostic.detailKind == MuriDetailKind::NoiseBlocked;
+        expect(conflicts == 3 && report.mineMisses.isEmpty(), "X conflicts must not be interpreted as mines");
+    }
+    {
+        const auto overlap = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){8},XA1[4:1],XA1[4:1]/1/1m,1,1,XD3[1:0]/3d,XA4[384:1]/4,XA5/5,E"));
+        stats.rebuild(overlap.noteMarkers);
+        expect(overlap.ok && stats.hudStatsAt(1.25).judgments.miss == 2
+                   && stats.hudStatsAt(1.25).combo == 2, "same-pad union, half-open end and zero length");
+        expect(stats.hudStatsAt(1.504).judgedCount() == 5 && stats.hudStatsAt(1.506).judgedCount() == 6
+                   && stats.hudStatsAt(1.76).combo == 3 && stats.hudStatsAt(1.77).combo == 4,
+               "short and default gates retry the head");
+        expect(MuriAnalyzer::analyze(overlap.noteMarkers).mineMisses.isEmpty(),
+               "an input rejected by X cannot detonate a mine");
+        const auto star = SimaiParser::validateSyntax(QStringLiteral("(120){4},XA1[8:1]/1-5[4:1],E"));
+        stats.rebuild(star.noteMarkers);
+        buildTimeline(star.noteMarkers, 1, {}, &sfx, &holds);
+        expect(star.ok && stats.hudStatsAt(2.).judgments.miss == 1 && stats.hudStatsAt(2.).combo == 1
+                   && sfx.size() == 2 && sfx.back().kind == u"slide", "a blocked head leaves its real track");
+    }
+    {
+        const auto sustain = SimaiParser::validateSyntax(QStringLiteral(
+            "(120){8},2h[4:2]/B3h[4:2],XA2[4:1]/XB3[4:1],,,,XA5[4:1],5h[4:2],,,,XB1[4:3]/B1h[4:2],E"));
+        stats.rebuild(sustain.noteMarkers);
+        const auto grades = stats.hudStatsAt(5.).judgments;
+        expect(sustain.ok && grades.good == 3 && grades.fast() == 2 && grades.late == 1 && grades.miss == 1,
+               "hold recovery, interruption and full gate");
+        buildTimeline(sustain.noteMarkers, 1, {}, &sfx, &holds);
+        expect(holds.size() == 2 && qAbs(holds[1].startSecond - holds[0].endSecond - .5) < 1e-6,
+               "both audio paths stop and resume the touch-hold voice");
+        const auto group = SimaiParser::validateSyntax(QStringLiteral("(120){4},XA1[4:1]/A1/B1/C,E"));
+        stats.rebuild(group.noteMarkers);
+        expect(group.ok && stats.hudStatsAt(.5).combo == 3, "touch majority resolves blocked group members");
+        const auto stream = SimaiParser::validateSyntax(QStringLiteral("(120){4}\n@{4}XA1[4:1],\n1,E"));
+        stats.rebuild(stream.noteMarkers);
+        expect(stream.ok && stats.hudStatsAt(1.).judgments.miss == 1, "X in a parallel stream gates the main clock");
     }
     {
         using namespace miacode::preview::scene;

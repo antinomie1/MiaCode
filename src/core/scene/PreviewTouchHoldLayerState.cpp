@@ -117,8 +117,12 @@ PreviewTouchHoldLayerState buildPreviewTouchHoldLayerState(
                 : (marker.isBreak && !state.skin.touchPointBreakImage.isNull())
                     ? state.skin.touchPointBreakImage
                     : ((marker.isEach && !state.skin.touchPointEachImage.isNull()) ? state.skin.touchPointEachImage : state.skin.touchPointImage);
+        // TouchHoldDrop switches only the progress border to its off
+        // sprite. Reuse the grayscale ring generated from the active skin.
+        const bool inactive = alpha::holdInputBlocked(marker, state.playheadSeconds)
+            && deltaSeconds > marker.noiseJudgment->delay;
         const QImage& borderBase =
-            (state.render.useMineSkin && marker.isMine && !state.skin.touchHoldBorderMineImage.isNull())
+            ((inactive || mine) && !state.skin.touchHoldBorderMineImage.isNull())
                 ? state.skin.touchHoldBorderMineImage
                 : (marker.isBreak && !state.skin.touchHoldBreakBorderImage.isNull())
                     ? state.skin.touchHoldBreakBorderImage

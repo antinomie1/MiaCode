@@ -302,23 +302,23 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
         if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
-        if (marker.fakeHead) continue;
+        if (marker.fakeHead || alpha::noiseMiss(marker)) continue;
         if (marker.type != QLatin1String("touch")) {
             continue;
         }
         if (qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y())) {
             continue;
         }
-        const qreal elapsedSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
+        const qreal elapsedSeconds = static_cast<qreal>(state.playheadSeconds - alpha::keyJudgeSecond(marker));
         if (elapsedSeconds < 0.0 || elapsedSeconds > kJudgeEffectTouchDurationSeconds) {
             continue;
         }
         const quint64 key = touchPointKey(marker.touchPoint);
         const auto existing = positionTriggers.constFind(key);
-        if (existing == positionTriggers.constEnd() || marker.second >= existing->second) {
+        if (existing == positionTriggers.constEnd() || alpha::keyJudgeSecond(marker) >= existing->second) {
             TouchJudgeTrigger trigger;
             trigger.marker = &marker;
-            trigger.second = static_cast<qreal>(marker.second);
+            trigger.second = static_cast<qreal>(alpha::keyJudgeSecond(marker));
             positionTriggers.insert(key, trigger);
         }
     }
@@ -372,7 +372,7 @@ PreviewTouchJudgeLayerState buildPreviewTouchJudgeLayerState(
             continue;
         }
         const TimelineNoteMarker& marker = *trigger.marker;
-        const qreal elapsedSeconds = static_cast<qreal>(state.playheadSeconds - marker.second);
+        const qreal elapsedSeconds = static_cast<qreal>(state.playheadSeconds - alpha::keyJudgeSecond(marker));
         if (elapsedSeconds < 0.0 || elapsedSeconds > kJudgeEffectTouchDurationSeconds) {
             continue;
         }

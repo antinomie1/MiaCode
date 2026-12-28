@@ -1432,6 +1432,9 @@ SimaiParseResult parseInternal(
     }
 
     miacode::alpha::applyFakeFlags(state.result.noteMarkers, state.result.alphaEvents);
+    // The main scan masks stream bodies. A gate from any stream covers
+    // the same physical sensor for all simultaneous streams.
+    if (state.result.alphaSource.contains(u'X')) miacode::alpha::applyNoiseJudgments(state.result.noteMarkers);
 
     QHash<int, QVector<TimedMarkerRef>> traceByLane;
     QHash<int, QVector<TimedMarkerRef>> endByLane;

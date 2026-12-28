@@ -514,11 +514,9 @@ QString centerDisplayValue(
     case miacode::preview_gameplay::CenterDisplayMode::AchievementDxPlus:
         return formatCenterAchievement(stats.deluxeRate);
     case miacode::preview_gameplay::CenterDisplayMode::AchievementDxMinus100:
-        if (stats.deluxeBreakTotal > 0)
-            return formatCenterAchievement(100.0 + static_cast<double>(stats.deluxeBreakCurrent) / stats.deluxeBreakTotal);
-        return formatCenterAchievement(100.0);
+        return formatCenterAchievement(stats.deluxeDownRate(false));
     case miacode::preview_gameplay::CenterDisplayMode::AchievementDxMinus101:
-        return formatCenterAchievement(101.0);
+        return formatCenterAchievement(stats.deluxeDownRate(true));
     case miacode::preview_gameplay::CenterDisplayMode::DxScorePlus:
         return QString::number(stats.dxScore);
     case miacode::preview_gameplay::CenterDisplayMode::DxScoreMinus:
@@ -557,11 +555,9 @@ QColor centerDisplayValueColor(
     case Mode::AchievementDxPlus:
         return achievementTierColor(stats.deluxeRate);
     case Mode::AchievementDxMinus100:
-        return achievementTierColor(stats.deluxeBreakTotal > 0
-            ? 100.0 + static_cast<double>(stats.deluxeBreakCurrent) / stats.deluxeBreakTotal
-            : 100.0);
+        return achievementTierColor(stats.deluxeDownRate(false));
     case Mode::AchievementDxMinus101:
-        return achievementTierColor(101.0);
+        return achievementTierColor(stats.deluxeDownRate(true));
     case Mode::DxScorePlus:
     case Mode::DxScoreMinus:
         return QColor(63, 176, 63);
@@ -1287,11 +1283,11 @@ void paintPreviewHudOverlay(
         }
         const auto& stats = state->hudStatsSnapshot;
         const QString finaleLine = QStringLiteral("%1 %")
-            .arg(QString::number(stats.finaleRate, 'f', 2).rightJustified(6, QChar('0')));
+            .arg(QString::number(stats.finaleProgress(), 'f', 2).rightJustified(6, QChar('0')));
         const QString rateLine = QStringLiteral("%1 %")
-            .arg(QString::number(stats.deluxeRate, 'f', 4).rightJustified(8, QChar('0')));
+            .arg(QString::number(stats.deluxeProgress(), 'f', 4).rightJustified(8, QChar('0')));
         const std::array<int, 6> played = {stats.tapPlayed, stats.holdPlayed, stats.slidePlayed,
-            stats.touchPlayed, stats.breakPlayed, stats.combo};
+            stats.touchPlayed, stats.breakPlayed, stats.judgedCount()};
         const std::array<int, 6> totals = {stats.tapTotal, stats.holdTotal, stats.slideTotal,
             stats.touchTotal, stats.breakTotal, stats.totalNotes};
         const std::array<const char*, 6> labels = {"TAP", "HLD", "SLD", "TOH", "BRK", "ALL"};

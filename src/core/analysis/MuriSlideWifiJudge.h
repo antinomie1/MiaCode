@@ -4,6 +4,8 @@
 #include <QString>
 #include <QVector>
 
+#include "core/chart/alpha/AlphaNoiseInput.h"
+
 #include "core/analysis/MuriRenderOptions.h"
 #include "core/analysis/MuriTypes.h"
 #include "core/analysis/MuriAnalyzerModel.h"
@@ -22,7 +24,8 @@ QHash<QString, RuntimeSlideJudgeResult> simulateRuntimeSlideAndWifiJudgments(
     const QVector<RuntimeTouchGroup>& touchGroups,
     const QHash<int, int>& touchGroupByChildNoteIndex,
     const MuriRenderOptions& renderOptions,
-    MuriDiagnosticCollector* collector = nullptr);
+    MuriDiagnosticCollector* collector = nullptr,
+    const alpha::NoiseTimeline* noise = nullptr);
 
 // Folds a simulation result back into the marker's overlay-built MarkerMuriState
 // (per-area checkpoint causes + early-clear flash).

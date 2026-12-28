@@ -628,7 +628,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
     for (int markerIndex = 0; markerIndex < markers.size(); ++markerIndex) {
         const TimelineNoteMarker& marker = markers.markerAt(markerIndex);
         if ((marker.isMine || marker.headMine) && mineHitBy(state.muriAnalysisReport, marker, state.playheadSeconds)) continue;
-        if (marker.fakeHead) continue;
+        if (marker.fakeHead || alpha::noiseMiss(marker)) continue;
         if (marker.type == QLatin1String("tap")) {
             queueLaneTrigger(
                 marker, marker.lane,
@@ -658,14 +658,15 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
                 const int holdEndLane = (marker.endLane >= 1 && marker.endLane <= 8) ? marker.endLane : marker.lane;
                 queueLaneTrigger(
                     marker, holdEndLane,
-                    static_cast<qreal>(marker.endSecond),
+                    static_cast<qreal>(alpha::holdJudgeSecond(marker)),
                     marker.isBreak,
                     static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleStartSeconds),
                     static_cast<qreal>(miacode::preview_gameplay::kJudgeEffectLaneTriggerVisibleEndSeconds),
                     true
                 );
             }
-            if (!marker.isMine && marker.endSecond > marker.second && marker.lane >= 1 && marker.lane <= 8) {
+            if (!marker.isMine && !alpha::holdInputBlocked(marker, state.playheadSeconds)
+                && marker.endSecond > marker.second && marker.lane >= 1 && marker.lane <= 8) {
                 const QPointF laneUnit = laneUnitVector(marker.lane, marker.dZone);
                 const qreal radius = state.alphaScene ? alphaDestroyDistance(state, marker) : kLogicalDistanceEdge;
                 queueHoldSustain(
@@ -680,7 +681,8 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
             continue;
         }
         if (marker.type == QLatin1String("touch_hold")) {
-            if (!marker.isMine && marker.endSecond > marker.second
+            if (!marker.isMine && !alpha::holdInputBlocked(marker, state.playheadSeconds)
+                && marker.endSecond > marker.second
                 && !(qFuzzyIsNull(marker.touchPoint.x()) && qFuzzyIsNull(marker.touchPoint.y()))) {
                 queueHoldSustain(
                     marker.touchPoint,
@@ -696,7 +698,7 @@ PreviewJudgeEffectLayerState buildPreviewJudgeEffectLayerState(
             const qreal facingAngle = (qFuzzyIsNull(radial.x()) && qFuzzyIsNull(radial.y()))
                 ? 0.0
                 : qRadiansToDegrees(qAtan2(radial.y(), radial.x()));
-            queueFreeTrigger(static_cast<qreal>(marker.endSecond), marker.touchPoint, facingAngle, false);
+            queueFreeTrigger(static_cast<qreal>(alpha::holdJudgeSecond(marker)), marker.touchPoint, facingAngle, false);
         }
     }
 
