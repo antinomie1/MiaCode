@@ -34,7 +34,7 @@ struct CommentStripResult {
     int removedTimeSignatures = 0;
 };
 
-// Drops `||` comments from one difficulty's chart text. Inline meter comments
+// Drops line and block comments outside Alpha commands. Inline meter comments
 // (`|| 3/4`) set measure boundaries for the parser and normalization, so they
 // stay unless `removeTimeSignatures`. A line that held only a comment is
 // removed together with its break.
@@ -57,7 +57,7 @@ struct DocumentCleanupReport {
 
 // Applies the enabled steps to `document` in order: strip comments (and time
 // signatures), normalize, unify designer. Normalization is only kept when the
-// parsed notes (timing, lanes, modifiers, HS) are unchanged; otherwise, or when
+// parsed notes, Alpha events and export range match. Otherwise, or when
 // it fails, the difficulty keeps its stripped text and reports a warning.
 // The designer goes to `&des` and to `&des_N` of difficulties whose chart is
 // not empty; chart-less slots keep whatever they had.

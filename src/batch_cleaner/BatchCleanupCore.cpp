@@ -9,9 +9,12 @@
 #include <QStringConverter>
 
 #include <algorithm>
+#include <tuple>
 #include <vector>
 
 #include "core/chart/ChartAssetPaths.h"
+#include "core/chart/alpha/AlphaAssets.h"
+#include "core/chart/alpha/AlphaSource.h"
 #include "core/chart/document/SimaiDocument.h"
 #include "core/chart/document/SimaiTimingMetadata.h"
 #include "core/chart/parser/SimaiCommentScan.h"
@@ -93,7 +96,8 @@ QVector<MediaCopy> planMediaCopies(const QDir& source, SimaiDocument* document)
     QVector<MediaCopy> copies;
     const auto add = [&copies](const QString& path, const QString& relative) {
         for (const MediaCopy& copy : copies) {
-            if (copy.relative.compare(relative, Qt::CaseInsensitive) == 0) {
+            if (copy.relative == relative || (copy.relative.compare(relative, Qt::CaseInsensitive) == 0
+                    && QFileInfo(copy.source) == QFileInfo(path))) {
                 return;
             }
         }
@@ -127,6 +131,8 @@ QVector<MediaCopy> planMediaCopies(const QDir& source, SimaiDocument* document)
             document->videoPath = relative;
         }
     }
+    const auto assets = alpha::projectAssets(*document, source);
+    for (auto it = assets.cbegin(); it != assets.cend(); ++it) add(it.value(), it.key());
     return copies;
 }
 
@@ -139,6 +145,52 @@ bool sameTime(double a, double b)
     return qAbs(a - b) <= kTimeToleranceSeconds;
 }
 
+// A layer's order at equal timestamps matters. Source rows and columns
+// can change during layout, so compare the parsed assignments in order.
+bool sameEvent(const alpha::Event& a, const alpha::Event& b)
+{
+    const auto parameters = [](const alpha::Event& event) {
+        const auto& curve = event.curve;
+        const auto& text = event.subtitle;
+        return std::tie(event.kind, event.stream, event.target, event.reset, event.name, event.arguments, event.bpm,
+                        curve.from.x, curve.from.y, curve.from.z, curve.to.x, curve.to.y, curve.to.z,
+                        curve.easing, curve.power, text.text, text.font, text.index, text.x, text.y, text.size,
+                        text.typewriter, text.centered, text.rgb);
+    };
+    return sameTime(a.second, b.second) && sameTime(a.curve.duration, b.curve.duration)
+        && sameTime(a.subtitle.duration, b.subtitle.duration) && sameTime(a.subtitle.transition, b.subtitle.transition)
+        && parameters(a) == parameters(b);
+}
+
+struct EditorDirective {
+    QStringView text;
+    double second;
+};
+
+QVector<EditorDirective> editorDirectives(const QString& chart, const SimaiParseResult& parsed)
+{
+    const auto source = alpha::scanSource(chart);
+    QVector<EditorDirective> result;
+    if (source.regions.isEmpty()) return result;
+    QVector<int> lineStarts{0};
+    for (int i = 0; i < chart.size(); ++i) {
+        if (chart.at(i) == u'\n') lineStarts.append(i + 1);
+    }
+    // The next main-stream comma is timestamped at the current slot.
+    int index = 0;
+    for (const auto& region : source.regions) {
+        if (region.kind == alpha::RegionKind::Comment) continue;
+        while (index < parsed.beatMarkers.size()) {
+            const auto& beat = parsed.beatMarkers.at(index);
+            if (lineStarts.value(beat.sourceLine - 1) + beat.sourceCol - 1 >= region.start) break;
+            ++index;
+        }
+        const auto text = QStringView(chart).mid(region.start, region.end - region.start).trimmed();
+        result.append({text, index < parsed.beatMarkers.size() ? parsed.beatMarkers.at(index).second : -1.0});
+    }
+    return result;
+}
+
 // Everything a player sees: timing, lanes, note kinds, modifiers and the HS
 // each note was emitted with.
 bool sameNote(const TimelineNoteMarker& a, const TimelineNoteMarker& b)
@@ -146,6 +198,16 @@ bool sameNote(const TimelineNoteMarker& a, const TimelineNoteMarker& b)
     return sameTime(a.second, b.second) && sameTime(a.endSecond, b.endSecond)
         && sameTime(a.slideTraceSecond, b.slideTraceSecond) && a.lane == b.lane && a.endLane == b.endLane
         && a.type == b.type && a.slideTrackKey == b.slideTrackKey && a.touchPad == b.touchPad
+        && a.dZone == b.dZone && a.stream == b.stream && a.fakeHead == b.fakeHead && a.fakeTrack == b.fakeTrack
+        && a.tapUsesStarMaterial == b.tapUsesStarMaterial && a.tapStarDouble == b.tapStarDouble
+        && a.slideHeadUsesTapMaterial == b.slideHeadUsesTapMaterial && a.headBreak == b.headBreak && a.headEx == b.headEx
+        && a.isEach == b.isEach && a.headEach == b.headEach && a.slideEach == b.slideEach && a.sameHeadSlide == b.sameHeadSlide
+        && a.headImagePath == b.headImagePath && a.trackImagePath == b.trackImagePath && a.touchRadius == b.touchRadius
+        && a.borrowedPath == b.borrowedPath && sameTime(a.carrierHoldSeconds, b.carrierHoldSeconds)
+        && (!a.borrowedPath || a.slideSegmentPoints == b.slideSegmentPoints)
+        && a.slideSegmentKeys == b.slideSegmentKeys && a.slideJudgeSequences == b.slideJudgeSequences
+        && std::equal(a.slideSegmentDurations.cbegin(), a.slideSegmentDurations.cend(),
+                      b.slideSegmentDurations.cbegin(), b.slideSegmentDurations.cend(), sameTime)
         && a.isBreak == b.isBreak && a.isEx == b.isEx && a.isMine == b.isMine && a.isFirework == b.isFirework
         && a.trackBreak == b.trackBreak && a.trackMine == b.trackMine && a.headMine == b.headMine
         && a.hasHeadStar == b.hasHeadStar && a.headlessImmediate == b.headlessImmediate
@@ -158,8 +220,20 @@ bool sameNotes(const QString& before, const QString& after, const miacode::simai
     const SimaiParseResult original = SimaiParser::parseForTimeline(before, timing);
     const SimaiParseResult normalized = SimaiParser::parseForTimeline(after, timing);
     if (original.errors.size() != normalized.errors.size()
-        || original.noteMarkers.size() != normalized.noteMarkers.size()) {
+        || original.noteMarkers.size() != normalized.noteMarkers.size()
+        || !sameTime(original.exportStart, normalized.exportStart)
+        || !sameTime(original.exportEnd, normalized.exportEnd)
+        || !std::equal(original.alphaEvents.cbegin(), original.alphaEvents.cend(),
+                       normalized.alphaEvents.cbegin(), normalized.alphaEvents.cend(), sameEvent)) {
         return false;
+    }
+    if (alpha::hasRegions(before) || alpha::hasRegions(after)) {
+        const auto oldDirectives = editorDirectives(before, original);
+        const auto newDirectives = editorDirectives(after, normalized);
+        if (!std::equal(oldDirectives.cbegin(), oldDirectives.cend(), newDirectives.cbegin(), newDirectives.cend(),
+                        [](const auto& a, const auto& b) { return a.text == b.text && sameTime(a.second, b.second); })) {
+            return false;
+        }
     }
     const auto bySecond = [](const TimelineNoteMarker& a, const TimelineNoteMarker& b) { return a.second < b.second; };
     QVector<TimelineNoteMarker> left = original.noteMarkers;
@@ -188,6 +262,35 @@ bool sameNotes(const QString& before, const QString& after, const miacode::simai
     return true;
 }
 
+QString stripBlockComments(const QString& chart, int& removed)
+{
+    if (!chart.contains(u"|*")) return chart;
+    const auto source = alpha::scanSource(chart);
+    QString text;
+    int start = 0;
+    for (const auto& region : source.regions) {
+        if (region.kind == alpha::RegionKind::Stream) {
+            text += QStringView(chart).mid(start, region.contentStart - start);
+            text += stripBlockComments(chart.mid(region.contentStart, region.contentEnd - region.contentStart), removed);
+            start = region.contentEnd;
+        } else if (region.kind == alpha::RegionKind::Comment) {
+            text += QStringView(chart).mid(start, region.start - start);
+            ++removed;
+            // Retain physical line boundaries inside an overlay stream.
+            const int before = text.size();
+            for (int i = region.start; i < region.end; ++i) {
+                const auto ch = chart.at(i);
+                if (ch == u'\n' || ch == u'\r') text += ch;
+            }
+            if (text.size() == before && !text.isEmpty() && !text.back().isSpace()
+                && region.end < chart.size() && !chart.at(region.end).isSpace()) text += u' ';
+            start = region.end;
+        }
+    }
+    text += QStringView(chart).mid(start);
+    return text;
+}
+
 int countComments(const SimaiDocument& document)
 {
     int count = 0;
@@ -202,13 +305,15 @@ int countComments(const SimaiDocument& document)
 CommentStripResult stripChartComments(const QString& chart, bool removeTimeSignatures)
 {
     CommentStripResult result;
-    const QStringList lines = chart.split(QLatin1Char('\n'));
+    const QStringList lines = alpha::chartLines(stripBlockComments(chart, result.removedComments));
     QStringList kept;
     kept.reserve(lines.size());
     for (const QString& rawLine : lines) {
         const bool hasCr = rawLine.endsWith(QLatin1Char('\r'));
         const QString line = hasCr ? rawLine.chopped(1) : rawLine;
-        const int marker = miacode::simai::commentStartForPosition(line, line.size());
+        // A multiline TEXT literal can contain both comment delimiters.
+        const int marker = line.contains(u'<') ? alpha::maskCommands(line).indexOf(u"||")
+                                               : miacode::simai::commentStartForPosition(line, line.size());
         if (marker < 0) {
             kept.append(rawLine);
             continue;
@@ -280,7 +385,7 @@ DocumentCleanupReport cleanupDocument(SimaiDocument* document, const CleanupOpti
                 entry.normalized = true;
             } else {
                 entry.normalizeError = normalized.ok
-                    ? QStringLiteral("整理结果会改变音符（时间、HS 或属性），已保留原排版")
+                    ? QStringLiteral("整理会改变音符、指令或导出区间，已保留原排版")
                     : normalized.errorMessage;
                 report.warnings.append(QStringLiteral("%1：%2")
                                            .arg(SimaiDocument::difficultyName(id), entry.normalizeError));
@@ -505,8 +610,10 @@ JobResult processJob(const ChartJob& job, const CleanupOptions& options, bool wr
         result.error = QStringLiteral("无法创建输出目录：%1").arg(job.outputDir);
         return result;
     }
+    const QString outputRoot = identityPath(target.absolutePath());
     for (const MediaCopy& copy : copies) {
-        if (!copyReplacing(copy.source, target.filePath(copy.relative))) {
+        const QString destination = target.filePath(copy.relative);
+        if (!isSameOrUnder(identityPath(destination), outputRoot) || !copyReplacing(copy.source, destination)) {
             result.status = JobResult::Status::Failed;
             result.error = QStringLiteral("复制资源失败：%1").arg(copy.relative);
             return result;
