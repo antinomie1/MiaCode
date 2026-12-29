@@ -806,8 +806,10 @@ void ScintillaEditorBridge::applyFollow(bool reveal)
         && syncController_->followDifficultyId() == documentSession_->currentDifficultyId()
         && syncController_->followRevision() == documentSession_->documentRevision();
     if (active) followCaretPosition_ = syncController_->followCaret();
-    styler_.follow(active, active ? syncController_->followStart() : 0,
-                  active ? syncController_->followEnd() : 0);
+    // The fill already shows the position while it plays; only the scrolling follows then.
+    const bool marked = active && !(playbackFill_ && syncController_->followPlaybackActive());
+    const int start = active ? syncController_->followStart() : 0;
+    styler_.follow(active, start, marked ? syncController_->followEnd() : start);
     if (send(SCI_GETCARETSTYLE) != CARETSTYLE_INVISIBLE) send(SCI_SETCARETSTYLE, CARETSTYLE_INVISIBLE);
     emit followVisualChanged();
     if (reveal && active && navigationVisible_ && syncController_->followReveal())

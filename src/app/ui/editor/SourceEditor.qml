@@ -610,6 +610,7 @@ Rectangle {
                 radius: 1
                 color: Theme.colors.accent.primary
                 visible: sourceArea.followCaretVisible
+                    && !(sourceArea.playbackFillSource && root.syncController.followPlaybackActive)
 
                 function sync(scrollDeltaX, scrollDeltaY, allowAnimate) {
                     syncTo(sourceArea.followCursorRectangle.x - caretClipOverlay.x,
