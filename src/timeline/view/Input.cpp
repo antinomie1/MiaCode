@@ -252,8 +252,10 @@ void TimelineItem::wheelEvent(QWheelEvent* event)
 
     const QPoint angleDelta = event->angleDelta();
     const QPoint pixelDelta = event->pixelDelta();
-    const int angle = angleDelta.y() != 0 ? angleDelta.y() : angleDelta.x();
-    const int pixel = pixelDelta.y() != 0 ? pixelDelta.y() : pixelDelta.x();
+    // A trackpad reports a little of the other axis with every swipe.
+    const auto dominant = [](QPoint p) { return qAbs(p.x()) > qAbs(p.y()) ? p.x() : p.y(); };
+    const int angle = dominant(angleDelta);
+    const int pixel = dominant(pixelDelta);
     if (angle == 0 && pixel == 0) {
         QQuickItem::wheelEvent(event);
         return;
