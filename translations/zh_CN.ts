@@ -3933,9 +3933,17 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>允许滚动到末行顶部</translation>
     </message>
-    <message id="preferences.editor_playback_fill">
-        <source>Highlight notes as they play</source>
-        <translation>播放时为谱面音符填色</translation>
+    <message id="preferences.editor_follow_style">
+        <source>Playback follow style</source>
+        <translation>代码跟随样式</translation>
+    </message>
+    <message id="preferences.editor_follow_style.fill">
+        <source>Note progress</source>
+        <translation>音符进度</translation>
+    </message>
+    <message id="preferences.editor_follow_style.cursor">
+        <source>Beat marker</source>
+        <translation>光标方块</translation>
     </message>
     <message id="preferences.editor_seek_on_navigate">
         <source>Seek on text clicks and arrow keys</source>

@@ -3933,9 +3933,17 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>末行を上部までスクロール</translation>
     </message>
-    <message id="preferences.editor_playback_fill">
-        <source>Highlight notes as they play</source>
-        <translation>再生に合わせて譜面のノーツを色付け</translation>
+    <message id="preferences.editor_follow_style">
+        <source>Playback follow style</source>
+        <translation>再生追従の表示</translation>
+    </message>
+    <message id="preferences.editor_follow_style.fill">
+        <source>Note progress</source>
+        <translation>ノーツの進行</translation>
+    </message>
+    <message id="preferences.editor_follow_style.cursor">
+        <source>Beat marker</source>
+        <translation>カーソル</translation>
     </message>
     <message id="preferences.editor_seek_on_navigate">
         <source>Seek on text clicks and arrow keys</source>

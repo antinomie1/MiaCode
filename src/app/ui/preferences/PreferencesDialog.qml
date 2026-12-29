@@ -838,11 +838,15 @@ AppDialog {
                                 onToggled: root.preferencesModel.editorScrollPastEnd = checked
                             }
 
-                            PreferenceSwitch {
-                                objectName: "preferencesPlaybackFillSwitch"
-                                text: qsTrId("preferences.editor_playback_fill")
-                                checked: root.preferencesModel.editorPlaybackFillEnabled
-                                onToggled: root.preferencesModel.editorPlaybackFillEnabled = checked
+                            PreferenceCombo {
+                                objectName: "preferencesFollowStyleCombo"
+                                label: qsTrId("preferences.editor_follow_style")
+                                options: [
+                                    { value: false, label: qsTrId("preferences.editor_follow_style.cursor") },
+                                    { value: true, label: qsTrId("preferences.editor_follow_style.fill") }
+                                ]
+                                currentValue: root.preferencesModel.editorPlaybackFillEnabled
+                                onPicked: function(value) { root.preferencesModel.editorPlaybackFillEnabled = value }
                             }
 
                             PreferenceSwitch {

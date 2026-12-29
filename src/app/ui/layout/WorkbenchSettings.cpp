@@ -404,7 +404,7 @@ void WorkbenchSettings::reloadEditorSettings()
     const bool imeDisabled = editorUi.value(QStringLiteral("editor_ime_input_disabled")).toBool(true);
     const bool autoWrap = editorUi.value(QLatin1String(kEditorAutoWrap)).toBool(true);
     const bool scrollPastEnd = editorUi.value(QLatin1String(kEditorScrollPastEnd)).toBool(true);
-    const bool playbackFill = editorUi.value(QLatin1String(kEditorPlaybackFillEnabled)).toBool(true);
+    const bool playbackFill = editorUi.value(QLatin1String(kEditorPlaybackFillEnabled)).toBool(false);
     const bool seekOnNavigate = editorUi.value(QLatin1String(kEditorSeekOnNavigateEnabled)).toBool(false);
     const bool selectionBeatDisplay =
         editorUi.value(QLatin1String(kEditorSelectionBeatDisplay)).toBool(true);

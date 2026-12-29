@@ -215,7 +215,7 @@ private:
     bool editorImeInputDisabled_ = true;
     bool editorAutoWrap_ = true;
     bool editorScrollPastEnd_ = true;
-    bool editorPlaybackFillEnabled_ = true;
+    bool editorPlaybackFillEnabled_ = false;
     bool editorSeekOnNavigateEnabled_ = false;
     bool editorSelectionBeatDisplay_ = true;
     bool editorOverviewRulerEnabled_ = false;

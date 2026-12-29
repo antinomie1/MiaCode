@@ -3933,9 +3933,17 @@ The file may be open in preview, a media player, File Explorer preview pane, or 
         <source>Scroll to top of final line</source>
         <translation>Scroll to top of final line</translation>
     </message>
-    <message id="preferences.editor_playback_fill">
-        <source>Highlight notes as they play</source>
-        <translation>Highlight notes as they play</translation>
+    <message id="preferences.editor_follow_style">
+        <source>Playback follow style</source>
+        <translation>Playback follow style</translation>
+    </message>
+    <message id="preferences.editor_follow_style.fill">
+        <source>Note progress</source>
+        <translation>Note progress</translation>
+    </message>
+    <message id="preferences.editor_follow_style.cursor">
+        <source>Beat marker</source>
+        <translation>Beat marker</translation>
     </message>
     <message id="preferences.editor_seek_on_navigate">
         <source>Seek on text clicks and arrow keys</source>
