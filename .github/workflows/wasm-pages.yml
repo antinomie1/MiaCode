@@ -47,11 +47,12 @@ jobs:
       - run: |
           python3 -m venv /tmp/mia-tools
           /tmp/mia-tools/bin/pip install 'aqtinstall==3.3.0' playwright
+          /tmp/mia-tools/bin/python -m playwright install --with-deps chromium
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libfreetype6 libdbus-1-3
           /tmp/mia-tools/bin/aqt install-qt linux desktop 6.10.3 linux_gcc_64 -m qtshadertools qtmultimedia -O "$RUNNER_TEMP/Qt"
           /tmp/mia-tools/bin/aqt install-qt all_os wasm 6.10.3 wasm_multithread -m qtshadertools qtmultimedia -O "$RUNNER_TEMP/Qt"
           export QT_HOST="$RUNNER_TEMP/Qt/6.10.3/gcc_64" QT_WASM="$RUNNER_TEMP/Qt/6.10.3/wasm_multithread"
           bash web/qt/build.sh build-wasm "$RUNNER_TEMP/preview/MiaCode"
-          /tmp/mia-tools/bin/python -m playwright install --with-deps chromium
           python3 -m http.server 8300 --directory "$RUNNER_TEMP/preview" >/tmp/mia-http.log 2>&1 &
           /tmp/mia-tools/bin/python web/qt/smoke.py http://localhost:8300/MiaCode/
       - uses: actions/upload-pages-artifact@v3
