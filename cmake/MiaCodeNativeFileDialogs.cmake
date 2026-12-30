@@ -2,7 +2,9 @@ function(miacode_enable_native_file_dialogs target)
     target_sources(${target} PRIVATE
         src/app/ui/dialogs/NativeFolderPicker.h
         src/app/ui/dialogs/NativeFolderPicker.cpp)
-    if(APPLE)
+    if(EMSCRIPTEN)
+        # BrowserFiles supplies the platform picker without DBus.
+    elseif(APPLE)
         target_sources(${target} PRIVATE src/app/ui/dialogs/NativeFolderPickerMac.mm)
         target_link_libraries(${target} PRIVATE "-framework AppKit")
     elseif(WIN32)

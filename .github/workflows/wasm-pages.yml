@@ -1,8 +1,8 @@
-name: WebAssembly editor
+name: Native Qt WebAssembly editor
 on:
   push:
     branches: [alpha_syntax]
-    paths: ['web/**', 'src/core/**', 'src/common/**', 'resources/slide_data.qrc', 'assets/reference/slide_data.json', '.github/workflows/wasm-pages.yml']
+    paths: ['web/**', 'CMakeLists.txt', 'cmake/**', 'src/**', 'resources/**', 'assets/**', 'translations/**', 'third_party/ScintillaQuick', '.github/workflows/wasm-pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,31 +12,48 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           sparse-checkout: |
-            web
-            src
-            resources/slide_data.qrc
-            assets/reference/slide_data.json
-            LICENSE
-            THIRD_PARTY_NOTICES.md
+            /CMakeLists.txt
+            /cmake/
+            /src/
+            /resources/
+            /translations/
+            /assets/SFX/
+            /assets/background/
+            /assets/comics/
+            /assets/fonts/
+            /assets/noteguide/
+            /assets/reference/
+            /assets/skin/
+            /third_party/miniz/
+            /third_party/soundtouch/
+            /third_party/bass/include/
+            /third_party/ScintillaQuick
+            /.gitmodules
+            /web/
+            /LICENSE
+            /THIRD_PARTY_NOTICES.md
+            /licenses/
           sparse-checkout-cone-mode: false
+      - run: git submodule update --init --recursive third_party/ScintillaQuick
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: 4.0.7
       - run: |
           python3 -m venv /tmp/mia-tools
           /tmp/mia-tools/bin/pip install 'aqtinstall==3.3.0' playwright
-          /tmp/mia-tools/bin/aqt install-qt linux desktop 6.10.3 linux_gcc_64 --archives qtbase icu -O "$RUNNER_TEMP/Qt"
-          /tmp/mia-tools/bin/aqt install-qt all_os wasm 6.10.3 wasm_singlethread --archives qtbase -O "$RUNNER_TEMP/Qt"
-          export QT_HOST="$RUNNER_TEMP/Qt/6.10.3/gcc_64" QT_WASM="$RUNNER_TEMP/Qt/6.10.3/wasm_singlethread"
-          bash web/build.sh build-web "$RUNNER_TEMP/preview/MiaCode"
+          /tmp/mia-tools/bin/aqt install-qt linux desktop 6.10.3 linux_gcc_64 -m qtshadertools qtmultimedia -O "$RUNNER_TEMP/Qt"
+          /tmp/mia-tools/bin/aqt install-qt all_os wasm 6.10.3 wasm_multithread -m qtshadertools qtmultimedia -O "$RUNNER_TEMP/Qt"
+          export QT_HOST="$RUNNER_TEMP/Qt/6.10.3/gcc_64" QT_WASM="$RUNNER_TEMP/Qt/6.10.3/wasm_multithread"
+          bash web/qt/build.sh build-wasm "$RUNNER_TEMP/preview/MiaCode"
           /tmp/mia-tools/bin/python -m playwright install --with-deps chromium
           python3 -m http.server 8300 --directory "$RUNNER_TEMP/preview" >/tmp/mia-http.log 2>&1 &
-          /tmp/mia-tools/bin/python web/smoke.py http://localhost:8300/MiaCode/
+          /tmp/mia-tools/bin/python web/qt/smoke.py http://localhost:8300/MiaCode/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/preview/MiaCode

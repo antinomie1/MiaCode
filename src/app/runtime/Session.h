@@ -65,7 +65,11 @@ class QThreadPool;
 class PreviewRuntime;
 class PreviewStageMediaHost;
 struct IntroBannerSpec;
+#ifdef Q_OS_WASM
+#include <QProcess>
+#else
 class QProcess;
+#endif
 class QTimer;
 class QWheelEvent;
 class QWindow;

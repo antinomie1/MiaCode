@@ -197,6 +197,10 @@ bool fileIsExecutable(const QString& path)
 
 QString resolveFfmpegExecutable()
 {
+#ifdef Q_OS_WASM
+    return {};
+#else
+
 #ifdef Q_OS_WIN
     const QString ffmpegName = QStringLiteral("ffmpeg.exe");
 #if defined(Q_PROCESSOR_ARM_64)
@@ -242,10 +246,16 @@ QString resolveFfmpegExecutable()
         return normalizePath(fromPath);
     }
     return QString();
+#endif
 }
 
 QString resolveFfprobeExecutable(const QString& ffmpegPath)
 {
+#ifdef Q_OS_WASM
+    Q_UNUSED(ffmpegPath);
+    return {};
+#else
+
 #ifdef Q_OS_WIN
     const QString ffprobeName = QStringLiteral("ffprobe.exe");
 #else
@@ -263,6 +273,7 @@ QString resolveFfprobeExecutable(const QString& ffmpegPath)
         return normalizePath(fromPath);
     }
     return QString();
+#endif
 }
 
 bool hasEncoderToken(const QString& encodersOutput, const QString& encoderName)
@@ -308,6 +319,12 @@ bool probeHardwareEncoderRuntime(
     QString* detail
 )
 {
+#ifdef Q_OS_WASM
+    Q_UNUSED(ffmpegPath); Q_UNUSED(candidate); Q_UNUSED(outputWidth); Q_UNUSED(outputHeight); Q_UNUSED(fps);
+    if (detail) *detail = QStringLiteral("Native FFmpeg encoding is unavailable in the browser");
+    return false;
+#else
+
     QProcess probe;
     probe.setProcessChannelMode(QProcess::MergedChannels);
     const int safeFps = qMax(1, fps);
@@ -386,6 +403,7 @@ bool probeHardwareEncoderRuntime(
                        .arg(truncateForLog(output, 280));
     }
     return ok;
+#endif
 }
 
 VideoEncoderConfig chooseVideoEncoder(
@@ -397,6 +415,12 @@ VideoEncoderConfig chooseVideoEncoder(
     const ExportRuntimeConfig& exportConfig,
     QString* probeLog)
 {
+#ifdef Q_OS_WASM
+    Q_UNUSED(ffmpegPath); Q_UNUSED(plan); Q_UNUSED(outputWidth); Q_UNUSED(outputHeight); Q_UNUSED(fps); Q_UNUSED(exportConfig);
+    if (probeLog) *probeLog = QStringLiteral("Native FFmpeg encoding is unavailable in the browser");
+    return {};
+#else
+
     QProcess query;
     query.setProcessChannelMode(QProcess::MergedChannels);
     query.start(ffmpegPath, {QStringLiteral("-hide_banner"), QStringLiteral("-encoders")}, QIODevice::ReadOnly);
@@ -508,6 +532,7 @@ VideoEncoderConfig chooseVideoEncoder(
     if (probeLog) *probeLog = QStringLiteral("encoder_probe no_available_encoder rate=%1 runtime=%2")
         .arg(videoRateControlToken(plan.control), truncateForLog(attempts.join(QLatin1Char(';')), 2400));
     return {};
+#endif
 }
 
 }  // namespace miacode::video_export::detail

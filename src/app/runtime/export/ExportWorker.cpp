@@ -919,6 +919,12 @@ bool miacode::runtime::VideoExportHost::runVideoExportWorkerSync(
 
 bool miacode::runtime::VideoExportHost::launchVideoExportWorker(const VideoExportSnapshot& snapshot, QString* errorMessage)
 {
+#ifdef Q_OS_WASM
+    Q_UNUSED(snapshot);
+    if (errorMessage) *errorMessage = QStringLiteral("Video/GIF export requires the desktop FFmpeg worker and is unavailable in this browser build.");
+    return false;
+#else
+
     MC_OP("miacode::runtime::VideoExportHost::launchVideoExportWorker");
     _mc_op_.note(QStringLiteral("output=%1").arg(snapshot.outputPath));
     if (session_.applicationServices_.jobProgress().active()) {
@@ -1023,6 +1029,7 @@ bool miacode::runtime::VideoExportHost::launchVideoExportWorker(const VideoExpor
     }
     emit session_.videoExportWorkerRunningChanged(true);
     return true;
+#endif
 }
 
 void miacode::runtime::VideoExportHost::handleVideoExportWorkerStdout()
@@ -1359,10 +1366,12 @@ void miacode::runtime::VideoExportHost::cancelVideoExportWorker()
     // moment and hiding progress here would look like the export had finished.
     this->reportExportProgress(
         -1, miacode::localizedText("dialog.video_export.progress.canceling"));
+#if QT_CONFIG(thread)
     if (gifExportThread_ != nullptr) {
         gifExportThread_->requestInterruption();
         return;
     }
+#endif
     if (session_.videoExportWorkerProcess_ == nullptr || session_.videoExportWorkerProcess_->state() == QProcess::NotRunning) {
         return;
     }
@@ -1385,12 +1394,14 @@ void miacode::runtime::VideoExportHost::clearVideoExportWorkerState()
     totalTimer.start();
     const bool hadVideoExportProcess = session_.videoExportWorkerProcess_ != nullptr;
     const bool hadWorkerProcess = hadVideoExportProcess || gifExportThread_ != nullptr;
+#if QT_CONFIG(thread)
     if (gifExportThread_ != nullptr) {
         gifExportThread_->disconnect(&session_);
         gifExportThread_->requestInterruption();
         gifExportThread_->wait();
         gifExportThread_ = nullptr;
     }
+#endif
     if (session_.videoExportWorkerProcess_ != nullptr) {
         QElapsedTimer processTimer;
         processTimer.start();

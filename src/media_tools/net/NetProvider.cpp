@@ -1,3 +1,4 @@
+#include "common/PlatformTimeZone.h"
 #include "media_tools/net/NetProvider.h"
 
 #include "media_tools/net/NetClient.h"
@@ -89,7 +90,7 @@ public:
         request_.forceRefresh = values.value(QStringLiteral("forceRefresh")).toBool(false);
         request_.sort = values.value(QStringLiteral("sort")).toString(QStringLiteral("uploaded_desc"));
         const QString zone = values.value(QStringLiteral("timeZone")).toString();
-        if (!zone.isEmpty()) request_.timeZone = QTimeZone(zone.toUtf8());
+        if (!zone.isEmpty()) request_.timeZone = miacode::platform::namedTimeZone(zone);
         if (values.contains(QStringLiteral("startDate"))) request_.startDate = QDate::fromString(values.value(QStringLiteral("startDate")).toString(), Qt::ISODate);
         if (values.contains(QStringLiteral("endDate"))) request_.endDate = QDate::fromString(values.value(QStringLiteral("endDate")).toString(), Qt::ISODate);
     }

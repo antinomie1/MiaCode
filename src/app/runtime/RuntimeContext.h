@@ -4,6 +4,9 @@
 #include <memory>
 
 #include <QtCore>
+#ifdef Q_OS_WASM
+#include <QProcess>
+#endif
 #include <QtGui>
 
 #include "audio/PreviewAudioSettings.h"

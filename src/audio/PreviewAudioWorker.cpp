@@ -94,8 +94,18 @@ PreviewAudioWorker::PreviewAudioWorker(
     , snapshotCallback_(std::move(snapshotCallback))
     , facadeOwningThreadId_(facadeOwningThreadId)
 {
+#ifndef Q_OS_WASM
     thread_.reset(QThread::create([this] { run(); }));
     thread_->start();
+#else
+    // The browser owns the event loop. Never block it waiting for an audio
+    // worker; pump the same queue/state machine on that loop instead.
+    browserTimer_ = std::make_unique<QTimer>();
+    browserTimer_->setInterval(8);
+    QObject::connect(browserTimer_.get(), &QTimer::timeout,
+                     browserTimer_.get(), [this] { runEventLoopTick(); });
+    browserTimer_->start();
+#endif
 }
 
 PreviewAudioWorker::~PreviewAudioWorker()
@@ -240,6 +250,20 @@ NonGuiBarrierWaitStatus PreviewAudioWorker::waitForCompletionForNonGui(
 
 void PreviewAudioWorker::shutdownAndJoin()
 {
+#ifdef Q_OS_WASM
+    if (!browserTimer_) return;
+    acceptingPosts_.store(false, std::memory_order_release);
+    browserTimer_.reset();
+    {
+        std::scoped_lock lock(callbackMutex_, nonGuiBarrierMutex_);
+        callbackDeliveryEnabled_ = false;
+        nonGuiShuttingDown_ = true;
+    }
+    nonGuiBarrierCv_.notify_all();
+    stopBackend(browserBackend_);
+    browserState_.reset();
+    browserHealth_.reset();
+#else
     if (currentPreviewAudioWorker == this) {
         throw std::logic_error(
             "PreviewAudioWorker::shutdownAndJoin must not be called from its worker thread");
@@ -275,47 +299,17 @@ void PreviewAudioWorker::shutdownAndJoin()
     }
     thread_->wait();
     thread_.reset();
+#endif
 }
 
 void PreviewAudioWorker::run()
 {
+#ifndef Q_OS_WASM
     const miacode::InteractiveThreadSchedulingScope scheduling("preview_audio");
     currentPreviewAudioWorker = this;
     workerThreadId_.store(currentThreadId(), std::memory_order_release);
-    publishLifecycle(WorkerLifecycle::Constructing);
-
     RuntimeState state;
-    std::unique_ptr<PreviewAudioBackend> backend;
-    try {
-        backend = factory_ ? factory_() : nullptr;
-        if (backend == nullptr) {
-            publishLifecycle(
-                WorkerLifecycle::Degraded,
-                CommandError::BackendUnavailable,
-                QStringLiteral("preview audio backend factory returned null"));
-        } else {
-            const BackendSnapshot backendState = captureBackendSnapshot(*backend);
-            if (backendState.ready) {
-                publishBackendLifecycle(WorkerLifecycle::Ready, backendState);
-            } else {
-                publishLifecycle(
-                    WorkerLifecycle::Degraded,
-                    CommandError::BackendUnavailable,
-                    QStringLiteral("preview audio backend is not initialized"),
-                    nullptr,
-                    backend->nativeErrorCode());
-            }
-        }
-    } catch (const std::exception& error) {
-        backend.reset();
-        publishLifecycle(WorkerLifecycle::Degraded, CommandError::BackendUnavailable, exceptionDetail(error));
-    } catch (...) {
-        backend.reset();
-        publishLifecycle(
-            WorkerLifecycle::Degraded,
-            CommandError::BackendUnavailable,
-            QStringLiteral("unknown preview audio backend factory failure"));
-    }
+    auto backend = initializeBackend();
 
     PreviewAudioHealthSampleSchedule healthSchedule(SteadyClock::now());
     for (;;) {
@@ -357,6 +351,52 @@ void PreviewAudioWorker::run()
         }
     }
 
+    stopBackend(backend);
+    currentPreviewAudioWorker = nullptr;
+#endif
+}
+
+std::unique_ptr<PreviewAudioBackend> PreviewAudioWorker::initializeBackend()
+{
+    publishLifecycle(WorkerLifecycle::Constructing);
+
+    std::unique_ptr<PreviewAudioBackend> backend;
+    try {
+        backend = factory_ ? factory_() : nullptr;
+        if (backend == nullptr) {
+            publishLifecycle(
+                WorkerLifecycle::Degraded,
+                CommandError::BackendUnavailable,
+                QStringLiteral("preview audio backend factory returned null"));
+        } else {
+            const BackendSnapshot backendState = captureBackendSnapshot(*backend);
+            if (backendState.ready) {
+                publishBackendLifecycle(WorkerLifecycle::Ready, backendState);
+            } else {
+                publishLifecycle(
+                    WorkerLifecycle::Degraded,
+                    CommandError::BackendUnavailable,
+                    QStringLiteral("preview audio backend is not initialized"),
+                    nullptr,
+                    backend->nativeErrorCode());
+            }
+        }
+    } catch (const std::exception& error) {
+        backend.reset();
+        publishLifecycle(WorkerLifecycle::Degraded, CommandError::BackendUnavailable, exceptionDetail(error));
+    } catch (...) {
+        backend.reset();
+        publishLifecycle(
+            WorkerLifecycle::Degraded,
+            CommandError::BackendUnavailable,
+            QStringLiteral("unknown preview audio backend factory failure"));
+    }
+
+    return backend;
+}
+
+void PreviewAudioWorker::stopBackend(std::unique_ptr<PreviewAudioBackend>& backend)
+{
     publishLifecycle(WorkerLifecycle::ShuttingDown, CommandError::ShuttingDown);
     CommandError shutdownError = CommandError::None;
     QString shutdownDetail;
@@ -395,8 +435,38 @@ void PreviewAudioWorker::run()
         shutdownDetail,
         nullptr,
         shutdownNativeErrorCode);
-    currentPreviewAudioWorker = nullptr;
 }
+
+#ifdef Q_OS_WASM
+void PreviewAudioWorker::runEventLoopTick()
+{
+    if (!browserState_) {
+        browserState_ = std::make_unique<RuntimeState>();
+        workerThreadId_.store(currentThreadId(), std::memory_order_release);
+        browserBackend_ = initializeBackend();
+        browserHealth_ = std::make_unique<PreviewAudioHealthSampleSchedule>(SteadyClock::now());
+    }
+    auto& state = *browserState_;
+    // Bound each pass to avoid starving input and the renderer.
+    for (int n = 0; n < 16; ++n) {
+        if (state.pauseBarrierGeneration != 0) {
+            if (auto invalidated = takeDeferredDevicePauseInvalidation()) {
+                deliverDevicePauseBarrierStale(std::move(*invalidated));
+                continue;
+            }
+        }
+        auto command = queue_.takeNext();
+        if (!command) break;
+        if (command->kind == CommandKind::Shutdown) break;
+        execute(std::move(*command), browserBackend_, state);
+    }
+    if (browserBackend_ && browserHealth_->isDue(SteadyClock::now())) {
+        sampleHealth(*browserBackend_, state);
+        browserHealth_->markSampled(SteadyClock::now());
+    }
+}
+#endif
+
 
 void PreviewAudioWorker::execute(
     PreviewAudioCommand command,

@@ -1,3 +1,4 @@
+#include "common/BrowserDownload.h"
 #include "core/chart/alpha/AlphaSyntax.h"
 #include "app/services/FileDialogPreferences.h"
 #include "common/LocalizedText.h"
@@ -1526,8 +1527,13 @@ void DocumentModel::saveSectionOrAskForPath(
         if (onSaved) onSaved(false);
         return;
     }
-    const auto finish = [onSaved = std::move(onSaved)](bool saved) {
-        if (onSaved) onSaved(saved);
+    const auto finish = [this, onSaved = std::move(onSaved)](bool saved) {
+        if (onSaved) {
+#ifdef Q_OS_WASM
+            if (saved) saved = miacode::browser::downloadSavedChart(currentFilePath());
+#endif
+            onSaved(saved);
+        }
     };
     if (fileService_ == nullptr || workspace_ == nullptr) {
         finish(false);

@@ -1,3 +1,7 @@
+#include <QtGlobal>
+#ifdef Q_OS_WASM
+#include "preview/quick_scene/StageMediaFrameReader_Wasm.inc"
+#else
 #include "preview/quick_scene/StageMediaFrameReader.h"
 
 #include <QImageReader>
@@ -281,3 +285,5 @@ QImage StageMediaFrameReader::frameAt(double seconds, QString* errorMessage)
     d->imageTimestamp = imageTimestamp;
     return d->image;
 }
+
+#endif // Q_OS_WASM

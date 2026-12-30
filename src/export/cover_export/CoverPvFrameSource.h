@@ -6,7 +6,11 @@
 #include <QString>
 #include <QStringList>
 
+#ifdef Q_OS_WASM
+#include <QProcess>
+#else
 class QProcess;
+#endif
 
 namespace miacode::cover_export {
 

@@ -71,7 +71,7 @@ int parseNetUploadRetryAfterSeconds(const QString& value, const QDateTime& nowUt
             trimmed,
             QStringLiteral("ddd, dd MMM yyyy HH:mm:ss 'GMT'"));
         if (retryTime.isValid()) {
-            retryTime.setTimeZone(QTimeZone::utc());
+            retryTime.setTimeZone(QTimeZone(QTimeZone::UTC));
         }
     }
     if (!retryTime.isValid()) {

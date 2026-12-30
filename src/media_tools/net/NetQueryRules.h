@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/PlatformTimeZone.h"
 #include "media_tools/net/NetChart.h"
 
 #include <QDate>
@@ -19,7 +20,7 @@ struct NetQueryRequest {
     QString title;
     QDate startDate;
     QDate endDate;
-    QTimeZone timeZone = QTimeZone::systemTimeZone();
+    QTimeZone timeZone = miacode::platform::systemTimeZone();
     bool caseSensitive = false;
     bool forceRefresh = false;
     QString sort = QStringLiteral("uploaded_desc");

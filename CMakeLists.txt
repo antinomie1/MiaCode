@@ -34,6 +34,9 @@ if (APPLE)
 endif()
 
 project(MiaCode VERSION ${MIACODE_VERSION} LANGUAGES C CXX)
+if(EMSCRIPTEN)
+    include_directories(BEFORE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/wasm")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -137,7 +140,9 @@ qt_policy(SET QTP0001 NEW)
 # (qhwvideobuffer_p.h / qvideotexturehelper_p.h) that QtAVPlayer's
 # QAVVideoFrame -> QVideoFrame bridge needs. The Windows, macOS, and Linux
 # QtAVPlayer preview backends use it (see the QtAVPlayer block below).
-find_package(Qt6 6.10 REQUIRED COMPONENTS MultimediaQuickPrivate)
+if(NOT EMSCRIPTEN)
+    find_package(Qt6 6.10 REQUIRED COMPONENTS MultimediaQuickPrivate)
+endif()
 
 # Pinned ScintillaQuick sources are maintained as a Git submodule.
 set(MIACODE_SCINTILLAQUICK_REVISION "bfa6ae93315942b591878b0e709e1363bc07bfd6")
@@ -265,6 +270,7 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endforeach()
 endif()
 
+if(NOT EMSCRIPTEN)
 # ---------------------------------------------------------------------------
 # QtAVPlayer (FFmpeg) — preview background-video decode backend.
 #
@@ -356,10 +362,18 @@ endif()
     # Sets QtAVPlayer_SOURCES / QtAVPlayer_LIBS (absolute import-lib paths via
     # find_library) and globally defines QT_BUILD_QTAVPLAYER_LIB.
     include("${QT_AVPLAYER_DIR}/QtAVPlayer.cmake")
+endif()
 
 include(cmake/MiaCodeModules.cmake)
 
-add_executable(MiaCode WIN32 MACOSX_BUNDLE
+if(EMSCRIPTEN)
+    set(miacode_application_command qt_add_executable)
+    set(miacode_application_flags MANUAL_FINALIZATION)
+else()
+    set(miacode_application_command add_executable)
+    set(miacode_application_flags WIN32 MACOSX_BUNDLE)
+endif()
+cmake_language(CALL "${miacode_application_command}" MiaCode ${miacode_application_flags}
     src/app/main.cpp
     src/app/services/ApplicationServices.cpp
     src/app/services/ApplicationServices.h
@@ -579,7 +593,7 @@ set_target_properties(MiaCode PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.fanfaredash.MiaCode"
 )
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     set_target_properties(MiaCode PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
     )
@@ -877,6 +891,8 @@ qt_add_qml_module(MiaCode
     URI MiaCode.UI
     VERSION 1.0
     SOURCES
+        src/app/ui/dialogs/BrowserFiles.cpp
+        src/app/ui/dialogs/BrowserFiles.h
         src/app/ui/ApplicationContext.cpp
         src/app/ui/net/NetModel.cpp
         src/app/ui/net/NetModel.h
@@ -1003,6 +1019,7 @@ target_include_directories(MiaCode PRIVATE
     # qmltyperegistrar includes QML_ELEMENT headers by file name only; project
     # code includes them by their src-rooted path.
     src/app/ui/chrome
+    src/app/ui/dialogs
     src/app/ui/editor
     src/app/ui/layout
     src/app/ui/pet
@@ -1216,7 +1233,7 @@ if (WIN32)
     endif()
 endif()
 
-if (MIACODE_BUILD_BATCH_CLEANER)
+if (MIACODE_BUILD_BATCH_CLEANER AND NOT EMSCRIPTEN)
     include(cmake/BatchCleaner.cmake)
 endif()
 
@@ -1269,4 +1286,21 @@ if (WIN32)
     else()
         message(WARNING "windeployqt not found. Qt runtime DLLs will not be auto-deployed.")
     endif()
+endif()
+
+if(EMSCRIPTEN)
+    set_target_properties(MiaCode PROPERTIES QT_WASM_INITIAL_MEMORY "128MB")
+    target_link_options(MiaCode PRIVATE -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1 "SHELL:-Wl,--error-limit=0")
+    file(GLOB wasmsfx "${PROJECT_SOURCE_DIR}/assets/SFX/*.wav")
+    foreach(sfx IN LISTS wasmsfx)
+        get_filename_component(name "${sfx}" NAME)
+        if(NOT name STREQUAL "track_start.wav")
+            target_link_options(MiaCode PRIVATE "SHELL:--preload-file ${sfx}@/assets/SFX/${name}")
+        endif()
+    endforeach()
+    foreach(assetDir IN ITEMS background comics fonts noteguide skin)
+        target_link_options(MiaCode PRIVATE "SHELL:--preload-file ${PROJECT_SOURCE_DIR}/assets/${assetDir}@/assets/${assetDir}")
+    endforeach()
+    qt_import_qml_plugins(MiaCode)
+    qt_finalize_executable(MiaCode)
 endif()

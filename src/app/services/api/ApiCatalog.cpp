@@ -1,3 +1,4 @@
+#include "common/PlatformTimeZone.h"
 #include "app/services/api/ApiCatalog.h"
 #include "app/services/api/generated/NetApiCatalogData.h"
 
@@ -73,7 +74,7 @@ bool validateValue(const QJsonObject& rules, QJsonValue& value, const QString& p
         if (rules.value(QStringLiteral("x-normalize")) == QLatin1String("tag")
             && text.startsWith(QStringLiteral("tag:"), Qt::CaseInsensitive)) text = text.mid(4).trimmed();
         if (rules.value(QStringLiteral("x-format")) == QLatin1String("time-zone")
-            && text == QLatin1String("system")) text = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+            && text == QLatin1String("system")) text = miacode::platform::systemTimeZoneId();
         value = text;
     }
     const auto type = rules.value(QStringLiteral("type"));
@@ -143,7 +144,7 @@ bool validateValue(const QJsonObject& rules, QJsonValue& value, const QString& p
             if (!valid) return fail();
         }
         if (rules.value(QStringLiteral("x-format")) == QLatin1String("time-zone")
-            && !QTimeZone(text.toUtf8()).isValid()) return fail();
+            && !miacode::platform::namedTimeZone(text).isValid()) return fail();
         const QString format = rules.value(QStringLiteral("format")).toString();
         if (format == QLatin1String("date")) {
             const auto date = QDate::fromString(text, Qt::ISODate);

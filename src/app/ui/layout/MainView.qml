@@ -288,6 +288,14 @@ Item {
     }
 
     function showOpenFileDialog() {
+        if (Qt.platform.os === "wasm") {
+            BrowserFiles.pick(false, false, root.documentSession.openFileNameFilters(),
+                              function(urls, error) {
+                if (error.length > 0) console.warn("Browser chart import:", error)
+                if (urls.length > 0) root.requestOpenFile(urls[0])
+            })
+            return
+        }
         const location = root.documentSession.fileDialogLocation(false)
         openFileDialog.currentFolder = location.folder
         openFileDialog.nameFilters = root.documentSession.openFileNameFilters()
@@ -297,6 +305,11 @@ Item {
 
     function showSaveFileDialog() {
         const location = root.documentSession.fileDialogLocation(true)
+        if (Qt.platform.os === "wasm") {
+            const target = BrowserFiles.saveTarget(location.file)
+            if (target.toString().length > 0) root.commands.saveDocumentAs(target)
+            return
+        }
         saveFileDialog.currentFolder = location.folder
         saveFileDialog.selectedFile = location.file
         saveFileDialog.open()

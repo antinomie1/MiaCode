@@ -39,11 +39,13 @@ MediaToolsModel::MediaToolsModel(                               miacode::UiReque
 MediaToolsModel::~MediaToolsModel()
 {
     // The worker owns no UI, but it must not outlive this model's cancel flag.
+#if QT_CONFIG(thread)
     if (batchThread_ != nullptr) {
         batchCancelRequested_ = true;
         batchThread_->quit();
         batchThread_->wait();
     }
+#endif
 }
 
 QVariantList MediaToolsModel::batchJobs() const
@@ -199,6 +201,15 @@ void MediaToolsModel::setRowStatus(int row, const miacode::LocalizedText& status
 
 void MediaToolsModel::startBatchCompression()
 {
+#ifdef Q_OS_WASM
+    if (uiRequests_ != nullptr) {
+        uiRequests_->postNotice(miacode::NoticeSeverity::Information,
+            miacode::localizedText("media_tools.batch_pv_title"),
+            miacode::LocalizedText(QStringLiteral("Batch video compression requires desktop FFmpeg.")));
+    }
+    return;
+#else
+
     miacode::UiRequestService* const requests = uiRequests_;
     miacode::JobProgressService* const jobProgress = jobProgress_;
     if (requests == nullptr || jobProgress == nullptr || batchRunning_ || jobs_.isEmpty()) {
@@ -272,6 +283,7 @@ void MediaToolsModel::startBatchCompression()
                 }
             });
     thread->start();
+#endif
 }
 
 void MediaToolsModel::finishBatch(

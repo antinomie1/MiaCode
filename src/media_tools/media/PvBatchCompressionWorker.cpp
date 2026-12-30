@@ -6,7 +6,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocale>
+#ifndef Q_OS_WASM
 #include <QProcess>
+#endif
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -17,6 +19,7 @@
 namespace miacode::media {
 namespace {
 
+#ifndef Q_OS_WASM
 bool isExecutableFile(const QString& path)
 {
     const QFileInfo info(path);
@@ -233,10 +236,15 @@ bool compressJob(
     return false;
 }
 
+#endif
 }  // namespace
 
 QString resolvePvCompressionFfmpegExecutable()
 {
+#ifdef Q_OS_WASM
+    return {};
+#else
+
 #ifdef Q_OS_WIN
     const QString ffmpegName = QStringLiteral("ffmpeg.exe");
 #else
@@ -272,6 +280,7 @@ QString resolvePvCompressionFfmpegExecutable()
     return isExecutableFile(fromPath)
         ? QDir::cleanPath(QFileInfo(fromPath).absoluteFilePath())
         : QString();
+#endif
 }
 
 PvBatchCompressionWorker::PvBatchCompressionWorker(
@@ -288,6 +297,11 @@ bool PvBatchCompressionWorker::isCanceled() const
 
 void PvBatchCompressionWorker::run()
 {
+#ifdef Q_OS_WASM
+    const miacode::LocalizedText unavailable = QStringLiteral("Native PV compression is unavailable in the browser");
+    emit finished(0,jobs_.size(),isCanceled(),unavailable);
+#else
+
     const bool needsFfmpeg = std::any_of(jobs_.cbegin(), jobs_.cend(), [](const PvCompressionJob& job) {
         return !job.videoPath.isEmpty() && job.originalBytes >= kPvCompressionHardLimitBytes;
     });
@@ -342,6 +356,7 @@ void PvBatchCompressionWorker::run()
         emit progress(row + 1);
     }
     emit finished(succeeded, failed, isCanceled(), QString());
+#endif
 }
 
 }  // namespace miacode::media

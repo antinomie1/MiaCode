@@ -92,6 +92,16 @@ Item {
     }
 
     function openDirectoryPicker() {
+        if (Qt.platform.os === "wasm") {
+            BrowserFiles.pick(true, false, [], function(urls, error) {
+                if (error.length > 0) console.warn("Browser folder import:", error)
+                if (urls.length === 0) return
+                root.loaded = true
+                root.selectedDifficulties = []
+                library.setDirectory(urls[0])
+            })
+            return
+        }
         const folder = library.pickerDirectory(root.activeChartPath)
         if (folder.toString().length > 0)
             directoryPicker.currentFolder = folder

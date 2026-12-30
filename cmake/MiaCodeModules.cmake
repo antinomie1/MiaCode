@@ -46,6 +46,10 @@ if (WIN32)
     )
 endif()
 
+if(EMSCRIPTEN)
+    target_sources(miacode_base PRIVATE src/platform/wasm/WasmUnavailableProcess.h)
+endif()
+
 # ---- shared Qt Quick window cadence and native presentation ---------------
 miacode_add_module(miacode_quick_presentation
     SOURCES src/common/quick/WindowPresentation.h
@@ -329,6 +333,17 @@ endif()
 
 if(MIACODE_BUILD_APP)
 # ---- audio_bass: BASS backend and offline decoder -------------------------
+if(EMSCRIPTEN)
+miacode_add_module(miacode_audio_bass
+    SOURCES
+        src/audio/bass/WasmPreviewAudioBackend.cpp
+        src/audio/bass/WasmOfflineAudioDecoder.cpp
+        src/audio/bass/PreviewBassDefaultDevice.cpp
+        src/audio/bass/PreviewBassDeviceLease.cpp
+    PUBLIC miacode_audio Qt6::Multimedia
+)
+target_include_directories(miacode_audio_bass PUBLIC "${PROJECT_SOURCE_DIR}/third_party/bass/include")
+else()
 miacode_add_module(miacode_audio_bass
     SOURCES
         src/audio/bass/BassFlacPlugin.h
@@ -378,6 +393,7 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         "${MIACODE_BASS_LINUX_DIR}/libbassmix.so"
         ${CMAKE_DL_LIBS}   # dlopen of libbass_fx.so (BassPreviewAudioBackend_EngineInit.cpp)
     )
+endif()
 endif()
 endif()
 
@@ -600,6 +616,17 @@ qt_add_qml_module(miacode_preview_quick
 
 if(MIACODE_BUILD_APP)
 # ---- stage_media: PreviewStageMediaHost over QtAVPlayer -------------------
+if(EMSCRIPTEN)
+miacode_add_module(miacode_stage_media
+    SOURCES
+        src/preview/stage_media/PreviewStageMediaHost_Wasm.cpp
+        src/preview/stage_media/PreviewStageMediaHost.h
+        src/preview/stage_media/PreviewSharedD3D11Device.cpp
+        src/preview/stage_media/PvMemoryDiagnostics.cpp
+    PUBLIC miacode_preview_quick Qt6::Multimedia
+    QRC resources/preview_runtime_qml.qrc
+)
+else()
 miacode_add_module(miacode_stage_media
     SOURCES
         src/preview/stage_media/PreviewSharedD3D11Device.cpp
@@ -646,6 +673,7 @@ elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(miacode_stage_media PRIVATE
         PkgConfig::MIACODE_FFMPEG
         PkgConfig::MIACODE_VAAPI)
+endif()
 endif()
 endif()
 

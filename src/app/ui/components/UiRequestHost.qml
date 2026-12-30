@@ -42,6 +42,27 @@ Item {
     // QUrl::fromLocalFile. Never rebuild them from startPath here: "file://" +
     // "C:/..." names host "c", and the dialog stalls on that SMB lookup.
     function openRequest(requestId, request) {
+        if (Qt.platform.os === "wasm") {
+            if (request.saveMode) {
+                const target = BrowserFiles.saveTarget(request.startFile || "")
+                if (target.toString().length > 0)
+                    root.requests.submitFileResult(requestId, target)
+                else
+                    root.requests.cancelFileRequest(requestId)
+                return
+            }
+            BrowserFiles.pick(request.selectFolder, request.selectMultiple,
+                              request.nameFilters || [], function(urls, error) {
+                if (!root.requests) return
+                if (error.length > 0)
+                    toast.present("error", error)
+                if (urls.length > 0)
+                    root.requests.submitFileResults(requestId, urls)
+                else
+                    root.requests.cancelFileRequest(requestId)
+            })
+            return
+        }
         if (request.selectFolder) {
             if (request.selectMultiple) {
                 root.requests.openNativeFolders(requestId, root.Window.window)

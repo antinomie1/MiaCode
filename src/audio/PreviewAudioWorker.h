@@ -4,7 +4,12 @@
 #include "audio/PreviewAudioWorkerFactory.h"
 #include "audio/PreviewAudioWorkerProtocol.h"
 
+#include <QtGlobal>
+#ifndef Q_OS_WASM
 #include <QThread>
+#else
+#include <QTimer>
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -85,6 +90,15 @@ private:
     struct RuntimeState;
 
     void run();
+    std::unique_ptr<PreviewAudioBackend> initializeBackend();
+    void stopBackend(std::unique_ptr<PreviewAudioBackend>& backend);
+#ifdef Q_OS_WASM
+    void runEventLoopTick();
+    std::unique_ptr<PreviewAudioBackend> browserBackend_;
+    std::unique_ptr<RuntimeState> browserState_;
+    std::unique_ptr<PreviewAudioHealthSampleSchedule> browserHealth_;
+    std::unique_ptr<QTimer> browserTimer_;
+#endif
     void execute(
         PreviewAudioCommand command,
         std::unique_ptr<PreviewAudioBackend>& backend,
@@ -184,7 +198,9 @@ private:
     // thread cleanup faults once winpthreads has torn down the thread's TLS
     // (see openAppendFile in common/DebugLog.cpp); a QThread is set up and torn
     // down by Qt itself.
+#ifndef Q_OS_WASM
     std::unique_ptr<QThread> thread_;
+#endif
 };
 
 }  // namespace miacode::preview_audio

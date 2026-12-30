@@ -1,4 +1,5 @@
 #include "AppVersion.h"
+#include "core/video/AssetPaths.h"
 #include "app/ui/Bootstrap.h"
 #include "app/services/PreferenceDocument.h"
 #include "app/runtime/settings/PreferenceDocumentProvider.h"
@@ -420,6 +421,10 @@ int main(int argc, char* argv[])
     miacode::oplog::appendStartupBeaconLine("phase=before_qapplication_construct");
 #endif
     QGuiApplication app(argc, argv);
+#ifdef Q_OS_WASM
+    miacode::assets::setAssetRoot(QStringLiteral("/assets"));
+    app.setQuitOnLastWindowClosed(false);
+#endif
     miacode::hang_watchdog::installGuiHeartbeat(&app);
     const auto shutdownGuiHeartbeat = qScopeGuard([]() {
         miacode::hang_watchdog::shutdownGuiHeartbeat();

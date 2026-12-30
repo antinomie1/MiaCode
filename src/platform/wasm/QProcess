@@ -1,0 +1,8 @@
+#pragma once
+// Import Qt's process-environment and disabled QProcess declaration before
+// adapting MiaCode call sites. Qt still owns QProcess::splitCommand.
+#include <QtCore/qprocess.h>
+#if !QT_CONFIG(process)
+#include "WasmUnavailableProcess.h"
+#define QProcess WasmUnavailableProcess
+#endif

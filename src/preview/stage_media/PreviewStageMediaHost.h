@@ -21,7 +21,12 @@ class QVideoSink;
 // QVideoFrame is included (not just forward-declared) because lastVideoFrame_
 // is held by value for frame-replay when a VideoOutput attaches late.
 #include <QVideoFrame>
+#ifdef Q_OS_WASM
+class QMediaPlayer;
+class QAudioOutput;
+#else
 class QAVPlayer;
+#endif
 struct PreviewVideoFrameDeliveryState;
 
 class PreviewStageMediaHost : public QObject
@@ -267,7 +272,13 @@ private:
     // loop (no Qt converter rebuild) so rate changes never race the QSG
     // texture sampler. The video's own audio track is intentionally never
     // played (song audio is BASS-owned).
+#ifdef Q_OS_WASM
+    QMediaPlayer* player_ = nullptr;
+    QVideoSink* browserDecodeSink_ = nullptr;
+    QAudioOutput* browserVideoAudio_ = nullptr;
+#else
     QAVPlayer* player_ = nullptr;
+#endif
     QMetaObject::Connection videoFrameConnection_;
     QMetaObject::Connection videoFrameBoundaryConnection_;
     std::shared_ptr<PreviewVideoFrameDeliveryState> videoFrameDelivery_;

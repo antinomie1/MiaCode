@@ -7,6 +7,33 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include "common/BrowserDownload.h"
+#ifdef Q_OS_WASM
+#include <QFile>
+#include <emscripten.h>
+#endif
+
+#ifdef Q_OS_WASM
+EM_JS(void, miacodeDownloadBytes, (const char* filename, const char* data, int size), {
+    const blob = new Blob([HEAPU8.slice(data, data + size)], {type: 'text/plain;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = UTF8ToString(filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+});
+bool miacode::browser::downloadSavedChart(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    const QByteArray data = file.readAll();
+    miacodeDownloadBytes(QFileInfo(path).fileName().toUtf8().constData(), data.constData(), data.size());
+    return true;
+}
+#endif
 
 namespace miacode::ui {
 CommandService::CommandService(
@@ -101,8 +128,22 @@ void CommandService::closeDocument()
     whenDocumentMayBeLeft([this]() { document_->closeDocument(); });
 }
 
-bool CommandService::saveDocument() { return document_->save(); }
-bool CommandService::saveWholeDocument() { return document_->saveWholeDocument(); }
+bool CommandService::saveDocument()
+{
+    const bool saved = document_->save();
+#ifdef Q_OS_WASM
+    if (saved) return miacode::browser::downloadSavedChart(document_->currentFilePath());
+#endif
+    return saved;
+}
+bool CommandService::saveWholeDocument()
+{
+    const bool saved = document_->saveWholeDocument();
+#ifdef Q_OS_WASM
+    if (saved) return miacode::browser::downloadSavedChart(document_->currentFilePath());
+#endif
+    return saved;
+}
 bool CommandService::openCurrentFolder()
 {
     const QString path = document_->currentFilePath();
@@ -122,7 +163,14 @@ bool CommandService::openChartFolder(const QUrl& fileUrl)
                          miacode::localizedText("library.open_chart_folder_failed"));
     return false;
 }
-bool CommandService::saveDocumentAs(const QUrl& fileUrl) { return document_->saveAs(fileUrl); }
+bool CommandService::saveDocumentAs(const QUrl& fileUrl)
+{
+    const bool saved = document_->saveAs(fileUrl);
+#ifdef Q_OS_WASM
+    if (saved) return miacode::browser::downloadSavedChart(document_->currentFilePath());
+#endif
+    return saved;
+}
 void CommandService::discardDocumentChanges() { document_->discardChanges(); }
 void CommandService::selectDifficulty(int id) { document_->selectDifficulty(id); }
 bool CommandService::addDifficulty(int id) { return document_->addDifficulty(id); }

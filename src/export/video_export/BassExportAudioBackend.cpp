@@ -1,4 +1,14 @@
 #include "export/video_export/BassExportAudioBackend.h"
+#if defined(__EMSCRIPTEN__)
+namespace miacode::video_export {
+BassExportAudioBackend::BassExportAudioBackend()=default;
+BassExportAudioBackend::~BassExportAudioBackend()=default;
+QString BassExportAudioBackend::backendId() const{return QStringLiteral("unavailable-on-wasm");}
+bool BassExportAudioBackend::isSupported(QString* reason)const{if(reason)*reason=QStringLiteral("Native BASS audio export is unavailable in WebAssembly.");return false;}
+bool BassExportAudioBackend::renderMixedTrackToWav(const VideoExportAudioRenderPlan&,const QString&,QString* error){return isSupported(error);}
+}
+#else
+#include "export/video_export/BassExportAudioBackend.h"
 
 #include "audio/bass/BassFlacPlugin.h"
 
@@ -622,3 +632,5 @@ bool BassExportAudioBackend::renderMixedTrackToWav(
 }
 
 }  // namespace miacode::video_export
+
+#endif // __EMSCRIPTEN__
